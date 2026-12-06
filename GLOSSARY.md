@@ -69,9 +69,13 @@ _À éviter_ : collision, fusion (réservé à la **Fusion** de **Fiches**)
 ### Visibilité
 
 **Visibilité** (_Visibility_) :
-Qui peut voir une **Fiche**, une **Note**, une **Relation** ou un passage d'un texte : l'auteur et le **MJ**, des **Membres** choisis et le **MJ**, ou tout le **Monde**. Rien n'est jamais caché au **MJ**.
+Qui peut voir une **Fiche**, une **Note**, une **Relation** ou un passage d'un texte : l'**Auteur** et le **MJ**, des **Membres** choisis (dont toujours l'**Auteur**) et le **MJ**, ou tout le **Monde**. Rien n'est jamais caché au **MJ**. Tout **Membre** qui voit quelque chose peut en changer la **Visibilité**, sans jamais en exclure l'**Auteur**.
 _À éviter_ : droits, permissions, partage
 
+**Auteur** (_Author_) :
+Le **Membre** qui a créé une **Fiche**, une **Note**, une **Relation** ou un **Passage restreint** ; les niveaux de **Visibilité** sont relatifs à lui, et il voit toujours ce qu'il a créé.
+_À éviter_ : propriétaire, créateur
+
 **Passage restreint** (_Restricted passage_) :
-Un ou plusieurs paragraphes entiers d'un texte (de **Fiche** ou de **Note**) dotés de leur propre **Visibilité** ; pour qui ne peut pas le voir, il ne laisse aucune trace.
+Un ou plusieurs paragraphes entiers d'un texte (de **Fiche** ou de **Note**) dotés de leur propre **Visibilité**, jamais plus large que celle du texte qui les contient ; pour qui ne peut pas le voir, il ne laisse aucune trace.
 _À éviter_ : secret, spoiler, bloc caché
