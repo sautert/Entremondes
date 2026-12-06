@@ -30,6 +30,7 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 
 <!-- une ligne par ticket résolu : gist + lien -->
 - [Éditeurs de texte capables de Mentions et de passages restreints](issues/03-editeurs-de-texte-riche.md) : Tiptap 3 recommandé (JSON ProseMirror filtrable côté serveur, Mention officielle) ; passages cachés remplacés par des nœuds opaques réinjectés à l'enregistrement ; pas d'édition simultanée Yjs en première version.
+- [Connexion et invitation des Membres](issues/04-connexion-et-invitation-des-membres.md) : connexion Discord seule ; compte ouvert seulement par Invitation (lien unique par Monde, partagé et remplaçable par le MJ, entrée directe) ; Nom de Membre choisi par Monde ; connexion de test active seulement en local.
 - [Options de pile TypeScript auto-hébergée](issues/02-options-de-pile-typescript.md) : recommandation, pas encore décidé : SvelteKit (`adapter-node`) + SQLite/Drizzle + Better Auth (Discord, lien magique), Illustrations sur disque servies par une route qui vérifie la Visibilité, Caddy + Docker Compose ; alternative React Router.
 
 ## Not yet specified
@@ -37,7 +38,7 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 - **Découpage de la première version** : parmi tout ce qui est décidé (Types personnalisés, plusieurs Mondes, historique, Fusion…), qu'est-ce qui entre vraiment dans la première version et qu'est-ce qui attend ? À trancher une fois la pile et la Visibilité claires.
 - **Historique des modifications** : sa forme exacte (qui voit quelle version, restauration, durée de conservation) dépend de l'application de la Visibilité.
 - **Exploitation** : sauvegardes, mises à jour, nom de domaine et HTTPS sur le serveur de l'ami ; à préciser après l'état des lieux du serveur.
-- **Vie d'un Monde** : quitter un Monde, retirer un Membre, céder la place de MJ ; ce que deviennent les contenus d'un Membre qui part.
+- **Vie d'un Monde** : quitter un Monde, retirer un Membre, céder la place de MJ ; ce que deviennent les contenus et le Nom de Membre (dans l'historique, notamment) d'un Membre qui part.
 - **Recherche et consultation sur téléphone** : ce que cherche la recherche (noms, Alias, texte ?) et à quoi ressemble la consultation sur petit écran.
 
 ## Out of scope
@@ -46,3 +47,4 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 - **Vue en graphe** des Relations : les liens cliquables suffisent pour la première version.
 - **Plusieurs images par Fiche** (galerie) : une seule Illustration pour la première version.
 - **Écriture confortable sur téléphone** : la consultation seulement.
+- **Autres moyens de connexion** (lien magique, mot de passe) : Discord suffit au groupe ; à rouvrir si un ami sans Discord arrive (voir [Connexion et invitation des Membres](issues/04-connexion-et-invitation-des-membres.md)).

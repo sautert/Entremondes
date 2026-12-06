@@ -13,8 +13,16 @@ Un univers de jeu partagé par un groupe de **Membres** ; il contient ses propre
 _À éviter_ : campagne, univers, projet
 
 **Membre** (_Member_) :
-Une personne qui a accès à un **Monde**.
+Une personne qui a accès à un **Monde**, où elle est connue sous un **Nom de Membre**.
 _À éviter_ : joueur, utilisateur, compte
+
+**Nom de Membre** (_Member name_) :
+Le nom, propre à un **Monde** et unique dans ce **Monde**, qu'un **Membre** choisit en le rejoignant et peut changer à tout moment ; ce n'est pas une **Fiche**.
+_À éviter_ : pseudo, nom de personnage
+
+**Invitation** (_Invite_) :
+Le lien qu'un **MJ** partage pour qu'une personne devienne **Membre** de son **Monde** ; le **MJ** peut le remplacer par un nouveau, et l'ancien cesse alors de fonctionner.
+_À éviter_ : code, accès
 
 **MJ** (_Game Master_) :
 Un **Membre** d'un **Monde** qui voit tout son contenu, quelle que soit la **Visibilité** ; un **Monde** a toujours au moins un **MJ**, qui peut en nommer d'autres ou céder sa place.
