@@ -8,7 +8,7 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 
 ## Notes
 
-- **Domaine** : outil de worldbuilding web pour un groupe d'amis qui joue à un jeu de rôle sur Discord. Vocabulaire dans `GLOSSARY.md` (Monde, Membre, MJ, Fiche, Type, Alias, Illustration, Note, Mention, Relation, Fusion, Visibilité) ; s'y tenir.
+- **Domaine** : outil de worldbuilding web pour un groupe d'amis qui joue à un jeu de rôle sur Discord. Vocabulaire dans `GLOSSARY.md` (Monde, Membre, MJ, Fiche, Type, Alias, Illustration, Note, Mention, Relation, Fusion, Visibilité, Passage restreint) ; s'y tenir.
 - **Langue** : conversation, carte, tickets, glossaire et ADR en français ; code en anglais, avec les équivalents donnés par le glossaire.
 - **Skills** : pour tout ticket de discussion, appeler `grilling` et `domain-modeling`.
 - **Développeur** : seul, avec des agents, au rythme d'un projet perso, sans échéance. Bagage PHP/JS, notions de TypeScript, envie d'apprendre : la pile sera en **TypeScript**.
@@ -32,6 +32,7 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 - [Éditeurs de texte capables de Mentions et de passages restreints](issues/03-editeurs-de-texte-riche.md) : Tiptap 3 recommandé (JSON ProseMirror filtrable côté serveur, Mention officielle) ; passages cachés remplacés par des nœuds opaques réinjectés à l'enregistrement ; pas d'édition simultanée Yjs en première version.
 - [Connexion et invitation des Membres](issues/04-connexion-et-invitation-des-membres.md) : connexion Discord seule ; compte ouvert seulement par Invitation (lien unique par Monde, partagé et remplaçable par le MJ, entrée directe) ; Nom de Membre choisi par Monde ; connexion de test active seulement en local.
 - [Options de pile TypeScript auto-hébergée](issues/02-options-de-pile-typescript.md) : recommandation, pas encore décidé : SvelteKit (`adapter-node`) + SQLite/Drizzle + Better Auth (Discord, lien magique), Illustrations sur disque servies par une route qui vérifie la Visibilité, Caddy + Docker Compose ; alternative React Router.
+- [Écrire et lire un passage restreint](issues/06-ecrire-et-lire-un-passage-restreint.md) : restreindre par bulle sur la sélection **et** par commande `/` ; au niveau du paragraphe ; aucune trace pour qui ne voit pas ; une Mention affiche le nom de la Fiche.
 
 ## Not yet specified
 

@@ -67,3 +67,7 @@ _À éviter_ : dédoublonnage
 **Visibilité** (_Visibility_) :
 Qui peut voir une **Fiche**, une **Note**, une **Relation** ou un passage d'un texte : l'auteur et le **MJ**, des **Membres** choisis et le **MJ**, ou tout le **Monde**. Rien n'est jamais caché au **MJ**.
 _À éviter_ : droits, permissions, partage
+
+**Passage restreint** (_Restricted passage_) :
+Un ou plusieurs paragraphes entiers d'un texte (de **Fiche** ou de **Note**) dotés de leur propre **Visibilité** ; pour qui ne peut pas le voir, il ne laisse aucune trace.
+_À éviter_ : secret, spoiler, bloc caché
