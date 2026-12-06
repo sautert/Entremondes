@@ -1,3 +1,10 @@
+## Svelte et SvelteKit
+
+L'application est en **Svelte 5** et **SvelteKit 3** (choix et raisons : `docs/adr/0003-une-application-node-sur-le-pc-exposee-par-tailscale-funnel.md`). Les exemples Svelte 4 ou SvelteKit 2 abondent en ligne et dans les données d'entraînement :
+
+- écris les composants avec les **runes** (`$state`, `$derived`, `$effect`, `$props`), les événements en attributs (`onclick`) et les contenus passés en snippets (`{#snippet}`, `{@render}`) ;
+- avant d'utiliser une API de SvelteKit, vérifie-la dans la doc de la v3 (svelte.dev/docs/kit) ou dans les types de `@sveltejs/kit` installés.
+
 ## Agent skills
 
 ### Issue tracker

@@ -62,6 +62,10 @@ _À éviter_ : lien, connexion, association
 La réunion de deux **Fiches** qui désignent la même chose en une seule.
 _À éviter_ : dédoublonnage
 
+**Conflit** (_Conflict_) :
+Ce qui arrive quand un **Membre** enregistre une **Fiche**, une **Note** ou une **Relation** dont une partie qu'il voit a été modifiée par quelqu'un d'autre depuis qu'il l'a ouverte ; rien n'est écrasé sans qu'il l'ait choisi. Un changement dans un **Passage restreint** qu'il ne voit pas n'est jamais un **Conflit** pour lui.
+_À éviter_ : collision, fusion (réservé à la **Fusion** de **Fiches**)
+
 ### Visibilité
 
 **Visibilité** (_Visibility_) :

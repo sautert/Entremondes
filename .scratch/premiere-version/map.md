@@ -12,7 +12,7 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 - **Langue** : conversation, carte, tickets, glossaire et ADR en français ; code en anglais, avec les équivalents donnés par le glossaire.
 - **Skills** : pour tout ticket de discussion, appeler `grilling` et `domain-modeling`.
 - **Développeur** : seul, avec des agents, au rythme d'un projet perso, sans échéance. Bagage PHP/JS, notions de TypeScript, envie d'apprendre : la pile sera en **TypeScript**.
-- **Hébergement** : le petit serveur Linux d'un ami, budget quasi nul.
+- **Hébergement** : le PC du développeur (Windows + WSL2), très souvent allumé, rendu joignable par le groupe sans serveur (tunnel) ; Entremondes n'est accessible que quand ce PC est allumé, ce qui est accepté. Budget quasi nul. Doit pouvoir déménager plus tard vers un vrai serveur.
 - **Usage** : écriture sur PC, entre les séances et pendant (on joue via Discord). Sur téléphone : consulter et rechercher, pas forcément écrire.
 - **Décisions de cadrage déjà prises** (session de cadrage du 2026-12-06) :
   - Une Fiche a un Type, choisi dans une liste de départ que le Monde peut enrichir ; elle a des Alias et une Illustration facultative.
@@ -31,14 +31,16 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 <!-- une ligne par ticket résolu : gist + lien -->
 - [Éditeurs de texte capables de Mentions et de passages restreints](issues/03-editeurs-de-texte-riche.md) : Tiptap 3 recommandé (JSON ProseMirror filtrable côté serveur, Mention officielle) ; passages cachés remplacés par des nœuds opaques réinjectés à l'enregistrement ; pas d'édition simultanée Yjs en première version.
 - [Connexion et invitation des Membres](issues/04-connexion-et-invitation-des-membres.md) : connexion Discord seule ; compte ouvert seulement par Invitation (lien unique par Monde, partagé et remplaçable par le MJ, entrée directe) ; Nom de Membre choisi par Monde ; connexion de test active seulement en local.
-- [Options de pile TypeScript auto-hébergée](issues/02-options-de-pile-typescript.md) : recommandation, pas encore décidé : SvelteKit (`adapter-node`) + SQLite/Drizzle + Better Auth (Discord, lien magique), Illustrations sur disque servies par une route qui vérifie la Visibilité, Caddy + Docker Compose ; alternative React Router.
+- [Options de pile TypeScript auto-hébergée](issues/02-options-de-pile-typescript.md) : comparatif ; recommandation retenue, sauf le lien magique, Docker et Caddy, dans « Choisir la pile technique » : SvelteKit (`adapter-node`) + SQLite/Drizzle + Better Auth (Discord, lien magique), Illustrations sur disque servies par une route qui vérifie la Visibilité, Caddy + Docker Compose ; alternative React Router.
 - [Écrire et lire un passage restreint](issues/06-ecrire-et-lire-un-passage-restreint.md) : restreindre par bulle sur la sélection **et** par commande `/` ; au niveau du paragraphe ; aucune trace pour qui ne voit pas ; une Mention affiche le nom de la Fiche.
+- [Modifications simultanées d'une même Fiche](issues/08-modifications-simultanees.md) : pas de temps réel ni de verrou ; Conflit détecté à l'enregistrement, élément par élément (un passage invisible n'en crée jamais), écran « reprendre / garder la mienne », bandeau de présence, brouillon local ; voir [ADR 0002](../../docs/adr/0002-pas-d-edition-simultanee-en-temps-reel.md).
+- [Exposer Entremondes depuis un PC personnel](issues/10-exposer-entremondes-depuis-un-pc-personnel.md) : comparatif ; recommandation retenue dans « Choisir la pile technique » : Tailscale Funnel (gratuit, adresse `ts.net` stable, TLS terminé sur le PC, mais en bêta), application et tunnel sous systemd dans une distribution WSL dédiée, sauvegarde `VACUUM INTO` hors de WSL ; Cloudflare Tunnel + domaine à soi si ~10 €/an est acceptable (adresse qui survit à un déménagement).
+- [Choisir la pile technique](issues/05-choisir-la-pile-technique.md) : SvelteKit 3 + SQLite/Drizzle + Better Auth (Discord seul) + Tiptap 3, en un seul processus Node sous systemd dans WSL, exposé par Tailscale Funnel, avec Cloudflare Tunnel et un domaine comme suite prévue ; Illustrations sur disque réduites par `sharp` ; pas de Docker ni de Caddy ; voir [ADR 0003](../../docs/adr/0003-une-application-node-sur-le-pc-exposee-par-tailscale-funnel.md).
 
 ## Not yet specified
 
 - **Découpage de la première version** : parmi tout ce qui est décidé (Types personnalisés, plusieurs Mondes, historique, Fusion…), qu'est-ce qui entre vraiment dans la première version et qu'est-ce qui attend ? À trancher une fois la pile et la Visibilité claires.
-- **Historique des modifications** : sa forme exacte (qui voit quelle version, restauration, durée de conservation) dépend de l'application de la Visibilité.
-- **Exploitation** : sauvegardes, mises à jour, nom de domaine et HTTPS sur le serveur de l'ami ; à préciser après l'état des lieux du serveur.
+- **Historique des modifications** : sa forme exacte (qui voit quelle version, restauration, durée de conservation) dépend de l'application de la Visibilité. Chaque enregistrement y entre ; « garder la mienne » en cas de Conflit s'appuie dessus (voir [Modifications simultanées d'une même Fiche](issues/08-modifications-simultanees.md)).
 - **Vie d'un Monde** : quitter un Monde, retirer un Membre, céder la place de MJ ; ce que deviennent les contenus et le Nom de Membre (dans l'historique, notamment) d'un Membre qui part.
 - **Recherche et consultation sur téléphone** : ce que cherche la recherche (noms, Alias, texte ?) et à quoi ressemble la consultation sur petit écran.
 
@@ -49,3 +51,4 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 - **Plusieurs images par Fiche** (galerie) : une seule Illustration pour la première version.
 - **Écriture confortable sur téléphone** : la consultation seulement.
 - **Autres moyens de connexion** (lien magique, mot de passe) : Discord suffit au groupe ; à rouvrir si un ami sans Discord arrive (voir [Connexion et invitation des Membres](issues/04-connexion-et-invitation-des-membres.md)).
+- **Héberger sur le serveur d'un ami** : l'ami n'a plus de serveur pour l'instant ; la première version tourne sur le PC du développeur. À rouvrir si un hébergement réapparaît (voir [État des lieux du serveur de l'ami](issues/01-etat-des-lieux-du-serveur.md)).
