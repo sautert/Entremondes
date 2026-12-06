@@ -1,0 +1,61 @@
+# Entremondes
+
+Outil de worldbuilding pour un groupe de jeu de rôle : on y consigne les personnages, lieux et autres éléments d'un univers, les liens entre eux, et les notes de partie, chacun choisissant qui peut voir ce qu'il écrit.
+
+Chaque terme donne son équivalent anglais, à employer tel quel dans le code.
+
+## Langage
+
+### Mondes et personnes
+
+**Monde** (_World_) :
+Un univers de jeu partagé par un groupe de **Membres** ; il contient ses propres **Fiches**, **Notes** et **Relations**.
+_À éviter_ : campagne, univers, projet
+
+**Membre** (_Member_) :
+Une personne qui a accès à un **Monde**.
+_À éviter_ : joueur, utilisateur, compte
+
+**MJ** (_Game Master_) :
+Un **Membre** d'un **Monde** qui voit tout son contenu, quelle que soit la **Visibilité** ; un **Monde** a toujours au moins un **MJ**, qui peut en nommer d'autres ou céder sa place.
+_À éviter_ : maître du jeu, admin, conteur
+
+### Contenu
+
+**Fiche** (_Entry_) :
+Un élément nommé d'un **Monde** (un personnage, un lieu, une faction…), décrit par son propre texte et classé par un **Type**.
+_À éviter_ : entrée, entité, page, article
+
+**Type** (_Kind_) :
+La catégorie d'une **Fiche** (Personnage, Lieu, Faction, Objet, Événement…), choisie dans une liste de départ que le **Monde** peut enrichir.
+_À éviter_ : catégorie, classe
+
+**Alias** (_Alias_) :
+Un autre nom sous lequel une **Fiche** est connue (« le Forgeron » pour Bren).
+_À éviter_ : surnom, synonyme
+
+**Illustration** (_Illustration_) :
+L'image facultative d'une **Fiche** (portrait d'un personnage, vue d'un lieu), qui partage sa **Visibilité**.
+_À éviter_ : image, avatar, photo
+
+**Note** (_Note_) :
+Un document libre d'un **Monde** (compte rendu de séance, théorie…) qui n'est pas consacré à une seule **Fiche** mais en **mentionne** plusieurs.
+_À éviter_ : article, journal, entrée
+
+**Mention** (_Mention_) :
+Un renvoi vers une **Fiche** écrit dans un texte (`@Bren`).
+_À éviter_ : lien, tag, référence
+
+**Relation** (_Relation_) :
+Un lien orienté entre deux **Fiches**, porté par un libellé libre (« sœur de ») et éventuellement un libellé inverse (« frère de »).
+_À éviter_ : lien, connexion, association
+
+**Fusion** (_Merge_) :
+La réunion de deux **Fiches** qui désignent la même chose en une seule.
+_À éviter_ : dédoublonnage
+
+### Visibilité
+
+**Visibilité** (_Visibility_) :
+Qui peut voir une **Fiche**, une **Note**, une **Relation** ou un passage d'un texte : l'auteur et le **MJ**, des **Membres** choisis et le **MJ**, ou tout le **Monde**. Rien n'est jamais caché au **MJ**.
+_À éviter_ : droits, permissions, partage

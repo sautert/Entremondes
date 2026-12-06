@@ -1,0 +1,48 @@
+# Entremondes : première version
+
+Label: wayfinder:map
+
+## Destination
+
+Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-spec` → `/to-tickets` → `/implement` : celle avec laquelle le groupe peut réellement jouer. Tout ce qui va au-delà est hors périmètre.
+
+## Notes
+
+- **Domaine** : outil de worldbuilding web pour un groupe d'amis qui joue à un jeu de rôle sur Discord. Vocabulaire dans `GLOSSARY.md` (Monde, Membre, MJ, Fiche, Type, Alias, Illustration, Note, Mention, Relation, Fusion, Visibilité) ; s'y tenir.
+- **Langue** : conversation, carte, tickets, glossaire et ADR en français ; code en anglais, avec les équivalents donnés par le glossaire.
+- **Skills** : pour tout ticket de discussion, appeler `grilling` et `domain-modeling`.
+- **Développeur** : seul, avec des agents, au rythme d'un projet perso, sans échéance. Bagage PHP/JS, notions de TypeScript, envie d'apprendre : la pile sera en **TypeScript**.
+- **Hébergement** : le petit serveur Linux d'un ami, budget quasi nul.
+- **Usage** : écriture sur PC, entre les séances et pendant (on joue via Discord). Sur téléphone : consulter et rechercher, pas forcément écrire.
+- **Décisions de cadrage déjà prises** (session de cadrage du 2026-12-06) :
+  - Une Fiche a un Type, choisi dans une liste de départ que le Monde peut enrichir ; elle a des Alias et une Illustration facultative.
+  - Une Note est un document libre relié aux Fiches **uniquement par ses Mentions** ; la page d'une Fiche liste les Notes qui la mentionnent. Un événement important peut devenir une Fiche de Type Événement.
+  - Une Relation est orientée, relie deux Fiches de Types quelconques, porte un libellé libre et un libellé inverse facultatif.
+  - Plusieurs Mondes, chacun avec ses Membres. Le créateur est MJ, peut nommer d'autres MJ ou céder sa place ; un Monde a toujours au moins un MJ.
+  - Visibilité à trois niveaux (moi et le MJ / Membres choisis et le MJ / tout le Monde) sur les Fiches, Notes, Relations **et passages** d'un texte. Rien n'est caché au MJ. Défaut : tout le Monde.
+  - Façon wiki : tout Membre qui voit quelque chose peut le modifier ; historique des modifications pour revenir en arrière.
+  - Les suggestions `@` ne proposent jamais une Fiche invisible pour le lecteur (doublon accepté, résolu par Fusion). Une Mention vers une Fiche invisible s'affiche en texte sans lien ; une Relation n'apparaît que si ses deux extrémités et elle-même sont visibles.
+  - Page d'une Fiche : texte, Alias, Relations dans les deux sens, Notes qui la mentionnent ; recherche globale rapide.
+  - Fusion réservée au MJ.
+  - C'est le serveur qui applique la Visibilité, pas seulement l'interface.
+
+## Decisions so far
+
+<!-- une ligne par ticket résolu : gist + lien -->
+- [Éditeurs de texte capables de Mentions et de passages restreints](issues/03-editeurs-de-texte-riche.md) : Tiptap 3 recommandé (JSON ProseMirror filtrable côté serveur, Mention officielle) ; passages cachés remplacés par des nœuds opaques réinjectés à l'enregistrement ; pas d'édition simultanée Yjs en première version.
+- [Options de pile TypeScript auto-hébergée](issues/02-options-de-pile-typescript.md) : recommandation, pas encore décidé : SvelteKit (`adapter-node`) + SQLite/Drizzle + Better Auth (Discord, lien magique), Illustrations sur disque servies par une route qui vérifie la Visibilité, Caddy + Docker Compose ; alternative React Router.
+
+## Not yet specified
+
+- **Découpage de la première version** : parmi tout ce qui est décidé (Types personnalisés, plusieurs Mondes, historique, Fusion…), qu'est-ce qui entre vraiment dans la première version et qu'est-ce qui attend ? À trancher une fois la pile et la Visibilité claires.
+- **Historique des modifications** : sa forme exacte (qui voit quelle version, restauration, durée de conservation) dépend de l'application de la Visibilité.
+- **Exploitation** : sauvegardes, mises à jour, nom de domaine et HTTPS sur le serveur de l'ami ; à préciser après l'état des lieux du serveur.
+- **Vie d'un Monde** : quitter un Monde, retirer un Membre, céder la place de MJ ; ce que deviennent les contenus d'un Membre qui part.
+- **Recherche et consultation sur téléphone** : ce que cherche la recherche (noms, Alias, texte ?) et à quoi ressemble la consultation sur petit écran.
+
+## Out of scope
+
+- **Import des anciennes notes HTML** des sessions précédentes : on les incorporera plus tard, dans un autre chantier.
+- **Vue en graphe** des Relations : les liens cliquables suffisent pour la première version.
+- **Plusieurs images par Fiche** (galerie) : une seule Illustration pour la première version.
+- **Écriture confortable sur téléphone** : la consultation seulement.
