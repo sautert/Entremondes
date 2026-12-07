@@ -41,24 +41,26 @@
 <main class:with-conflict={conflict}>
 	<h1>Modifier {data.entry.name}</h1>
 	<div class="columns">
-		<LocalDraftGate {draftKey} item="la Fiche" revisionId={data.entry.revisionId} sent={!!form}>
-			{#snippet children(restored)}
-				{#key form}
-					<EntryForm
-						kinds={data.world.kinds}
-						members={data.members}
-						author={data.entry.author}
-						initial={initialFrom(restored)}
-						problem={form?.problem}
-						submitLabel="Enregistrer"
-						cancelHref="/mondes/{data.world.id}/fiches/{data.entry.id}"
-						savedFrom={savedFromWith(restored)}
-						conflictPending={!!conflict}
-						{draftKey}
-					/>
-				{/key}
-			{/snippet}
-		</LocalDraftGate>
+		{#key draftKey}
+			<LocalDraftGate {draftKey} sent={!!form}>
+				{#snippet children(restored)}
+					{#key form}
+						<EntryForm
+							kinds={data.world.kinds}
+							members={data.members}
+							author={data.entry.author}
+							initial={initialFrom(restored)}
+							problem={form?.problem}
+							submitLabel="Enregistrer"
+							cancelHref="/mondes/{data.world.id}/fiches/{data.entry.id}"
+							savedFrom={savedFromWith(restored)}
+							conflictPending={!!conflict}
+							{draftKey}
+						/>
+					{/key}
+				{/snippet}
+			</LocalDraftGate>
+		{/key}
 		{#if conflict}
 			{@const theirs = conflict.theirs}
 			<ConflictView

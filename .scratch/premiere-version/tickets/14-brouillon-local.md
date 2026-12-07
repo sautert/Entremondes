@@ -18,5 +18,7 @@ Source : spec, stories 104, 105 ; module 7.
 
 - Le brouillon garde tout le formulaire (nom, Alias, Type, Visibilité, texte), pas seulement le texte : c'est ce que le Membre perdrait. Il est rangé par Monde, par Membre (un navigateur peut servir à plusieurs comptes, et le brouillon peut contenir des passages restreints) et par élément, avec la Version de départ dans ses champs.
 - Couvert : modifier une Fiche, une Note, une Relation ; créer une Fiche ou une Note (`nouvelle-fiche`, `nouvelle-note`). Pas la création d'une Relation (`relier`), courte.
-- Retrouvé, il est proposé avant le formulaire (« Reprendre le brouillon » / « Écarter le brouillon »), avec un avertissement si l'élément a été modifié depuis. « Annuler » l'efface.
+- Retrouvé, il est proposé avant le formulaire (« Reprendre le brouillon » / « Écarter le brouillon »), sans dire si l'élément a changé depuis : ce changement pourrait être dans un passage invisible pour le Membre (ADR 0004). « Annuler » l'efface.
 - Pour le ticket 17 : `clearWorldDrafts(localStorage, worldId)` dans `src/lib/local-drafts.ts` efface les brouillons d'un Monde, tous Membres confondus.
+- Le brouillon ne garde pas la Version vue lors d'un Conflit (`overRevisionId`) : repris plus tard, il repart de sa Version de départ et le Conflit se montre de nouveau au lieu d'être écrasé sans choix (ADR 0002).
+- Reste ouvert : le brouillon d'un élément devenu invisible ou supprimé n'est jamais proposé ni effacé (sa page est une 404) ; seul `clearWorldDrafts` le retire.

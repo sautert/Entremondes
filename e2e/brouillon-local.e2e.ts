@@ -101,7 +101,6 @@ test('un brouillon retrouvé sur une Fiche modifiée depuis passe par l’écran
 	await expect(lea).toHaveURL(entryUrl);
 
 	await tom.reload();
-	await expect(found(tom)).toContainText('modifiée depuis');
 	await found(tom).getByRole('button', { name: 'Reprendre le brouillon' }).click();
 	await tom.getByRole('button', { name: 'Enregistrer' }).click();
 
@@ -109,6 +108,32 @@ test('un brouillon retrouvé sur une Fiche modifiée depuis passe par l’écran
 	await expect(conflict).toBeVisible();
 	await expect(conflict).toContainText('Vous avez modifié tous les deux : texte.');
 	await expect(tom.getByRole('textbox', { name: 'Texte' })).toHaveText('Forgeron du village. Ancien soldat.');
+});
+
+test('un brouillon écrit après un Conflit montre de nouveau le Conflit, sans écraser en silence', async ({
+	browser
+}) => {
+	const { lea, tom, entryUrl } = await givenEntry(browser);
+	await openAndAppend(tom, entryUrl, ' Ancien soldat.');
+	await openAndAppend(lea, entryUrl, ' Frère de Léa.');
+	await lea.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(lea).toHaveURL(entryUrl);
+	await tom.getByRole('button', { name: 'Enregistrer' }).click();
+	const conflict = tom.getByRole('complementary', { name: "Quelqu'un a enregistré entre-temps" });
+	await expect(conflict).toBeVisible();
+	await tom.getByRole('textbox', { name: 'Texte' }).locator('p').last().click();
+	await tom.keyboard.press('End');
+	await tom.keyboard.type(' Borgne.');
+
+	await tom.reload();
+	await found(tom).getByRole('button', { name: 'Reprendre le brouillon' }).click();
+	await expect(tom.getByRole('textbox', { name: 'Texte' })).toHaveText('Forgeron du village. Ancien soldat. Borgne.');
+	await tom.getByRole('button', { name: 'Enregistrer' }).click();
+
+	await expect(conflict).toBeVisible();
+	await expect(conflict).toContainText('Vous avez modifié tous les deux : texte.');
+	await lea.reload();
+	await expect(lea.getByRole('article')).toHaveText('Forgeron du village. Frère de Léa.');
 });
 
 test('le brouillon d’une nouvelle Note est retrouvé après un rechargement', async ({ browser }) => {

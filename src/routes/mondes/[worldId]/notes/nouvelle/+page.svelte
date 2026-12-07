@@ -23,7 +23,7 @@
 
 <main>
 	<h1>Nouvelle Note</h1>
-	<LocalDraftGate {draftKey} item="la Note" sent={!!form}>
+	<LocalDraftGate {draftKey} sent={!!form}>
 		{#snippet children(restored)}
 			<NoteForm
 				members={data.members}

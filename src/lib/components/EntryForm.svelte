@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { keepDraft, localDraft } from '#lib/keep-draft.ts';
+	import { keepDraft } from '#lib/keep-draft.ts';
+	import { localDraft } from '#lib/local-drafts.ts';
 	import type { SavedFrom } from '#lib/server/world-gateway.ts';
 	import SaveActions from './SaveActions.svelte';
 	import type { JSONContent } from '@tiptap/core';

@@ -23,7 +23,7 @@
 
 <main>
 	<h1>Nouvelle Fiche</h1>
-	<LocalDraftGate {draftKey} item="la Fiche" sent={!!form}>
+	<LocalDraftGate {draftKey} sent={!!form}>
 		{#snippet children(restored)}
 			<EntryForm
 				kinds={data.world.kinds}

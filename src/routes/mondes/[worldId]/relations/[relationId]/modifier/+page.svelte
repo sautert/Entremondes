@@ -46,26 +46,28 @@
 	</p>
 	<div class="columns">
 		<div>
-			<LocalDraftGate {draftKey} item="la Relation" revisionId={data.relation.revisionId} sent={!!form}>
-				{#snippet children(restored)}
-					{#key form}
-						<RelationForm
-							members={data.members}
-							author={data.relation.author}
-							initial={initialFrom(restored)}
-							fromName={data.relation.from.name}
-							toName={data.relation.to.name}
-							problem={form?.problem}
-							submitLabel="Enregistrer"
-							cancelHref={data.backHref}
-							action="?/save&fiche={data.returnEntryId}"
-							savedFrom={savedFromWith(restored)}
-							conflictPending={!!conflict}
-							{draftKey}
-						/>
-					{/key}
-				{/snippet}
-			</LocalDraftGate>
+			{#key draftKey}
+				<LocalDraftGate {draftKey} sent={!!form}>
+					{#snippet children(restored)}
+						{#key form}
+							<RelationForm
+								members={data.members}
+								author={data.relation.author}
+								initial={initialFrom(restored)}
+								fromName={data.relation.from.name}
+								toName={data.relation.to.name}
+								problem={form?.problem}
+								submitLabel="Enregistrer"
+								cancelHref={data.backHref}
+								action="?/save&fiche={data.returnEntryId}"
+								savedFrom={savedFromWith(restored)}
+								conflictPending={!!conflict}
+								{draftKey}
+							/>
+						{/key}
+					{/snippet}
+				</LocalDraftGate>
+			{/key}
 			<form method="post" action="?/delete&fiche={data.returnEntryId}" class="delete">
 				<button>Supprimer la Relation</button>
 			</form>
