@@ -62,3 +62,8 @@ export function visibilityLabel(visibility: ShownVisibility, author: Author, meI
 			return withGameMaster(withAuthor.map((m) => nameFor(m, meId)));
 	}
 }
+
+/** La Visibilité à modifier, telle qu'un formulaire la reprend d'une Visibilité montrée. */
+export function editableVisibility({ level, members }: ShownVisibility): Visibility {
+	return { level, memberIds: members.map((m) => m.id) };
+}

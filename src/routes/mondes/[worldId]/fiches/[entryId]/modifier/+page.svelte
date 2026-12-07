@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { editableVisibility } from '#lib/visibility.ts';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -12,10 +13,7 @@
 					kindId: data.entry.kind.id,
 					aliases: data.entry.aliases,
 					text: data.entry.text,
-					visibility: {
-						level: data.entry.visibility.level,
-						memberIds: data.entry.visibility.members.map((m) => m.id)
-					}
+					visibility: editableVisibility(data.entry.visibility)
 				}
 	);
 </script>

@@ -20,12 +20,8 @@ export const load: PageServerLoad = ({ locals, params }) => {
 export const actions: Actions = {
 	default: ({ request, locals, params }) => {
 		const account = requireAccount(locals);
-		return submitRelationForm(request, `/mondes/${params.worldId}/fiches/${params.entryId}`, (input, form) =>
-			gateway.createRelation(account, params.worldId, {
-				...input,
-				fromEntryId: params.entryId,
-				toEntryId: String(form.get('toEntryId') ?? '')
-			})
+		return submitRelationForm(request, `/mondes/${params.worldId}/fiches/${params.entryId}`, (values) =>
+			gateway.createRelation(account, params.worldId, { ...values, fromEntryId: params.entryId })
 		);
 	}
 };

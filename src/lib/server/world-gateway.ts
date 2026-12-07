@@ -355,6 +355,11 @@ function cleanAliases(aliases: string[]) {
 /** L'ordre des noms : alphabétique en français, sans tenir compte de la casse ni des accents. */
 const byName = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
+/** Une Fiche telle qu'une liste la montre : sans rien de plus que son nom et son Type. */
+function listedEntry({ id, name, kind }: ListedEntry): ListedEntry {
+	return { id, name, kind };
+}
+
 /** Des Notes listées par date (celle de leur création), la plus récente d'abord. */
 function byDate(notes: ListedNote[]): ListedNote[] {
 	return notes
@@ -927,7 +932,6 @@ export function createWorldGateway(db: Db) {
 
 	/** Les Relations d'une Fiche dans les deux sens, telles que le lecteur les voit. */
 	function relationsOf(reader: Reader, worldId: string, entryId: string): EntryRelation[] {
-		const listed = ({ id, name, kind }: ListedEntry) => ({ id, name, kind });
 		return visibleRelations(reader, worldId, or(eq(relation.fromEntryId, entryId), eq(relation.toEntryId, entryId)))
 			.map((r) => {
 				const outgoing = r.fromEntryId === entryId;
@@ -935,7 +939,7 @@ export function createWorldGateway(db: Db) {
 					id: r.id,
 					label: outgoing ? r.label : (r.inverseLabel ?? r.label),
 					reversed: !outgoing && r.inverseLabel === null,
-					other: listed(outgoing ? r.to : r.from),
+					other: listedEntry(outgoing ? r.to : r.from),
 					...shownVisibility(worldId, r.authorId, r.visibility)
 				};
 			})
@@ -1173,11 +1177,10 @@ export function createWorldGateway(db: Db) {
 			if (!reader) return null;
 			const found = visibleRelation(reader, worldId, relationId);
 			if (!found) return null;
-			const listed = ({ id, name, kind }: ListedEntry) => ({ id, name, kind });
 			return {
 				id: found.id,
-				from: listed(found.from),
-				to: listed(found.to),
+				from: listedEntry(found.from),
+				to: listedEntry(found.to),
 				label: found.label,
 				inverseLabel: found.inverseLabel,
 				revisionId: found.revisionId,
@@ -1193,7 +1196,7 @@ export function createWorldGateway(db: Db) {
 			const reader = readerOf(account, worldId);
 			if (!reader) return null;
 			return visibleEntries(reader, worldId, filter.kindId ? eq(kind.id, filter.kindId) : undefined)
-				.map(({ id, name, kind }) => ({ id, name, kind }))
+				.map(listedEntry)
 				.sort((a, b) => byName.compare(a.name, b.name));
 		},
 

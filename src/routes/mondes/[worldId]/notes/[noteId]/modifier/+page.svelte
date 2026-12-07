@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { editableVisibility } from '#lib/visibility.ts';
 	import NoteForm from '#lib/components/NoteForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -10,10 +11,7 @@
 			: {
 					title: data.note.title,
 					text: data.note.text,
-					visibility: {
-						level: data.note.visibility.level,
-						memberIds: data.note.visibility.members.map((m) => m.id)
-					}
+					visibility: editableVisibility(data.note.visibility)
 				}
 	);
 </script>

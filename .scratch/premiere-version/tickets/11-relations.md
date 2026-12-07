@@ -22,3 +22,4 @@ Source : spec, stories 58 à 63.
 - Créer, enregistrer ou supprimer une Relation exige d'en voir les deux extrémités (et la Relation elle-même) ; sinon, « introuvable », comme pour une Relation inexistante.
 - La suppression est douce (`relation.deleted_at`, `deleted_by_id`), sans Version : le ticket 16 y branchera la Corbeille et la Version « suppression ».
 - On modifie ou supprime une Relation sur sa page `/mondes/…/relations/<id>/modifier`, ouverte par « Modifier » sur la page de la Fiche, où l'on revient ensuite.
+- Laissé aux tickets suivants (relevé à la revue) : le test de fuite pour un Membre retiré (ticket 17, le retrait n'existe pas encore) ; la Version de départ envoyée par le formulaire, pour le Conflit (ticket 13) ; la Version « suppression » (ticket 16) ; l'historique d'une Relation depuis son menu sur la page de la Fiche, à concilier avec la page « Modifier » (ticket 15).

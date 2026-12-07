@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { editableVisibility } from '#lib/visibility.ts';
 	import RelationForm from '#lib/components/RelationForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -8,10 +9,7 @@
 		form?.values ?? {
 			label: data.relation.label,
 			inverseLabel: data.relation.inverseLabel ?? '',
-			visibility: {
-				level: data.relation.visibility.level,
-				memberIds: data.relation.visibility.members.map((m) => m.id)
-			}
+			visibility: editableVisibility(data.relation.visibility)
 		}
 	);
 </script>
@@ -36,9 +34,9 @@
 		problem={form?.problem}
 		submitLabel="Enregistrer"
 		cancelHref={data.backHref}
-		action="?/enregistrer{data.keep}"
+		action="?/save&fiche={data.returnEntryId}"
 	/>
-	<form method="post" action="?/supprimer{data.keep}" class="delete">
+	<form method="post" action="?/delete&fiche={data.returnEntryId}" class="delete">
 		<button>Supprimer la Relation</button>
 	</form>
 </main>

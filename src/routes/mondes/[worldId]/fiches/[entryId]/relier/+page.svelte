@@ -9,7 +9,7 @@
 	const initial = $derived(form?.values ?? { label: '', inverseLabel: '', visibility: defaultVisibility });
 	const me = $derived(data.members.find((m) => m.isMe)!);
 	// Le formulaire est remonté à chaque chargement : l'autre Fiche refusée reste choisie.
-	let toEntryId = $state(untrack(() => form?.toEntryId ?? ''));
+	let toEntryId = $state(untrack(() => form?.values.toEntryId ?? ''));
 	const toName = $derived(data.others.find((e) => e.id === toEntryId)?.name);
 	/** Les autres Fiches, par Type dans l'ordre du Monde, chacune triée par nom. */
 	const byKind = $derived(
