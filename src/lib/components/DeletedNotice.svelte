@@ -38,7 +38,7 @@
 		Supprimé · <button>Annuler</button>
 	</form>
 {:else if refused}
-	<p class="notice" role="status">Trop tard pour annuler : seul le MJ peut encore le restaurer, depuis la Corbeille.</p>
+	<p class="notice" role="status">Impossible d'annuler : seul le MJ peut encore le restaurer, depuis la Corbeille.</p>
 {/if}
 
 <style>

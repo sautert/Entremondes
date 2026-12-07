@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDateTime } from '#lib/dates.ts';
 	import { sortSlugs, trashSorts, type TrashSort } from '#lib/trash.ts';
+	import { visibilityLabel } from '#lib/visibility.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -39,6 +40,13 @@
 								<a href="{trashHref}/notes/{item.id}">{item.title}</a>
 							{:else}
 								{item.from.name} {item.label} {item.to.name}
+								<p class="details">
+									Libellé inverse&nbsp;: {item.inverseLabel ?? '—'} · Visible par&nbsp;: {visibilityLabel(
+										item.visibility,
+										item.author,
+										data.world.myMemberId
+									)}
+								</p>
 								{#if item.waitingFor.length}
 									<p class="waiting">
 										Ne peut se restaurer qu'après {item.waitingFor.map((e) => e.name).join(' et ')}, dans la Corbeille.
@@ -94,6 +102,11 @@
 		padding: 0.4rem 0.5rem;
 		border-bottom: 1px solid #eee;
 		vertical-align: top;
+	}
+	.details {
+		margin: 0.25rem 0 0;
+		font-size: 0.85em;
+		opacity: 0.8;
 	}
 	.waiting {
 		margin: 0.25rem 0 0;

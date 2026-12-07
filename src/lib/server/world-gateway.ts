@@ -175,14 +175,25 @@ export interface Deletion {
 }
 
 /**
- * Un élément de la Corbeille, tel que le MJ le voit dans sa liste. Une Relation y dit les
+ * Un élément de la Corbeille, tel que le MJ le voit dans sa liste ; une Relation, avec tout
+ * son contenu, puisqu'elle n'a pas de page à part. Une Relation y dit aussi les
  * Fiches de la Corbeille qu'elle attend (`waitingFor`) : elle ne se restaure qu'après elles.
  */
 export type TrashedItem = Deletion &
 	(
 		| { sort: 'entry'; id: string; name: string; kind: Kind }
 		| { sort: 'note'; id: string; title: string }
-		| { sort: 'relation'; id: string; label: string; from: ListedEntry; to: ListedEntry; waitingFor: ListedEntry[] }
+		| {
+				sort: 'relation';
+				id: string;
+				from: ListedEntry;
+				to: ListedEntry;
+				label: string;
+				inverseLabel: string | null;
+				author: Author;
+				visibility: ShownVisibility;
+				waitingFor: ListedEntry[];
+		  }
 	);
 
 /** Une Fiche de la Corbeille, ouverte en lecture seule par le MJ. */
@@ -723,6 +734,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return entriesWhere(worldId, and(isNotNull(entry.deletedAt), also));
 	}
 
+	/** Les Fiches du Monde dans leur Version courante, dans la Corbeille ou non (`also` restreint). */
 	function entriesWhere(worldId: string, also?: SQL) {
 		return db
 			.select({
@@ -857,6 +869,43 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return narrowed ? [{ nature, text }, { nature: 'narrowing' as const, text: narrowed }] : [{ nature, text }];
 	}
 
+	/** Remplace les segments courants d'une Fiche d'Auteur `authorId` par ceux de sa Version courante `current`. */
+	function replaceEntrySegments(
+		tx: Tx,
+		worldId: string,
+		entryId: string,
+		authorId: string,
+		current: { name: string; aliases: string[]; text: TextDocument; visibility: Visibility }
+	) {
+		const labels = [
+			{ source: 'name' as const, body: current.name },
+			...current.aliases.map((body) => ({ source: 'alias' as const, body }))
+		];
+		replaceSegments(tx, worldId, { entryId }, labels, current.text, authorId, current.visibility);
+	}
+
+	/** Comme `replaceEntrySegments`, pour une Note. */
+	function replaceNoteSegments(
+		tx: Tx,
+		worldId: string,
+		noteId: string,
+		authorId: string,
+		current: { title: string; text: TextDocument; visibility: Visibility }
+	) {
+		replaceSegments(tx, worldId, { noteId }, [{ source: 'title', body: current.title }], current.text, authorId, current.visibility);
+	}
+
+	/** Retire les segments courants d'une Fiche ou d'une Note, leurs Mentions et ses lignes de l'index de recherche. */
+	function removeSegments(tx: Tx, owner: { entryId: string } | { noteId: string }) {
+		const ofOwner =
+			'entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId);
+		tx.delete(textMention)
+			.where(inArray(textMention.segmentId, tx.select({ id: textSegment.id }).from(textSegment).where(ofOwner)))
+			.run();
+		tx.delete(textSegment).where(ofOwner).run();
+		replaceIndexRows(tx, '', owner, []);
+	}
+
 	/**
 	 * Remplace les segments courants d'une Fiche ou d'une Note par ceux de sa nouvelle
 	 * Version courante, et ses lignes de l'index de recherche avec eux.
@@ -871,12 +920,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		visibility: Visibility
 	) {
 		const segments = segmentsOf(text, authorId, visibility).map((segment) => ({ ...segment, id: randomId() }));
-		const ofOwner =
-			'entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId);
-		tx.delete(textMention)
-			.where(inArray(textMention.segmentId, tx.select({ id: textSegment.id }).from(textSegment).where(ofOwner)))
-			.run();
-		tx.delete(textSegment).where(ofOwner).run();
+		removeSegments(tx, owner);
 		tx.insert(textSegment)
 			.values(
 				segments.map((segment) => ({
@@ -1044,15 +1088,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				.run();
 		}
 		tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
-		replaceSegments(
-			tx,
-			worldId,
-			{ entryId },
-			[{ source: 'name', body: checked.name }, ...checked.aliases.map((body) => ({ source: 'alias' as const, body }))],
-			current,
-			entryAuthorId,
-			visibility
-		);
+		replaceEntrySegments(tx, worldId, entryId, entryAuthorId, { ...checked, text: current, visibility });
 		return id;
 	}
 
@@ -1313,6 +1349,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return notesWhere(worldId, and(isNotNull(note.deletedAt), also));
 	}
 
+	/** Comme `entriesWhere`, pour les Notes. */
 	function notesWhere(worldId: string, also?: SQL) {
 		return db
 			.select({
@@ -1442,7 +1479,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				.run();
 		}
 		tx.update(note).set({ currentRevisionId: id }).where(eq(note.id, noteId)).run();
-		replaceSegments(tx, worldId, { noteId }, [{ source: 'title', body: checked.title }], current, noteAuthorId, visibility);
+		replaceNoteSegments(tx, worldId, noteId, noteAuthorId, { title: checked.title, text: current, visibility });
 		return id;
 	}
 
@@ -1460,6 +1497,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return relationsWhere(worldId, and(isNotNull(relation.deletedAt), also));
 	}
 
+	/** Comme `entriesWhere`, pour les Relations. */
 	function relationsWhere(worldId: string, also?: SQL) {
 		return db
 			.select({
@@ -1764,21 +1802,21 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/**
 	 * Fixe une Version de la Fiche qui reprend telle quelle sa Version courante, faite par ce
-	 * Membre : une suppression ou un retour de la Corbeille. Rend son identifiant.
+	 * Membre : une suppression ou un retour de la Corbeille. Rend la Version fixée.
 	 */
 	function repeatEntryRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
 		const { id: _, createdAt: __, ...current } = tx.select().from(entryRevision).where(eq(entryRevision.id, currentRevisionId)).get()!;
-		const id = randomId();
-		tx.insert(entryRevision).values({ ...current, id, authorId: memberId, nature }).run();
-		return id;
+		const repeated = { ...current, id: randomId(), authorId: memberId, nature };
+		tx.insert(entryRevision).values(repeated).run();
+		return repeated;
 	}
 
 	/** Comme `repeatEntryRevision`, pour une Note. */
 	function repeatNoteRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
 		const { id: _, createdAt: __, ...current } = tx.select().from(noteRevision).where(eq(noteRevision.id, currentRevisionId)).get()!;
-		const id = randomId();
-		tx.insert(noteRevision).values({ ...current, id, authorId: memberId, nature }).run();
-		return id;
+		const repeated = { ...current, id: randomId(), authorId: memberId, nature };
+		tx.insert(noteRevision).values(repeated).run();
+		return repeated;
 	}
 
 	/** Comme `repeatEntryRevision`, pour une Relation. */
@@ -1788,38 +1826,53 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			.from(relationRevision)
 			.where(eq(relationRevision.id, currentRevisionId))
 			.get()!;
-		const id = randomId();
-		tx.insert(relationRevision).values({ ...current, id, authorId: memberId, nature }).run();
-		return id;
+		const repeated = { ...current, id: randomId(), authorId: memberId, nature };
+		tx.insert(relationRevision).values(repeated).run();
+		return repeated;
 	}
 
 	/**
 	 * Met dans la Corbeille (`deletion`) ou en sort (`recovery`) un élément `found` du Monde,
-	 * par une Version qui reprend telle quelle sa Version courante, faite par ce Membre.
+	 * par une Version qui reprend telle quelle sa Version courante, faite par ce Membre. Les
+	 * segments d'une Fiche ou d'une Note, et ses lignes de l'index de recherche, partent avec
+	 * elle et reviennent avec elle ; les Mentions d'autres textes qui la visent restent.
 	 */
-	function moveTrash(sort: TrashSort, found: { id: string; revisionId: string }, memberId: string, nature: TrashNature) {
+	function moveTrash(
+		worldId: string,
+		sort: TrashSort,
+		found: { id: string; authorId: string; revisionId: string },
+		memberId: string,
+		nature: TrashNature
+	) {
 		const deleted =
 			nature === 'deletion' ? { deletedAt: new Date(), deletedById: memberId } : { deletedAt: null, deletedById: null };
 		db.transaction((tx) => {
 			switch (sort) {
 				case 'entry': {
-					const currentRevisionId = repeatEntryRevision(tx, found.revisionId, memberId, nature);
-					tx.update(entry).set({ currentRevisionId, ...deleted }).where(eq(entry.id, found.id)).run();
+					const revision = repeatEntryRevision(tx, found.revisionId, memberId, nature);
+					tx.update(entry).set({ currentRevisionId: revision.id, ...deleted }).where(eq(entry.id, found.id)).run();
+					const owner = { entryId: found.id };
+					if (nature === 'deletion') removeSegments(tx, owner);
+					else replaceEntrySegments(tx, worldId, found.id, found.authorId, withVisibility(revision)!);
 					break;
 				}
 				case 'note': {
-					const currentRevisionId = repeatNoteRevision(tx, found.revisionId, memberId, nature);
-					tx.update(note).set({ currentRevisionId, ...deleted }).where(eq(note.id, found.id)).run();
+					const revision = repeatNoteRevision(tx, found.revisionId, memberId, nature);
+					tx.update(note).set({ currentRevisionId: revision.id, ...deleted }).where(eq(note.id, found.id)).run();
+					const owner = { noteId: found.id };
+					if (nature === 'deletion') removeSegments(tx, owner);
+					else replaceNoteSegments(tx, worldId, found.id, found.authorId, withVisibility(revision)!);
 					break;
 				}
 				case 'relation': {
-					const currentRevisionId = repeatRelationRevision(tx, found.revisionId, memberId, nature);
-					tx.update(relation).set({ currentRevisionId, ...deleted }).where(eq(relation.id, found.id)).run();
+					const revision = repeatRelationRevision(tx, found.revisionId, memberId, nature);
+					tx.update(relation).set({ currentRevisionId: revision.id, ...deleted }).where(eq(relation.id, found.id)).run();
 					break;
 				}
 			}
 		});
 	}
+
 
 	/** Un élément de la Corbeille du Monde, avec qui l'a supprimé et quand ; `undefined` s'il n'y est pas. */
 	function trashedItem(worldId: string, { sort, id }: TrashRef) {
@@ -1829,7 +1882,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				: sort === 'note'
 					? trashedNotes(worldId, eq(note.id, id))[0]
 					: trashedRelations(worldId, eq(relation.id, id))[0];
-		return found && { id: found.id, revisionId: found.revisionId, deletedAt: found.deletedAt!, deletedById: found.deletedById! };
+		return found && { id: found.id, authorId: found.authorId, revisionId: found.revisionId, deletedAt: found.deletedAt!, deletedById: found.deletedById! };
 	}
 
 	/**
@@ -1849,9 +1902,14 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	 * Sort un élément de la Corbeille, au nom de ce Membre ; une Relation dont une extrémité y
 	 * est encore attend d'abord cette Fiche (`entry-in-trash`).
 	 */
-	function recover(worldId: string, ref: TrashRef, found: { id: string; revisionId: string }, memberId: string) {
+	function recover(
+		worldId: string,
+		ref: TrashRef,
+		found: { id: string; authorId: string; revisionId: string },
+		memberId: string
+	) {
 		if (waitingFor(worldId, ref).length) return { problem: 'entry-in-trash' as const };
-		moveTrash(ref.sort, found, memberId, 'recovery');
+		moveTrash(worldId, ref.sort, found, memberId, 'recovery');
 		return { ok: true as const };
 	}
 
@@ -1893,9 +1951,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					(r): TrashedItem => ({
 						sort: 'relation',
 						id: r.id,
-						label: r.label,
 						from: listedEntries.get(r.fromEntryId)!,
 						to: listedEntries.get(r.toEntryId)!,
+						label: r.label,
+						inverseLabel: r.inverseLabel,
+						...shownVisibility(worldId, r.authorId, r.visibility),
 						waitingFor: waitingFor(worldId, { sort: 'relation', id: r.id }),
 						...deletionOf(names, r)
 					})
@@ -1975,7 +2035,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const deleter = readerOf(account, worldId);
 			const found = deleter && visibleEntry(deleter, worldId, entryId);
 			if (!deleter || !found) return { problem: 'not-found' };
-			moveTrash('entry', found, deleter.memberId, 'deletion');
+			moveTrash(worldId, 'entry', found, deleter.memberId, 'deletion');
 			return { ok: true };
 		},
 
@@ -1984,7 +2044,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const deleter = readerOf(account, worldId);
 			const found = deleter && visibleNote(deleter, worldId, noteId);
 			if (!deleter || !found) return { problem: 'not-found' };
-			moveTrash('note', found, deleter.memberId, 'deletion');
+			moveTrash(worldId, 'note', found, deleter.memberId, 'deletion');
 			return { ok: true };
 		},
 
@@ -2327,7 +2387,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const deleter = readerOf(account, worldId);
 			const found = deleter && visibleRelation(deleter, worldId, relationId);
 			if (!deleter || !found) return { problem: 'not-found' };
-			moveTrash('relation', found, deleter.memberId, 'deletion');
+			moveTrash(worldId, 'relation', found, deleter.memberId, 'deletion');
 			return { ok: true };
 		},
 

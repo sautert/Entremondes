@@ -9,8 +9,10 @@ export const undoNoticeDuration = 8_000;
 /** La sorte d'un élément supprimé : une Fiche, une Note ou une Relation. */
 export type TrashSort = 'entry' | 'note' | 'relation';
 
+/** Les sortes, dans l'ordre où la Corbeille les propose. */
 export const trashSorts: readonly TrashSort[] = ['entry', 'note', 'relation'];
 
+/** La valeur reçue (d'un formulaire, d'une adresse) est une sorte. */
 export function isTrashSort(value: unknown): value is TrashSort {
 	return trashSorts.includes(value as TrashSort);
 }
