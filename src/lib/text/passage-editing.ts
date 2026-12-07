@@ -3,7 +3,8 @@ import { NodeRange } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import { liftTarget } from '@tiptap/pm/transform';
 import { restrictedPassageType } from './extensions.ts';
-import { visibilityLabel, type Author, type MemberRef, type Visibility } from '../visibility.ts';
+import { canSee } from '../visibility-rule.ts';
+import { visibilityLabel, type Author, type MemberRef, type Visibility, type VisibilityLevel } from '../visibility.ts';
 
 // Restreindre dans l'éditeur (navigateur) : la bulle, l'étiquette et le choix de Visibilité.
 
@@ -16,13 +17,13 @@ interface EditorMember extends MemberRef {
 /** Les attributs d'un nœud « Passage restreint ». */
 export interface PassageAttrs {
 	authorId: string;
-	visibility: string;
+	visibility: VisibilityLevel;
 	memberIds: string[];
 }
 
 /** L'Auteur d'un passage, ou un ancien Membre que la liste ne montre plus. */
 export function passageAuthor(members: EditorMember[], authorId: string): Author {
-	return members.find((m) => m.id === authorId) ?? { id: authorId, name: 'un ancien Membre', isGameMaster: false };
+	return members.find((m) => m.id === authorId) ?? { id: authorId, name: 'un Membre retiré', isGameMaster: false };
 }
 
 /** L'étiquette d'un passage : « Léa et le MJ », relative à son Auteur. */
@@ -47,9 +48,7 @@ export function allowedPassageMembers<M extends EditorMember>(
 	textVisibility: Visibility
 ): M[] {
 	const seesText = (id: string) =>
-		textVisibility.level === 'world' ||
-		id === textAuthorId ||
-		(textVisibility.level === 'chosen_members' && textVisibility.memberIds.includes(id));
+		canSee({ memberId: id, isGameMaster: false, removed: false }, { authorId: textAuthorId, visibility: textVisibility });
 	return members.filter((m) => m.id !== authorId && !m.isGameMaster && seesText(m.id));
 }
 

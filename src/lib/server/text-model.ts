@@ -129,7 +129,7 @@ export interface SubmittedPassage {
 	visibility: { level: unknown; memberIds: unknown };
 }
 
-export type MergeResult = { text: TextDocument } | { problem: 'hidden-passage' | 'invalid-passage' };
+export type MergeResult = { text: TextDocument } | { problem: 'invalid-passage' };
 
 /**
  * Le texte à garder quand un lecteur enregistre `submitted` (déjà normalisé) sur le texte
@@ -137,8 +137,9 @@ export type MergeResult = { text: TextDocument } | { problem: 'hidden-passage' |
  *
  * - Chaque passage envoyé est vérifié par `check`, qui rend sa Visibilité gardée, ou
  *   `null` pour un passage invalide. Un passage connu et visible garde son identifiant et
- *   son Auteur ; un passage nouveau reçoit `newAuthorId`. Un envoi qui reprend
- *   l'identifiant d'un passage caché est refusé : il toucherait à ce que le lecteur ne voit pas.
+ *   son Auteur ; un passage nouveau reçoit `newAuthorId`. Un passage envoyé avec
+ *   l'identifiant d'un passage caché est un passage nouveau : le refuser trahirait que
+ *   le passage caché existe, et le prendre pour lui toucherait à ce que le lecteur ne voit pas.
  * - Les passages cachés sont réinjectés selon l'ancrage de l'ADR 0004 : après le bloc qui
  *   les précédait, sinon après le plus proche bloc antérieur qui existe encore, sinon en
  *   tête ; des passages consécutifs gardent leur ordre.
@@ -163,17 +164,16 @@ export function mergeSubmittedText(
 	const items: JsonNode[] = [];
 	for (const node of (submitted.content ?? []) as JsonNode[]) {
 		if (!isPassage(node)) {
-			items.push(withoutIds(node, hiddenIds, taken));
+			items.push(withFreshHiddenIds(node, hiddenIds, taken));
 			continue;
 		}
 		const sent = passageOf(node);
-		if (hiddenIds.has(sent.id)) return { problem: 'hidden-passage' };
 		const known = visiblePassages.get(sent.id) ?? null;
 		visiblePassages.delete(sent.id);
 		const authorId = known?.authorId ?? newAuthorId;
 		const visibility = check({ stored: known, visibility: sent.visibility }, authorId);
 		if (!visibility) return { problem: 'invalid-passage' };
-		const inner = withoutIds(node, hiddenIds, taken);
+		const inner = withFreshHiddenIds(node, hiddenIds, taken);
 		items.push(passageNode(inner, { id: known ? sent.id : (inner.attrs!.id as string), authorId, visibility }));
 	}
 
@@ -216,11 +216,11 @@ function isEmptyParagraph(node: JsonNode) {
 	return node.type === 'paragraph' && !node.content?.length;
 }
 
-/** Le nœud, chaque identifiant pris à un passage caché remplacé par un neuf. */
-function withoutIds(node: JsonNode, hiddenIds: Set<string>, taken: Set<string>): JsonNode {
+/** Le nœud, chaque identifiant pris à un passage caché (le sien compris) remplacé par un neuf. */
+function withFreshHiddenIds(node: JsonNode, hiddenIds: Set<string>, taken: Set<string>): JsonNode {
 	const id = node.attrs?.id;
 	const attrs = typeof id === 'string' && hiddenIds.has(id) ? { ...node.attrs, id: freshId(taken) } : node.attrs;
-	const content = node.content?.map((child) => withoutIds(child, hiddenIds, taken));
+	const content = node.content?.map((child) => withFreshHiddenIds(child, hiddenIds, taken));
 	return { ...node, ...(attrs && { attrs }), ...(content && { content }) };
 }
 

@@ -30,6 +30,8 @@
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
+	/** La Visibilité du texte telle qu'elle est choisie : aucun passage n'est proposé plus large. */
+	let textVisibility = $state(start.visibility);
 	let kindId = $state(start.kindId);
 	let nextKey = 0;
 	let aliases = $state(start.aliases.map((value) => ({ key: nextKey++, value })));
@@ -98,11 +100,11 @@
 			content={start.text}
 			{members}
 			textAuthor={author}
-			textVisibility={start.visibility}
+			{textVisibility}
 		/>
 	</div>
 
-	<VisibilityField {members} {author} initial={start.visibility} item="la Fiche" />
+	<VisibilityField {members} {author} initial={start.visibility} item="la Fiche" bind:current={textVisibility} />
 
 	{#if problem}<p class="problem" role="alert">{entryProblems[problem]}</p>{/if}
 

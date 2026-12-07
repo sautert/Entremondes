@@ -345,7 +345,7 @@ export function createWorldGateway(db: Db) {
 	 * Vérifie le texte et la Visibilité envoyés pour une Fiche ou une Note d'Auteur
 	 * `authorId` ; sans Visibilité envoyée, l'élément garde `visibility`. Le texte envoyé
 	 * remplace `stored` tel que `saver` le voit : les passages qu'il ne voit pas sont
-	 * réinjectés, et un envoi qui toucherait à l'un d'eux est « introuvable » (ADR 0004).
+	 * réinjectés à leur place, sans que l'envoi puisse les toucher (ADR 0004).
 	 */
 	function checkTextAndVisibility(
 		worldId: string,
@@ -354,7 +354,7 @@ export function createWorldGateway(db: Db) {
 		input: { text: unknown; visibility?: Visibility },
 		saver: Reader,
 		stored: TextDocument = emptyText()
-	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' | 'not-found' } {
+	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' } {
 		const submitted = normalizeText(input.text);
 		if (!submitted) return { problem: 'invalid-text' };
 		const merged = mergeSubmittedText(
@@ -364,7 +364,7 @@ export function createWorldGateway(db: Db) {
 			saver.memberId,
 			(passage, passageAuthorId) => checkPassageVisibility(worldId, passage, passageAuthorId)
 		);
-		if ('problem' in merged) return { problem: merged.problem === 'hidden-passage' ? 'not-found' : 'invalid-text' };
+		if ('problem' in merged) return { problem: 'invalid-text' };
 		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
 		if (!checkedVisibility) return { problem: 'invalid-visibility' };
 		return { text: merged.text, visibility: checkedVisibility };

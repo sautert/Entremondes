@@ -186,17 +186,22 @@ describe('enregistrer un texte sans voir ses passages', () => {
 });
 
 describe('toucher à un passage caché', () => {
-	it("un envoi qui reprend l'identifiant d'un passage caché est « introuvable », et rien ne change", () => {
-		const { gateway, accounts, worldId, entry, entryInput, textOf, leaAndGm } = givenWorldWithMembers();
+	it("un envoi qui reprend l'identifiant d'un passage caché ne le touche pas, et ne trahit pas qu'il existe", () => {
+		const { gateway, accounts, worldId, members, entry, entryInput, textOf, leaAndGm } = givenWorldWithMembers();
 		const entryId = entry('lea', doc(p('Un'), passage(leaAndGm, p('Secret'))));
 		const [, hidden] = textOf('lea', entryId).content! as Block[];
-		const before = gateway.openEntry(accounts.lea, worldId, entryId);
+		const tomAndGm: Visibility = { level: 'chosen_members', memberIds: [members.tom] };
+		const forged = { ...passage(tomAndGm, p('Écrasé')), attrs: { ...hidden.attrs, ...passage(tomAndGm).attrs } };
 
-		const forged = { ...hidden, content: [p('Écrasé')] };
-		const saved = gateway.saveEntry(accounts.tom, worldId, entryId, entryInput(doc(p('Un'), forged)));
+		const [un] = textOf('tom', entryId).content! as Block[];
 
-		expect(saved).toEqual({ problem: 'not-found' });
-		expect(gateway.openEntry(accounts.lea, worldId, entryId)).toEqual(before);
+		const onHidden = gateway.saveEntry(accounts.tom, worldId, entryId, entryInput(doc(un, forged)));
+		const onUnknown = gateway.saveEntry(accounts.tom, worldId, entryId, entryInput(doc(un, passage(tomAndGm, p('Écrasé')))));
+
+		expect(Object.keys(onHidden)).toEqual(Object.keys(onUnknown));
+		expect(outline(textOf('camille', entryId))).toEqual(['Un', '[Secret]', '[Écrasé]']);
+		const [, written] = gateway.openEntry(accounts.camille, worldId, entryId)!.passages;
+		expect(written.author.name).toBe('Tom');
 	});
 });
 

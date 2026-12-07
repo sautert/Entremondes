@@ -12,13 +12,19 @@
 		initial: Visibility;
 		/** L'élément dans la phrase d'avertissement : « la Fiche ». */
 		item: string;
+		/** La Visibilité choisie, à mesure qu'elle change (pour l'éditeur du texte). */
+		current?: Visibility;
 	}
 
-	let { members, author, initial, item }: Props = $props();
+	let { members, author, initial, item, current = $bindable() }: Props = $props();
 
 	const start = untrack(() => $state.snapshot(initial));
 	let level = $state(start.level);
 	let chosen = $state(start.memberIds);
+
+	$effect(() => {
+		current = { level, memberIds: level === 'chosen_members' ? [...chosen] : [] };
+	});
 
 	const me = $derived(members.find((m) => m.isMe));
 	const meId = $derived(me?.id ?? '');
