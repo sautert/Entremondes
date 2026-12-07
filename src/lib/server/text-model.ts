@@ -320,22 +320,24 @@ export function renderText(text: TextDocument, labelOf: (passage: Passage) => st
 }
 
 /** Une Mention, telle que le texte la garde : la Fiche visée (`null` si aucune) et son nom figé. */
-export interface MentionRef {
+export interface MentionAttrs {
 	id: string | null;
 	label: string;
 }
 
+/** Le nœud est-il une Mention ? */
 function isMention(node: JsonNode) {
 	return node.type === mentionType;
 }
 
-function mentionOf(node: JsonNode): MentionRef {
+/** La Mention telle que le nœud la porte : sans Fiche si son identifiant manque. */
+function mentionOf(node: JsonNode): MentionAttrs {
 	const { id, label } = node.attrs ?? {};
 	return { id: typeof id === 'string' && id ? id : null, label: typeof label === 'string' ? label : '' };
 }
 
 /** Le texte, chaque Mention remplacée par ce que `resolve` en fait (ses autres attributs tombent). */
-export function mapMentions(text: TextDocument, resolve: (mention: MentionRef) => MentionRef & { href?: string }): TextDocument {
+export function mapMentions(text: TextDocument, resolve: (mention: MentionAttrs) => MentionAttrs & { href?: string }): TextDocument {
 	function map(node: JsonNode): JsonNode {
 		if (isMention(node)) return { ...node, attrs: { ...resolve(mentionOf(node)) } };
 		return node.content ? { ...node, content: node.content.map(map) } : node;
@@ -344,7 +346,7 @@ export function mapMentions(text: TextDocument, resolve: (mention: MentionRef) =
 }
 
 /** Les Mentions d'un texte (ou d'un nœud), dans l'ordre. */
-export function mentionsOf(node: JsonNode): MentionRef[] {
+export function mentionsOf(node: JsonNode): MentionAttrs[] {
 	if (isMention(node)) return [mentionOf(node)];
 	return (node.content ?? []).flatMap(mentionsOf);
 }

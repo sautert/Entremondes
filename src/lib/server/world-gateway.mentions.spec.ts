@@ -104,7 +104,7 @@ describe('les suggestions `@`', () => {
 
 describe('rien n’est révélé par les suggestions `@` (test de fuite)', () => {
 	it("une Fiche invisible n'est jamais proposée, ni par son nom ni par un Alias ; le Membre choisi, l'Auteur et le MJ la voient", () => {
-		const { gateway, accounts, worldId, entry, suggest, suggestions, leaAndGm } = givenWorldWithMembers();
+		const { gateway, accounts, entry, suggest, suggestions, leaAndGm } = givenWorldWithMembers();
 		const secretId = entry('sam', 'Secret-7Q2X', { aliases: ['Masque-7Q2X'], visibility: leaAndGm });
 		entry('sam', 'Masquerade');
 
@@ -118,7 +118,6 @@ describe('rien n’est révélé par les suggestions `@` (test de fuite)', () =>
 			expect(suggestions(who, 'masque'), who).toEqual(['Masquerade · Personnage', 'Secret-7Q2X · Personnage (alias Masque-7Q2X)']);
 		}
 		expect(gateway.suggestMentions(accounts.tom, 'un-autre-monde', 'secret')).toBeNull();
-		expect(worldId).toBeTruthy();
 	});
 });
 
@@ -303,5 +302,31 @@ describe('les Mentions dans la recherche', () => {
 			gateway.search(accounts.tom, worldId, query)!.hits.map((hit) => (hit.type === 'note' ? 'Note' : 'Fiche'));
 		expect(titles('aldric')).toEqual(['Note']);
 		expect(titles('brennan')).toEqual(['Fiche']);
+	});
+});
+
+describe('le nom figé d’une Mention', () => {
+	it("ne change pas quand on réenregistre le texte : le nouveau nom d'une Fiche invisible ne fuit pas par l'enregistrement d'un autre", () => {
+		const { gateway, accounts, worldId, personnage, entry, note, openNote, leaAndGm } = givenWorldWithMembers();
+		const secretId = entry('sam', 'Masque', { visibility: leaAndGm });
+		const noteId = note('lea', 'Séance 3', { text: doc(p(mention(secretId, 'Masque'))) });
+		gateway.saveEntry(accounts.sam, worldId, secretId, { name: 'Nom-7Q2X', kindId: personnage.id, aliases: [], text: doc() });
+
+		const received = openNote('lea', noteId).text;
+		gateway.saveNote(accounts.lea, worldId, noteId, { title: 'Séance 3', text: { ...received, content: [...received.content!, p('Suite.')] } });
+
+		const forTom = openNote('tom', noteId);
+		expect(mentionsIn(forTom.text)).toEqual(['@Masque']);
+		expectNoLeak(forTom, '7Q2X');
+		expect(gateway.search(accounts.tom, worldId, 'nom 7q2x')!.total).toBe(0);
+		expect(mentionsIn(openNote('lea', noteId).text)).toEqual([`@Nom-7Q2X→${secretId}`]);
+	});
+
+	it('une Mention nouvelle est figée sous le nom actuel de la Fiche', () => {
+		const { entry, note, openNote, leaAndGm } = givenWorldWithMembers();
+		const secretId = entry('sam', 'Masque', { visibility: leaAndGm });
+		const noteId = note('lea', 'Séance 3', { text: doc(p(mention(secretId, 'Un autre nom'))) });
+
+		expect(mentionsIn(openNote('tom', noteId).text)).toEqual(['@Masque']);
 	});
 });

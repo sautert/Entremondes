@@ -19,6 +19,7 @@ Source : spec, stories 49 à 57 ; modules 2 (extraction des Mentions par segment
 ## Comments
 
 - Une Mention envoyée sans identifiant (celle qu'un Membre a reçue vers une Fiche qu'il ne voit pas) reprend, à l'enregistrement, la Fiche de la Mention invisible de même nom figé, dans l'ordre : il ne peut ni la perdre, ni viser une Fiche qu'il ne voit pas. Une Mention vers une Fiche invisible ou inconnue envoyée avec son identifiant est gardée sans lien.
-- Réenregistrer un texte fige à nouveau le nom des Mentions visibles (le nom actuel) ; seul le renommage de la Fiche ne touche pas l'index.
+- Réenregistrer un texte garde le nom figé de chaque Mention ; seule une Mention nouvelle prend le nom actuel de la Fiche. Sinon, l'enregistrement d'un Membre qui voit la Fiche ferait connaître son nouveau nom à ceux qui ne la voient pas.
 - « Notes qui la mentionnent » ne liste que des Notes ; les Fiches qui en mentionnent une autre n'y figurent pas (la spec ne parle que des Notes).
 - La Mention affiche le nom seul, sans `@`, dans l'éditeur comme à la lecture.
+- Pas encore de test de fuite pour un Membre retiré : le retrait n'existe pas avant le ticket 17 (`readerOf` refuse déjà un Membre retiré). Les Fiches supprimées viendront avec le ticket 16.

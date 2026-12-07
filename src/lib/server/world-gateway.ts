@@ -217,7 +217,7 @@ export interface MentionSuggestion {
 }
 
 /** Combien de Fiches proposent les suggestions `@`. */
-export const mentionSuggestionCount = 8;
+const mentionSuggestionCount = 8;
 
 /** Ce qu'indexe une ligne de l'index : le nom d'une Fiche, un Alias, le titre d'une Note, un segment de texte. */
 type IndexSource = 'name' | 'alias' | 'title' | 'text';
@@ -435,20 +435,26 @@ export function createWorldGateway(db: Db) {
 	}
 
 	/**
-	 * Les Mentions d'un texte envoyé, vérifiées pour `saver`. Une Mention vers une Fiche
-	 * qu'il voit garde son lien, sous le nom actuel. Sinon, elle reprend la Fiche d'une
-	 * Mention qu'il a reçue sans identifiant (même nom figé, dans l'ordre) : il ne peut ni la
-	 * perdre en enregistrant, ni viser une Fiche qu'il ne voit pas. Faute de quoi, elle n'est
-	 * qu'un nom, sans lien pour personne.
+	 * Les Mentions d'un texte envoyé, résolues pour `saver`. Une Mention vers une Fiche
+	 * qu'il voit garde son lien et le nom figé qu'elle avait (le nom actuel pour une Mention
+	 * nouvelle) : réenregistrer un texte ne fait pas connaître le nouveau nom d'une Fiche à
+	 * qui ne la voit pas. Sinon, elle reprend la Fiche d'une Mention qu'il a reçue sans
+	 * identifiant (même nom figé, dans l'ordre) : il ne peut ni la perdre en enregistrant, ni
+	 * viser une Fiche qu'il ne voit pas. Faute de quoi, elle n'est qu'un nom, sans lien pour personne.
 	 */
-	function checkSubmittedMentions(worldId: string, submitted: TextDocument, saver: Reader, stored: TextDocument) {
+	function resolveSubmittedMentions(worldId: string, submitted: TextDocument, saver: Reader, stored: TextDocument) {
 		const names = new Map(visibleEntries(saver, worldId).map((e) => [e.id, e.name]));
+		/** Les noms figés des Mentions vers une Fiche qu'il voit, par Fiche. */
+		const frozen = new Map<string, string[]>();
+		/** Les Fiches des Mentions qu'il a reçues sans identifiant, par nom figé. */
 		const unseen = new Map<string, string[]>();
+		const push = (map: Map<string, string[]>, key: string, value: string) => map.set(key, [...(map.get(key) ?? []), value]);
 		for (const { id, label } of mentionsOf(filterText(stored, (passage) => canSee(saver, passage)))) {
-			if (id && !names.has(id)) unseen.set(label, [...(unseen.get(label) ?? []), id]);
+			if (id && names.has(id)) push(frozen, id, label);
+			else if (id) push(unseen, label, id);
 		}
 		return mapMentions(submitted, ({ id, label }) => {
-			if (id && names.has(id)) return { id, label: names.get(id)! };
+			if (id && names.has(id)) return { id, label: frozen.get(id)?.shift() ?? names.get(id)! };
 			return { id: unseen.get(label)?.shift() ?? null, label };
 		});
 	}
@@ -469,7 +475,7 @@ export function createWorldGateway(db: Db) {
 	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' } {
 		const normalized = normalizeText(input.text);
 		if (!normalized) return { problem: 'invalid-text' };
-		const submitted = checkSubmittedMentions(worldId, normalized, saver, stored);
+		const submitted = resolveSubmittedMentions(worldId, normalized, saver, stored);
 		const merged = mergeSubmittedText(
 			stored,
 			submitted,
