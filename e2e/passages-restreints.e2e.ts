@@ -81,3 +81,68 @@ test("restreindre un paragraphe par la bulle : un autre Membre n'en voit rien, m
 	await page.goto(entryUrl);
 	await expect(page.getByRole('article')).toContainText('Secret-7Q2X');
 });
+
+test("restreindre au clavier : `/léa` ouvre un passage pour Léa et le MJ, Entrée en sort ; le raccourci puis `1` restreint une sélection", async ({
+	page
+}) => {
+	await signInAs(page, 'Camille');
+	await page.getByLabel('Nom du Monde').fill('Les Marches');
+	await page.getByRole('button', { name: 'Créer le Monde' }).click();
+	const worldUrl = page.url();
+	const invite = await page.getByLabel('Invitation').inputValue();
+	await join(page, invite, 'Léa');
+	await join(page, invite, 'Sam');
+	await join(page, invite, 'Tom');
+
+	// Tom écrit en pleine partie, sans lâcher le clavier.
+	await page.goto(`${worldUrl}/notes/nouvelle`);
+	await page.getByLabel('Titre').fill('Séance 4');
+	await page.getByRole('radio', { name: 'tout le Monde', exact: true }).check();
+	const editor = page.getByRole('textbox', { name: 'Texte' });
+	await editor.click();
+	await page.keyboard.type('La caravane arrive au col.');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('/léa');
+	await expect(page.getByRole('listbox', { name: 'Ouvrir un passage restreint' })).toContainText('moi, Léa et le MJ');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Secret-9K4M : le guide est un espion.');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Il a vendu la route.');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('La neige tombe.');
+
+	const passage = editor.locator('section.restricted-passage');
+	await expect(passage.getByRole('button', { name: /Passage restreint : moi, Léa et le MJ/ })).toBeVisible();
+	await expect(passage).toContainText('Secret-9K4M');
+	await expect(passage).toContainText('Il a vendu la route.');
+	await expect(passage).not.toContainText('La neige tombe.');
+	await expect(passage).not.toContainText('/léa');
+	await expect(editor).toContainText('La neige tombe.');
+
+	// Le raccourci, puis `1` : la première ligne pour Tom (« moi ») et le MJ seulement.
+	await editor.getByText('La caravane arrive au col.').click({ clickCount: 3 });
+	await page.keyboard.press('ControlOrMeta+Shift+H');
+	await expect(page.getByRole('dialog', { name: 'Qui peut voir ce passage ?' })).toBeVisible();
+	await page.keyboard.press('1');
+	await expect(editor.getByRole('button', { name: /Passage restreint : moi et le MJ/ })).toBeVisible();
+	await expect(editor.locator('section.restricted-passage').first()).toContainText('La caravane arrive au col.');
+
+	await page.getByRole('button', { name: 'Créer la Note' }).click();
+	const noteUrl = page.url();
+	const secret = page.getByRole('article').locator('section', { hasText: '🔒 moi, Léa et le MJ' });
+	await expect(secret).toContainText('Secret-9K4M');
+	await expect(secret).not.toContainText('La neige tombe.');
+
+	await signInAs(page, 'Léa');
+	await page.goto(noteUrl);
+	await expect(page.getByRole('article')).toContainText('🔒 Tom, moi et le MJ');
+	await expect(page.getByRole('article')).toContainText('Secret-9K4M');
+	expect(await page.content()).not.toContain('La caravane');
+
+	await signInAs(page, 'Sam');
+	await page.goto(noteUrl);
+	await expect(page.getByRole('article')).toContainText('La neige tombe.');
+	expect(await page.content()).not.toContain('Secret-9K4M');
+	expect(await page.content()).not.toContain('La caravane');
+});

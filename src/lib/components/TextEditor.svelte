@@ -1,17 +1,21 @@
 <script lang="ts">
-	import { Editor, type JSONContent } from '@tiptap/core';
+	import { Editor, Extension, type JSONContent } from '@tiptap/core';
 	import type { Node as PmNode } from '@tiptap/pm/model';
 	import { onMount, tick } from 'svelte';
 	import type { WorldMember } from '#lib/server/world-gateway.ts';
 	import { RestrictedPassage, restrictedPassageType, textExtensions } from '#lib/text/extensions.ts';
 	import {
 		allowedPassageMembers,
+		exitPassageOnEmptyLine,
+		matchesQuery,
+		openPassageAt,
 		passageAuthor,
 		passageLabel,
 		type PassageAttrs,
 		wrapInPassage,
 		liftPassage,
-		restrictableRange
+		restrictableRange,
+		slashCommand
 	} from '#lib/text/passage-editing.ts';
 	import { canSee } from '#lib/visibility-rule.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
@@ -19,7 +23,8 @@
 	/**
 	 * L'éditeur du texte (Tiptap 3). Le texte, en JSON ProseMirror, part dans le champ
 	 * caché `name` du formulaire qui l'entoure. Une sélection se restreint par la bulle
-	 * « Restreindre » ; l'étiquette d'un passage en modifie ou en lève la restriction.
+	 * « Restreindre » ou par raccourci (puis `1` à `4`), et un passage s'ouvre au clavier par
+	 * `/` en début de ligne ; l'étiquette d'un passage en modifie ou en lève la restriction.
 	 */
 	interface Props {
 		name: string;
@@ -41,6 +46,8 @@
 	/** Change à chaque transaction, pour que la barre d'outils suive la sélection. */
 	let transactionCount = $state(0);
 	let focused = $state(false);
+	/** Le raccourci de la bulle, tel qu'il s'écrit sur ce clavier. */
+	let shortcut = $state('Ctrl+Maj+H');
 
 	const me = $derived(members.find((m) => m.isMe)!);
 
@@ -76,12 +83,94 @@
 	async function openNew() {
 		if (!editor) return;
 		const range = restrictableRange(editor.state);
-		if (!range) return;
+		if (range) await openChooser(range, editor.state.selection.from);
+	}
+
+	async function openChooser(range: { from: number; to: number }, at: number) {
 		chosenIds = [];
-		chooser = { mode: 'new', ...range, ...placeAt(editor.state.selection.from) };
+		chooser = { mode: 'new', ...range, ...placeAt(at) };
 		await tick();
 		chooserElement?.querySelector<HTMLElement>('button')?.focus();
 	}
+
+	/** Les choix courants pour un passage nouveau : « moi et le MJ », puis chaque Membre et le MJ. */
+	const quickChoices = $derived.by(() => {
+		if (!me) return [];
+		const choice = (visibility: Visibility) => ({
+			visibility,
+			label: passageLabel(members, { authorId: me.id, visibility: visibility.level, memberIds: visibility.memberIds }, me.id)
+		});
+		return [
+			{ ...choice({ level: 'author_and_gm', memberIds: [] }), words: 'moi mj' },
+			...allowedFor(me.id).map((m) => ({ ...choice({ level: 'chosen_members', memberIds: [m.id] }), words: m.name }))
+		];
+	});
+
+	/** La commande `/` en cours de frappe, et les choix qui lui correspondent. */
+	type SlashItem = { label: string; visibility: Visibility } | { label: string; several: true };
+	let slashSelected = $state(0);
+	/** La commande écartée par Échap (paragraphe et texte), jusqu'à ce qu'elle change. */
+	let slashDismissed = $state<string | null>(null);
+	const slash = $derived.by(() => {
+		void transactionCount;
+		if (!editor || !focused || chooser) return null;
+		const command = slashCommand(editor.state);
+		if (!command || slashDismissed === `${command.pos}:${command.query}`) return null;
+		const items: SlashItem[] = quickChoices.filter((c) => matchesQuery(c.words, command.query));
+		if (allowedFor(me.id).length && matchesQuery('plusieurs membres', command.query))
+			items.push({ label: 'Plusieurs Membres…', several: true });
+		return { ...command, items, ...placeAt(editor.state.selection.from) };
+	});
+	$effect(() => {
+		void slash?.query;
+		slashSelected = 0;
+	});
+
+	function pickSlash(item: SlashItem) {
+		if (!editor || !slash) return;
+		const { pos } = slash;
+		if ('visibility' in item) {
+			openPassageAt(editor, pos, { authorId: me.id, visibility: item.visibility });
+			return;
+		}
+		const block = editor.state.doc.nodeAt(pos)!;
+		editor.chain().focus().deleteRange({ from: pos + 1, to: pos + 1 + block.content.size }).run();
+		openChooser({ from: pos, to: pos + editor.state.doc.nodeAt(pos)!.nodeSize }, pos + 1);
+	}
+
+	/** Le clavier de l'éditeur : la commande `/`, la sortie d'un passage, le raccourci. */
+	const RestrictByKeyboard = Extension.create({
+		name: 'restrictByKeyboard',
+		priority: 1000,
+		addKeyboardShortcuts() {
+			const move = (step: number) => () => {
+				if (!slash?.items.length) return false;
+				slashSelected = (slashSelected + step + slash.items.length) % slash.items.length;
+				return true;
+			};
+			return {
+				Enter: ({ editor }) => {
+					const item = slash?.items[slashSelected];
+					if (item) {
+						pickSlash(item);
+						return true;
+					}
+					return exitPassageOnEmptyLine(editor);
+				},
+				ArrowDown: move(1),
+				ArrowUp: move(-1),
+				Escape: () => {
+					if (!slash) return false;
+					slashDismissed = `${slash.pos}:${slash.query}`;
+					return true;
+				},
+				'Mod-Shift-h': () => {
+					openNew();
+					return true;
+				}
+			};
+		}
+	});
 
 	async function openEdit(pos: number, node: PmNode) {
 		chosenIds = node.attrs.visibility === 'chosen_members' ? [...node.attrs.memberIds] : [];
@@ -143,6 +232,11 @@
 			event.preventDefault();
 			close();
 		}
+		const quick = /^[1-4]$/.test(event.key) && chooser?.mode === 'new' ? quickChoices[Number(event.key) - 1] : null;
+		if (quick) {
+			event.preventDefault();
+			restrict(quick.visibility);
+		}
 	}
 
 	function onWindowPointerDown(event: PointerEvent) {
@@ -193,7 +287,7 @@
 	onMount(() => {
 		const created = new Editor({
 			element,
-			extensions: textExtensions.map((e) => (e === RestrictedPassage ? EditablePassage : e)),
+			extensions: [...textExtensions.map((e) => (e === RestrictedPassage ? EditablePassage : e)), RestrictByKeyboard],
 			content,
 			editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
 			onTransaction: () => transactionCount++,
@@ -203,6 +297,7 @@
 		});
 		value = JSON.stringify(created.getJSON());
 		editor = created;
+		shortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘⇧H' : 'Ctrl+Maj+H';
 		return () => created.destroy();
 	});
 
@@ -247,8 +342,34 @@
 			style:top="{bubble.top}px"
 			style:left="{bubble.left}px"
 			onmousedown={(event) => event.preventDefault()}
-			onclick={openNew}>🔒 Restreindre</button
+			aria-keyshortcuts="Control+Shift+H"
+			onclick={openNew}>🔒 Restreindre <kbd aria-hidden="true">{shortcut}</kbd></button
 		>
+	{/if}
+
+	{#if slash}
+		<ul
+			class="slash"
+			role="listbox"
+			aria-label="Ouvrir un passage restreint"
+			style:top="{slash.top}px"
+			style:left="{slash.left}px"
+		>
+			{#each slash.items as item, i (item.label)}
+				<li
+					role="option"
+					aria-selected={i === slashSelected}
+					onmousedown={(event) => {
+						event.preventDefault();
+						pickSlash(item);
+					}}
+				>
+					{item.label}
+				</li>
+			{:else}
+				<li class="empty">Aucun Membre ne correspond</li>
+			{/each}
+		</ul>
 	{/if}
 
 	{#if chooser}
@@ -267,15 +388,15 @@
 			<p class="title">Qui peut voir ce passage ?</p>
 			{#if chooser.mode === 'new'}
 				<ul class="quick">
-					<li>
-						<button type="button" onclick={() => restrict({ level: 'author_and_gm', memberIds: [] })}>
-							{passageLabel(members, { authorId: me.id, visibility: 'author_and_gm', memberIds: [] }, me.id)}
-						</button>
-					</li>
-					{#each allowed as member (member.id)}
+					{#each quickChoices as choice, i (choice.label)}
 						<li>
-							<button type="button" onclick={() => restrict({ level: 'chosen_members', memberIds: [member.id] })}>
-								{passageLabel(members, { authorId: me.id, visibility: 'chosen_members', memberIds: [member.id] }, me.id)}
+							<button
+								type="button"
+								aria-keyshortcuts={i < 4 ? String(i + 1) : undefined}
+								onclick={() => restrict(choice.visibility)}
+							>
+								{#if i < 4}<kbd aria-hidden="true">{i + 1}</kbd>{/if}
+								{choice.label}
 							</button>
 						</li>
 					{/each}
@@ -354,13 +475,38 @@
 		cursor: pointer;
 	}
 	.bubble,
-	.chooser {
+	.chooser,
+	.slash {
 		position: absolute;
 		z-index: 1;
 		background: white;
 		border: 1px solid #bbb;
 		border-radius: 4px;
 		box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+	}
+	.slash {
+		list-style: none;
+		margin: 0;
+		padding: 0.25rem 0;
+		min-width: 12rem;
+	}
+	.slash li {
+		padding: 0.25rem 0.75rem;
+		cursor: pointer;
+	}
+	.slash [aria-selected='true'] {
+		background: #f0e8f8;
+	}
+	.slash .empty {
+		color: #666;
+		cursor: default;
+	}
+	kbd {
+		font-size: 0.8em;
+		padding: 0 0.25em;
+		border: 1px solid #ccc;
+		border-radius: 3px;
+		color: #555;
 	}
 	.chooser {
 		display: grid;

@@ -103,3 +103,66 @@ export function liftPassage(editor: Editor, pos: number) {
 		})
 		.run();
 }
+
+/**
+ * La commande `/` en cours de frappe : un paragraphe au premier niveau du texte (hors de
+ * tout passage, liste ou citation) qui commence par `/`, le curseur à sa fin. `query` est
+ * ce qui suit le `/`, `pos` la position du paragraphe.
+ */
+export function slashCommand(state: EditorState): { query: string; pos: number } | null {
+	const { $from, empty } = state.selection;
+	if (!empty || $from.depth !== 1) return null;
+	const block = $from.parent;
+	if (block.type.name !== 'paragraph' || $from.parentOffset !== block.content.size) return null;
+	const text = block.textContent;
+	if (!text.startsWith('/')) return null;
+	return { query: text.slice(1), pos: $from.before(1) };
+}
+
+/** Sans accents ni majuscules : `/lea` trouve Léa. */
+function folded(text: string) {
+	return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+/** Un des mots de `words` commence par `query` (accents et majuscules ignorés). */
+export function matchesQuery(words: string, query: string) {
+	const q = folded(query.trim());
+	return folded(words).startsWith(q) || folded(words).split(/\s+/).some((w) => w.startsWith(q));
+}
+
+/** Remplace la commande `/` du paragraphe à `pos` par un Passage restreint vide, curseur dedans. */
+export function openPassageAt(
+	editor: Editor,
+	pos: number,
+	{ authorId, visibility }: { authorId: string; visibility: Visibility }
+) {
+	editor
+		.chain()
+		.focus()
+		.command(({ tr }) => {
+			const block = tr.doc.nodeAt(pos);
+			if (!block) return false;
+			tr.delete(pos + 1, pos + 1 + block.content.size);
+			const range = new NodeRange(tr.doc.resolve(pos), tr.doc.resolve(pos + 2), 0);
+			const type = editor.schema.nodes[restrictedPassageType];
+			tr.wrap(range, [{ type, attrs: { authorId, visibility: visibility.level, memberIds: visibility.memberIds } }]);
+			return true;
+		})
+		.run();
+}
+
+/**
+ * Entrée sur une ligne vide en fin de passage : on en sort. La ligne vide passe après le
+ * passage ; si elle était tout le passage, le passage disparaît.
+ */
+export function exitPassageOnEmptyLine(editor: Editor): boolean {
+	const { $from, empty } = editor.state.selection;
+	if (!empty || $from.depth !== 2 || $from.parent.content.size !== 0) return false;
+	const passage = $from.node(1);
+	if (passage.type.name !== restrictedPassageType || $from.index(1) !== passage.childCount - 1) return false;
+	if (passage.childCount === 1) {
+		liftPassage(editor, $from.before(1));
+		return true;
+	}
+	return editor.commands.lift(restrictedPassageType);
+}
