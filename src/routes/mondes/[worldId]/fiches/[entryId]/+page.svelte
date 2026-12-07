@@ -1,0 +1,43 @@
+<script lang="ts">
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+</script>
+
+<svelte:head><title>{data.entry.name} · {data.world.name} · Entremondes</title></svelte:head>
+
+<main>
+	<header>
+		<h1>{data.entry.name}</h1>
+		<p>
+			<a href="/mondes/{data.world.id}/fiches?type={encodeURIComponent(data.entry.kind.id)}">{data.entry.kind.name}</a>
+			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/modifier">Modifier</a>
+		</p>
+	</header>
+
+	{#if data.entry.aliases.length}
+		<section aria-labelledby="alias">
+			<h2 id="alias">Alias</h2>
+			<ul aria-labelledby="alias">
+				{#each data.entry.aliases as alias (alias)}
+					<li>{alias}</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
+	<article>{@html data.html}</article>
+</main>
+
+<style>
+	main {
+		max-width: 48rem;
+		margin: 2rem auto;
+		padding: 0 1rem;
+	}
+	header p {
+		margin-top: -0.5rem;
+		opacity: 0.8;
+	}
+</style>

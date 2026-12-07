@@ -1,0 +1,137 @@
+<script lang="ts">
+	import type { JSONContent } from '@tiptap/core';
+	import { entryProblems, newKindChoice } from '#lib/entry-problems.ts';
+	import { tick, untrack } from 'svelte';
+	import TextEditor from './TextEditor.svelte';
+
+	interface Props {
+		kinds: { id: string; name: string }[];
+		/** Les valeurs de départ : la Fiche ouverte, ou ce qui a été envoyé puis refusé. */
+		initial: { name: string; kindId: string; newKind?: string; aliases: string[]; text: JSONContent };
+		problem?: keyof typeof entryProblems;
+		submitLabel: string;
+		cancelHref: string;
+	}
+
+	let { kinds, initial, problem, submitLabel, cancelHref }: Props = $props();
+
+	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
+	const start = untrack(() => $state.snapshot(initial));
+	let kindId = $state(start.kindId);
+	let nextKey = 0;
+	let aliases = $state(start.aliases.map((value) => ({ key: nextKey++, value })));
+	let aliasInputs: Record<number, HTMLInputElement> = $state({});
+
+	async function addAlias() {
+		const key = nextKey++;
+		aliases.push({ key, value: '' });
+		await tick();
+		aliasInputs[key]?.focus();
+	}
+
+	function removeAlias(key: number) {
+		aliases = aliases.filter((a) => a.key !== key);
+	}
+</script>
+
+<form method="post">
+	<label>
+		Nom
+		<input name="name" required value={start.name} />
+	</label>
+
+	<div class="field">
+		<label for="entry-kind">Type</label>
+		<select id="entry-kind" name="kindId" bind:value={kindId} required>
+			<option value="" disabled>Choisir un Type</option>
+			{#each kinds as kind (kind.id)}
+				<option value={kind.id}>{kind.name}</option>
+			{/each}
+			<option value={newKindChoice}>Nouveau Type…</option>
+		</select>
+	</div>
+	{#if kindId === newKindChoice}
+		<label>
+			Nom du nouveau Type
+			<input name="newKind" required value={start.newKind ?? ''} />
+		</label>
+	{/if}
+
+	<fieldset>
+		<legend>Alias</legend>
+		<ul aria-label="Alias">
+			{#each aliases as alias, i (alias.key)}
+				<li>
+					<input
+						name="alias"
+						aria-label="Alias {i + 1}"
+						bind:value={alias.value}
+						bind:this={aliasInputs[alias.key]}
+					/>
+					<button type="button" onclick={() => removeAlias(alias.key)}>
+						Retirer<span class="visually-hidden"> l'Alias {alias.value || i + 1}</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+		<button type="button" onclick={addAlias}>Ajouter un Alias</button>
+	</fieldset>
+
+	<div class="field">
+		<span aria-hidden="true">Texte</span>
+		<TextEditor name="text" label="Texte" content={start.text} />
+	</div>
+
+	{#if problem}<p class="problem" role="alert">{entryProblems[problem]}</p>{/if}
+
+	<div class="actions">
+		<button>{submitLabel}</button>
+		<a href={cancelHref}>Annuler</a>
+	</div>
+</form>
+
+<style>
+	form {
+		display: grid;
+		gap: 1rem;
+	}
+	label,
+	.field {
+		display: grid;
+		gap: 0.25rem;
+	}
+	fieldset {
+		border: 1px solid #ddd;
+		border-radius: 4px;
+	}
+	ul {
+		list-style: none;
+		padding: 0;
+		margin: 0 0 0.5rem;
+		display: grid;
+		gap: 0.25rem;
+	}
+	li {
+		display: flex;
+		gap: 0.5rem;
+	}
+	li input {
+		flex: 1;
+	}
+	.actions {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
+	.problem {
+		color: #b00020;
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>

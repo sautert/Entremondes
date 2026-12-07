@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import type { TextDocument } from '../../text/document.ts';
 import { user } from './auth.schema.ts';
 
 const createdAt = () =>
@@ -54,6 +55,55 @@ export const kind = sqliteTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('kind_world_id_idx').on(t.worldId)]
+);
+
+/**
+ * Une Fiche : son identité dans le Monde. Son contenu est dans ses Versions ; la
+ * Version courante est la dernière enregistrée.
+ */
+export const entry = sqliteTable(
+	'entry',
+	{
+		id: text('id').primaryKey(),
+		worldId: text('world_id')
+			.notNull()
+			.references(() => world.id),
+		/** L'Auteur : le Membre qui a créé la Fiche. */
+		authorId: text('author_id')
+			.notNull()
+			.references(() => member.id),
+		currentRevisionId: text('current_revision_id').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('entry_world_id_idx').on(t.worldId)]
+);
+
+/** La nature d'une Version : ce qui l'a créée. */
+export type RevisionNature = 'save';
+
+/** Une Version de Fiche : un état complet et immuable, fixé par un enregistrement. */
+export const entryRevision = sqliteTable(
+	'entry_revision',
+	{
+		id: text('id').primaryKey(),
+		entryId: text('entry_id')
+			.notNull()
+			.references(() => entry.id),
+		/** Le Membre qui a fait l'enregistrement. */
+		authorId: text('author_id')
+			.notNull()
+			.references(() => member.id),
+		nature: text('nature').$type<RevisionNature>().notNull(),
+		name: text('name').notNull(),
+		kindId: text('kind_id')
+			.notNull()
+			.references(() => kind.id),
+		aliases: text('aliases', { mode: 'json' }).$type<string[]>().notNull(),
+		/** Le texte : le JSON ProseMirror complet. */
+		text: text('text', { mode: 'json' }).$type<TextDocument>().notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('entry_revision_entry_id_idx').on(t.entryId)]
 );
 
 export * from './auth.schema.ts';

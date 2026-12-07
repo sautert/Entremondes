@@ -10,9 +10,9 @@ Source : spec, stories 33 à 35, 38, 40, 43 (texte et Alias), 44, 46, 107 ; modu
 
 **Status:** ready-for-agent
 
-- [ ] Créer, ouvrir et modifier une Fiche (nom, Type, Alias, texte)
-- [ ] Ajouter un Type au Monde et l'utiliser
-- [ ] Chaque paragraphe a un identifiant stable qui survit aux enregistrements
-- [ ] Chaque enregistrement crée une Version
-- [ ] La liste des Fiches se filtre par Type et se trie par nom
-- [ ] Une adresse de Fiche inexistante donne une 404 ; les identifiants sont aléatoires
+- [x] Créer, ouvrir et modifier une Fiche (nom, Type, Alias, texte)
+- [x] Ajouter un Type au Monde et l'utiliser
+- [x] Chaque paragraphe a un identifiant stable qui survit aux enregistrements
+- [x] Chaque enregistrement crée une Version
+- [x] La liste des Fiches se filtre par Type et se trie par nom
+- [x] Une adresse de Fiche inexistante donne une 404 ; les identifiants sont aléatoires

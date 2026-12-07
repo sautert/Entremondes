@@ -48,7 +48,7 @@
 		<h2>Types</h2>
 		<ul>
 			{#each data.world.kinds as kind (kind.id)}
-				<li>{kind.name}</li>
+				<li><a href="/mondes/{data.world.id}/fiches?type={encodeURIComponent(kind.id)}">{kind.name}</a></li>
 			{/each}
 		</ul>
 	</section>

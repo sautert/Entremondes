@@ -1,5 +1,6 @@
 import { openDatabase } from '../db/open-database.ts';
-import { user } from '../db/schema.ts';
+import { eq } from 'drizzle-orm';
+import { user, world } from '../db/schema.ts';
 import { testPersonas, type TestPersona } from '../auth/test-login.ts';
 import { createWorldGateway } from '../world-gateway.ts';
 import type { Account } from '../world-gateway.ts';
@@ -28,5 +29,12 @@ export function createTestBed() {
 		return result.id;
 	}
 
-	return { gateway, accounts, givenWorld };
+	/** Fait entrer le compte dans le Monde par son Invitation, sous ce Nom de Membre. */
+	function givenMember(worldId: string, account: Account, memberName: string) {
+		const { inviteToken } = db.select().from(world).where(eq(world.id, worldId)).get()!;
+		const result = gateway.joinByInvite(account, inviteToken, { memberName });
+		if ('problem' in result) throw new Error(`Entrée refusée : ${result.problem}`);
+	}
+
+	return { gateway, accounts, givenWorld, givenMember };
 }

@@ -1,7 +1,9 @@
 import { and, asc, desc, eq, isNull, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
-import { kind, member, user, world } from './db/schema.ts';
+import { entry, entryRevision, kind, member, user, world } from './db/schema.ts';
 import { randomId } from './random-id.ts';
+import { normalizeText } from './text-model.ts';
+import type { TextDocument } from '../text/document.ts';
 
 /** Un compte connecté, résolu depuis la session. */
 export interface Account {
@@ -51,10 +53,63 @@ export interface WorldMember {
 	isMe: boolean;
 }
 
-/** La clé d'unicité d'un Nom de Membre : la casse n'y compte pas. */
-function memberNameKey(name: string) {
+/** Ce que le Membre envoie pour créer ou enregistrer une Fiche. */
+export interface EntryInput {
+	name: string;
+	kindId: string;
+	aliases: string[];
+	/** Le texte, JSON ProseMirror tel que l'éditeur l'envoie ; il est validé ici. */
+	text: unknown;
+}
+
+export type EntryProblem = 'entry-name-required' | 'kind-required' | 'invalid-text';
+
+/** Un enregistrement réussi rend la nouvelle Version. */
+export type SaveEntryResult =
+	| { entryId: string; revisionId: string }
+	| { problem: 'not-found' | EntryProblem };
+
+export interface OpenedEntry {
+	id: string;
+	name: string;
+	kind: { id: string; name: string };
+	aliases: string[];
+	text: TextDocument;
+	/** La Version ouverte (la Version courante). */
+	revisionId: string;
+}
+
+export type AddKindResult =
+	| { kindId: string }
+	| { problem: 'not-found' | 'kind-name-required' | 'kind-name-taken' };
+
+/** Une Fiche dans la liste des Fiches d'un Monde. */
+export interface ListedEntry {
+	id: string;
+	name: string;
+	kind: { id: string; name: string };
+}
+
+/** La clé d'unicité d'un nom (Nom de Membre, Alias, Type) : la casse n'y compte pas. */
+function caseFreeKey(name: string) {
 	return name.normalize('NFC').toLocaleLowerCase('fr');
 }
+
+/** Les Alias tels qu'on les garde : sans espaces autour, sans vides ni doublons (casse ignorée). */
+function cleanAliases(aliases: string[]) {
+	const seen = new Set<string>();
+	return aliases
+		.map((alias) => alias.trim())
+		.filter((alias) => {
+			const key = caseFreeKey(alias);
+			if (!alias || seen.has(key)) return false;
+			seen.add(key);
+			return true;
+		});
+}
+
+/** L'ordre des noms : alphabétique en français, sans tenir compte de la casse ni des accents. */
+const byName = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
 /**
  * La porte (ADR 0004) : seul module qui lit et écrit le contenu d'un Monde.
@@ -85,7 +140,7 @@ export function createWorldGateway(db: Db) {
 	): { name: string; nameKey: string } | { problem: MemberNameProblem } {
 		const name = raw.trim();
 		if (!name) return { problem: 'member-name-required' };
-		const nameKey = memberNameKey(name);
+		const nameKey = caseFreeKey(name);
 		const holder = db
 			.select({ id: member.id })
 			.from(member)
@@ -112,7 +167,137 @@ export function createWorldGateway(db: Db) {
 			.get();
 	}
 
+	/** Le Membre actif (non retiré) du compte dans ce Monde ; `undefined` sinon. */
+	function activeMemberOf(account: Account, worldId: string) {
+		return db
+			.select({ id: member.id })
+			.from(member)
+			.where(and(eq(member.worldId, worldId), eq(member.userId, account.id), isNull(member.removedAt)))
+			.get();
+	}
+
+	/** Vérifie ce qu'un Membre envoie pour une Fiche, et le rend prêt à enregistrer. */
+	function checkEntryInput(
+		worldId: string,
+		input: EntryInput
+	): { name: string; kindId: string; aliases: string[]; text: TextDocument } | { problem: EntryProblem } {
+		const name = input.name.trim();
+		if (!name) return { problem: 'entry-name-required' };
+		const kindFound = db
+			.select({ id: kind.id })
+			.from(kind)
+			.where(and(eq(kind.worldId, worldId), eq(kind.id, input.kindId)))
+			.get();
+		if (!kindFound) return { problem: 'kind-required' };
+		const text = normalizeText(input.text);
+		if (!text) return { problem: 'invalid-text' };
+		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), text };
+	}
+
 	return {
+		/** Crée une Fiche dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
+		createEntry(account: Account, worldId: string, input: EntryInput): SaveEntryResult {
+			const author = activeMemberOf(account, worldId);
+			if (!author) return { problem: 'not-found' };
+			const checked = checkEntryInput(worldId, input);
+			if ('problem' in checked) return checked;
+			const entryId = randomId();
+			const revisionId = randomId();
+			db.transaction((tx) => {
+				tx.insert(entry)
+					.values({ id: entryId, worldId, authorId: author.id, currentRevisionId: revisionId })
+					.run();
+				tx.insert(entryRevision)
+					.values({ id: revisionId, entryId, authorId: author.id, nature: 'save', ...checked })
+					.run();
+			});
+			return { entryId, revisionId };
+		},
+
+		/**
+		 * Enregistre une Fiche (tout Membre peut modifier toute Fiche, façon wiki) : crée une
+		 * nouvelle Version complète, qui devient la Version courante.
+		 */
+		saveEntry(account: Account, worldId: string, entryId: string, input: EntryInput): SaveEntryResult {
+			const editor = activeMemberOf(account, worldId);
+			if (!editor) return { problem: 'not-found' };
+			const found = db
+				.select({ id: entry.id })
+				.from(entry)
+				.where(and(eq(entry.worldId, worldId), eq(entry.id, entryId)))
+				.get();
+			if (!found) return { problem: 'not-found' };
+			const checked = checkEntryInput(worldId, input);
+			if ('problem' in checked) return checked;
+			const revisionId = randomId();
+			db.transaction((tx) => {
+				tx.insert(entryRevision)
+					.values({ id: revisionId, entryId, authorId: editor.id, nature: 'save', ...checked })
+					.run();
+				tx.update(entry).set({ currentRevisionId: revisionId }).where(eq(entry.id, entryId)).run();
+			});
+			return { entryId, revisionId };
+		},
+
+		/** Ouvre une Fiche du Monde dans sa Version courante ; `null` (introuvable) sinon. */
+		openEntry(account: Account, worldId: string, entryId: string): OpenedEntry | null {
+			if (!activeMemberOf(account, worldId)) return null;
+			const found = db
+				.select({
+					id: entry.id,
+					name: entryRevision.name,
+					kind: { id: kind.id, name: kind.name },
+					aliases: entryRevision.aliases,
+					text: entryRevision.text,
+					revisionId: entryRevision.id
+				})
+				.from(entry)
+				.innerJoin(entryRevision, eq(entryRevision.id, entry.currentRevisionId))
+				.innerJoin(kind, eq(kind.id, entryRevision.kindId))
+				.where(and(eq(entry.worldId, worldId), eq(entry.id, entryId)))
+				.get();
+			return found ?? null;
+		},
+
+		/**
+		 * Les Fiches du Monde, triées par nom (sans tenir compte de la casse ni des accents),
+		 * éventuellement d'un seul Type ; `null` pour qui n'est pas Membre du Monde.
+		 */
+		listEntries(account: Account, worldId: string, filter: { kindId?: string } = {}): ListedEntry[] | null {
+			if (!activeMemberOf(account, worldId)) return null;
+			return db
+				.select({
+					id: entry.id,
+					name: entryRevision.name,
+					kind: { id: kind.id, name: kind.name }
+				})
+				.from(entry)
+				.innerJoin(entryRevision, eq(entryRevision.id, entry.currentRevisionId))
+				.innerJoin(kind, eq(kind.id, entryRevision.kindId))
+				.where(and(eq(entry.worldId, worldId), filter.kindId ? eq(kind.id, filter.kindId) : undefined))
+				.all()
+				.sort((a, b) => byName.compare(a.name, b.name));
+		},
+
+		/** Ajoute un Type à la fin de la liste du Monde ; tout Membre le peut. */
+		addKind(account: Account, worldId: string, input: { name: string }): AddKindResult {
+			if (!activeMemberOf(account, worldId)) return { problem: 'not-found' };
+			const name = input.name.trim();
+			if (!name) return { problem: 'kind-name-required' };
+			const kinds = db
+				.select({ name: kind.name, position: kind.position })
+				.from(kind)
+				.where(eq(kind.worldId, worldId))
+				.all();
+			if (kinds.some((k) => caseFreeKey(k.name) === caseFreeKey(name))) {
+				return { problem: 'kind-name-taken' };
+			}
+			const kindId = randomId();
+			const position = Math.max(-1, ...kinds.map((k) => k.position)) + 1;
+			db.insert(kind).values({ id: kindId, worldId, name, position }).run();
+			return { kindId };
+		},
+
 		/** Crée un Monde, dont la personne devient Membre et MJ. */
 		createWorld(account: Account, input: { name: string; memberName: string }): CreateWorldResult {
 			const name = input.name.trim();
