@@ -42,10 +42,7 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 
 ## Not yet specified
 
-- **Découpage de la première version** : parmi tout ce qui est décidé (Types personnalisés, plusieurs Mondes, historique, Fusion…), qu'est-ce qui entre vraiment dans la première version et qu'est-ce qui attend ? À trancher une fois la pile et la Visibilité claires.
-- **Historique des modifications** : qui voit quelle version et ce que fait une restauration sont décidés (voir [Garantir la Visibilité côté serveur](issues/07-garantir-la-visibilite-cote-serveur.md)). Restent la durée de conservation, l'écran de l'historique et la corbeille du MJ pour les textes supprimés (suppression douce), qui doit aussi lui montrer les Fiches absorbées par une Fusion. Chaque enregistrement y entre ; « garder la mienne » en cas de Conflit s'appuie dessus (voir [Modifications simultanées d'une même Fiche](issues/08-modifications-simultanees.md)).
-- **Vie d'un Monde** : quitter un Monde, retirer un Membre, céder la place de MJ ; ce que deviennent les contenus et le Nom de Membre (dans l'historique, notamment) d'un Membre qui part, et surtout ce qu'il advient des Visibilités dont il est l'**Auteur** (un « l'Auteur et le MJ » dont l'Auteur est parti).
-- **Recherche et consultation sur téléphone** : ce que cherche la recherche (noms, Alias, texte ?) et à quoi ressemble la consultation sur petit écran.
+<!-- vide : le flou restant est devenu les tickets 12 à 16 (le 2026-12-07) -->
 
 ## Out of scope
 
