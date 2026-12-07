@@ -6,11 +6,11 @@ Source : spec, stories 90 à 93 ; module 8 ; ticket wayfinder 14 ; prototype « 
 
 **Blocked by:** 10, 11, 12
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Accueil de recherche avec récents et raccourcis
-- [ ] Bouton rond et recherche plein écran
-- [ ] Changement de Monde par l'en-tête ; flèche de retour
-- [ ] Page de Fiche à blocs repliables, avec les nombres
-- [ ] Les compteurs des blocs ne comptent que ce que le lecteur voit
-- [ ] Parcours Playwright en fenêtre étroite
+- [x] Accueil de recherche avec récents et raccourcis
+- [x] Bouton rond et recherche plein écran
+- [x] Changement de Monde par l'en-tête ; flèche de retour
+- [x] Page de Fiche à blocs repliables, avec les nombres
+- [x] Les compteurs des blocs ne comptent que ce que le lecteur voit
+- [x] Parcours Playwright en fenêtre étroite

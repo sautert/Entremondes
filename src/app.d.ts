@@ -12,7 +12,10 @@ declare global {
 			worldClosed?: boolean;
 		}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** La recherche plein écran du téléphone est ouverte (`phone.ts`) : le retour la referme. */
+			phoneSearch?: boolean;
+		}
 		// interface Platform {}
 	}
 }

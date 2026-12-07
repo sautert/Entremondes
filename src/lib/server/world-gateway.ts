@@ -2471,6 +2471,23 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		},
 
 		/**
+		 * Les Fiches `entryIds` que le lecteur voit, chacune une fois, dans l'ordre demandé, avec
+		 * leur nom et leur Type actuels : les Fiches vues récemment, gardées par le navigateur.
+		 * Une Fiche inexistante, d'un autre Monde, dans la Corbeille ou invisible est omise sans
+		 * rien en dire ; `null` pour qui n'est pas Membre du Monde.
+		 */
+		findEntries(account: Account, worldId: string, entryIds: string[]): ListedEntry[] | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const wanted = [...new Set(entryIds)];
+			if (!wanted.length) return [];
+			const found = new Map(
+				visibleEntries(reader, worldId, inArray(entry.id, wanted)).map((e) => [e.id, listedEntry(e)])
+			);
+			return wanted.flatMap((id) => found.get(id) ?? []);
+		},
+
+		/**
 		 * Les compteurs de la liste des Fiches : combien le lecteur en voit en tout et par
 		 * Type (un Type sans Fiche visible n'y figure pas) ; `null` pour qui n'est pas Membre.
 		 */

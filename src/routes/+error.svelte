@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { clearWorldDrafts } from '#lib/local-drafts.ts';
+	import { clearWorldRecentEntries } from '#lib/recent-entries.ts';
 
-	// Un Monde fermé (un Membre retiré, dès que l'application le constate) : ses brouillons locaux s'effacent.
+	// Un Monde fermé (un Membre retiré, dès que l'application le constate) : ses brouillons
+	// locaux et ses Fiches vues récemment s'effacent.
 	$effect(() => {
-		if (page.error?.worldClosed && page.params.worldId) clearWorldDrafts(localStorage, page.params.worldId);
+		if (!page.error?.worldClosed || !page.params.worldId) return;
+		clearWorldDrafts(localStorage, page.params.worldId);
+		clearWorldRecentEntries(localStorage, page.params.worldId);
 	});
 </script>
 

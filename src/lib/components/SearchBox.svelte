@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { Snippet } from 'svelte';
 	import SearchHitView from './SearchHitView.svelte';
 	import {
 		hitHref,
@@ -13,9 +14,18 @@
 	interface Props {
 		/** Le Monde courant : la recherche ne porte que sur lui. */
 		worldId: string;
+		/**
+		 * La recherche plein écran du téléphone : le champ prend le focus, les résultats
+		 * s'affichent en place, et ni `/` ni Ctrl+K ne la visent (le champ de l'en-tête s'en charge).
+		 */
+		fullScreen?: boolean;
+		/** Ce qui s'affiche sous le champ avant la frappe (plein écran). */
+		idle?: Snippet;
+		/** Échap dans un champ sans liste ouverte (plein écran) : la recherche se referme. */
+		onclose?: () => void;
 	}
 
-	let { worldId }: Props = $props();
+	let { worldId, fullScreen = false, idle, onclose }: Props = $props();
 
 	let input = $state<HTMLInputElement>();
 	let query = $state('');
@@ -29,8 +39,13 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let pending: AbortController | undefined;
 
-	const listId = 'search-dropdown';
-	const optionId = (i: number) => `search-option-${i}`;
+	const uid = $props.id();
+	const listId = `search-dropdown-${uid}`;
+	const optionId = (i: number) => `search-option-${uid}-${i}`;
+
+	$effect(() => {
+		if (fullScreen) input?.focus();
+	});
 
 	// Sur la page de résultats, le champ garde ce qui a été cherché ; ailleurs, il se vide.
 	afterNavigate(() => {
@@ -78,6 +93,7 @@
 			active = (active - 1 + count) % count;
 		} else if (event.key === 'Escape') {
 			if (open) close();
+			else if (onclose) onclose();
 			else input?.blur();
 		} else if (event.key === 'Enter' && open && active >= 0 && preview) {
 			event.preventDefault();
@@ -93,6 +109,7 @@
 
 	/** `/` ou Ctrl+K (⌘K) ouvre la recherche ; `/` laisse tranquille qui écrit dans un champ. */
 	function onWindowKeydown(event: KeyboardEvent) {
+		if (fullScreen) return;
 		const target = event.target as HTMLElement | null;
 		const typing =
 			!!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -112,7 +129,7 @@
 
 <svelte:window onkeydown={onWindowKeydown} />
 
-<form role="search" method="get" action="/mondes/{worldId}/recherche" {onsubmit} {onfocusout}>
+<form class:full-screen={fullScreen} role="search" method="get" action="/mondes/{worldId}/recherche" {onsubmit} {onfocusout}>
 	<input
 		bind:this={input}
 		bind:value={query}
@@ -131,7 +148,7 @@
 		aria-controls={listId}
 		aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
 	/>
-	<kbd aria-hidden="true">/</kbd>
+	{#if !fullScreen}<kbd aria-hidden="true">/</kbd>{/if}
 
 	{#if open && preview}
 		<div class="dropdown">
@@ -150,6 +167,8 @@
 				<p id={listId}>Rien trouvé pour «&nbsp;{searched.trim()}&nbsp;»</p>
 			{/if}
 		</div>
+	{:else if idle && !isSearchable(query)}
+		{@render idle()}
 	{/if}
 </form>
 
@@ -171,6 +190,26 @@
 		font-size: 0.8em;
 		opacity: 0.5;
 		pointer-events: none;
+	}
+	.full-screen {
+		max-width: none;
+	}
+	.full-screen input {
+		padding: 0.75rem;
+		font-size: 1rem;
+		border-radius: 0.75rem;
+		border: 2px solid #888;
+	}
+	.full-screen .dropdown {
+		position: static;
+		margin-top: 0.5rem;
+		border: 0;
+		box-shadow: none;
+	}
+	.full-screen li a,
+	.full-screen .all {
+		min-height: 2.75rem;
+		padding: 0.5rem 0;
 	}
 	.dropdown {
 		position: absolute;

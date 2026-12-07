@@ -5,12 +5,25 @@
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import RestoreForm from '#lib/components/RestoreForm.svelte';
 	import DeleteForm from '#lib/components/DeleteForm.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { phoneMedia } from '#lib/phone.ts';
+	import { recentEntriesKey, rememberRecentEntry } from '#lib/recent-entries.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const entryHref = $derived(`/mondes/${data.world.id}/fiches/${data.entry.id}`);
 	const meId = $derived(data.world.myMemberId);
+
+	// Sur téléphone, les Notes qui la mentionnent s'ouvrent repliées ; sur ordinateur, ouvertes.
+	const phone = new MediaQuery(phoneMedia, false);
+	let mentionedInOpen = $state(true);
+	$effect(() => {
+		void data.entry.id;
+		mentionedInOpen = !phone.current;
+	});
+
+	$effect(() => rememberRecentEntry(localStorage, recentEntriesKey(data.world.id, meId), data.entry.id));
 </script>
 
 <svelte:head><title>{data.entry.name} · {data.world.name} · Entremondes</title></svelte:head>
@@ -25,9 +38,21 @@
 	{/if}
 	<header>
 		<h1>{data.entry.name}</h1>
-		<p>
+		<p class="kind">
 			<a href="/mondes/{data.world.id}/fiches?type={encodeURIComponent(data.entry.kind.id)}">{data.entry.kind.name}</a>
-			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/modifier">Modifier</a>
+		</p>
+		{#if data.entry.aliases.length}
+			<div class="aliases">
+				<span>aussi&nbsp;:</span>
+				<ul aria-label="Alias">
+					{#each data.entry.aliases as alias (alias)}
+						<li>{alias}</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+		<p class="actions">
+			<a href="/mondes/{data.world.id}/fiches/{data.entry.id}/modifier">Modifier</a>
 			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/illustration"
 				>{data.entry.illustration ? "Changer l'Illustration" : 'Ajouter une Illustration'}</a
 			>
@@ -39,24 +64,16 @@
 		</p>
 	</header>
 
-	{#if data.entry.aliases.length}
-		<section aria-labelledby="alias">
-			<h2 id="alias">Alias</h2>
-			<ul aria-labelledby="alias">
-				{#each data.entry.aliases as alias (alias)}
-					<li>{alias}</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
+	<details class="block text" open>
+		<summary><h2>Texte</h2></summary>
+		<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
+		<article>{@html data.html}</article>
+	</details>
 
-	<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
-	<article>{@html data.html}</article>
-
-	<section aria-labelledby="relations">
-		<h2 id="relations">Relations</h2>
+	<details class="block" open>
+		<summary><h2>Relations <span class="count">({data.entry.relations.length})</span></h2></summary>
 		{#if data.entry.relations.length}
-			<ul aria-labelledby="relations">
+			<ul aria-label="Relations">
 				{#each data.entry.relations as relation (relation.id)}
 					{@const other = `/mondes/${data.world.id}/fiches/${relation.other.id}`}
 					<li>
@@ -90,12 +107,14 @@
 			<p>Aucune Relation.</p>
 		{/if}
 		<p><a href="/mondes/{data.world.id}/fiches/{data.entry.id}/relier">Relier à une autre Fiche</a></p>
-	</section>
+	</details>
 
-	<section aria-labelledby="mentioned-in">
-		<h2 id="mentioned-in">Notes qui la mentionnent</h2>
+	<details class="block" bind:open={mentionedInOpen}>
+		<summary>
+			<h2>Notes qui la mentionnent <span class="count">({data.entry.mentionedIn.length})</span></h2>
+		</summary>
 		{#if data.entry.mentionedIn.length}
-			<ul aria-labelledby="mentioned-in">
+			<ul aria-label="Notes qui la mentionnent">
 				{#each data.entry.mentionedIn as note (note.id)}
 					<li>
 						<a href="/mondes/{data.world.id}/notes/{note.id}">{note.title}</a>
@@ -106,7 +125,7 @@
 		{:else}
 			<p>Aucune Note ne la mentionne.</p>
 		{/if}
-	</section>
+	</details>
 </main>
 
 {#snippet relationHistory(versions: NonNullable<typeof data.relationHistory>['versions'], otherName: string)}
@@ -210,6 +229,79 @@
 	header p {
 		margin-top: -0.5rem;
 		opacity: 0.8;
+	}
+	.aliases {
+		display: flex;
+		gap: 0.3em;
+		margin: -0.5rem 0 1rem;
+		opacity: 0.8;
+	}
+	.aliases ul {
+		display: contents;
+		list-style: none;
+	}
+	.aliases li:not(:last-child)::after {
+		content: ',';
+	}
+	.block > summary {
+		list-style: none;
+		cursor: pointer;
+	}
+	.block > summary::-webkit-details-marker {
+		display: none;
+	}
+	.block > summary h2 {
+		display: inline;
+	}
+	.block > summary::after {
+		content: '–';
+		margin-left: 0.5rem;
+		opacity: 0.5;
+	}
+	.block:not([open]) > summary::after {
+		content: '+';
+	}
+	.block {
+		margin: 1.25rem 0;
+	}
+	/* Sur ordinateur, le texte vient sans titre, comme avant. */
+	.text > summary {
+		display: none;
+	}
+
+	/* Téléphone (`phoneMedia`) : l'Illustration en grand en tête, puis des blocs repliables. */
+	@media (max-width: 40rem) {
+		main {
+			margin-top: 0;
+			padding-bottom: 6rem;
+		}
+		.illustration {
+			width: calc(100% + 2rem);
+			max-width: none;
+			max-height: 18rem;
+			margin: 0 -1rem 1rem;
+			object-fit: cover;
+			border-radius: 0;
+		}
+		.block {
+			margin: 0;
+			border-top: 1px solid #e6e2ea;
+		}
+		.text > summary {
+			display: block;
+		}
+		.block > summary {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			min-height: 3rem;
+		}
+		.block > summary h2 {
+			font-size: 1rem;
+		}
+		.block > summary::after {
+			font-size: 1.4rem;
+		}
 	}
 	article :global(.restricted-passage) {
 		margin: 0.75rem 0;

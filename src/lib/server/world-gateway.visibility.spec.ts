@@ -257,7 +257,8 @@ describe('tests de fuite : page de Fiche, liste et compteurs', () => {
 			page: gateway.openEntry(account, worldId, secretId),
 			list: gateway.listEntries(account, worldId),
 			listOfKind: gateway.listEntries(account, worldId, { kindId: lieu.id }),
-			counts: gateway.countEntries(account, worldId)
+			counts: gateway.countEntries(account, worldId),
+			recent: gateway.findEntries(account, worldId, [secretId, world.publicId])
 		};
 	}
 
@@ -271,6 +272,7 @@ describe('tests de fuite : page de Fiche, liste et compteurs', () => {
 		expect(seen.list?.map((e) => e.id)).toEqual([world.publicId]);
 		expect(seen.listOfKind).toEqual([]);
 		expect(seen.counts).toEqual({ total: 1, byKind: { [world.personnage.id]: 1 } });
+		expect(seen.recent?.map((e) => e.id)).toEqual([world.publicId]);
 	});
 
 	const allowed = { tom: 'le Membre choisi', lea: "l'Auteure", camille: 'la MJ' } as const;
@@ -287,12 +289,54 @@ describe('tests de fuite : page de Fiche, liste et compteurs', () => {
 				total: 2,
 				byKind: { [world.personnage.id]: 1, [world.lieu.id]: 1 }
 			});
+			expect(seen.recent?.map((e) => e.id)).toEqual([world.secretId, world.publicId]);
 		});
 	}
 
 	it("ne compte rien pour qui n'est pas Membre du Monde", () => {
 		const { gateway, worldId } = givenWorldWithMembers();
 		expect(gateway.countEntries({ id: 'compte-inconnu' }, worldId)).toBeNull();
+	});
+});
+
+describe('les Fiches vues récemment, relues par leurs identifiants', () => {
+	it("dans l'ordre demandé, avec leur nom et leur Type actuels ; sans les inexistantes, celles d'un autre Monde ni celles de la Corbeille", () => {
+		const { gateway, accounts, givenWorld, worldId, entry, lieu } = givenWorldWithMembers();
+		const bren = entry('lea', { name: 'Bren' });
+		const alia = entry('tom', { name: 'Alia', kindId: lieu.id });
+		const jetee = entry('sam', { name: 'Jetée' });
+		expect(gateway.deleteEntry(accounts.sam, worldId, jetee)).toEqual({ ok: true });
+		const elsewhereWorld = givenWorld(accounts.lea, 'Ailleurs', 'Léa');
+		const elsewhere = gateway.createEntry(accounts.lea, elsewhereWorld, {
+			name: 'Ailleurs',
+			kindId: gateway.openWorld(accounts.lea, elsewhereWorld)!.kinds[0].id,
+			aliases: [],
+			text: text()
+		});
+		if ('problem' in elsewhere) throw new Error(elsewhere.problem);
+
+		const found = gateway.findEntries(accounts.lea, worldId, [
+			alia,
+			'fiche-qui-n-existe-pas',
+			jetee,
+			elsewhere.entryId,
+			bren,
+			alia
+		]);
+
+		expect(found).toEqual([
+			{ id: alia, name: 'Alia', kind: { id: lieu.id, name: 'Lieu' } },
+			{ id: bren, name: 'Bren', kind: expect.objectContaining({ name: 'Personnage' }) }
+		]);
+	});
+
+	it("rien pour qui n'est pas Membre du Monde, ni pour un Membre retiré", () => {
+		const { gateway, accounts, worldId, members, entry } = givenWorldWithMembers();
+		const bren = entry('camille');
+		expect(gateway.removeMember(accounts.camille, worldId, members.sam)).toEqual({ ok: true });
+
+		expect(gateway.findEntries({ id: 'compte-inconnu' }, worldId, [bren])).toBeNull();
+		expect(gateway.findEntries(accounts.sam, worldId, [bren])).toBeNull();
 	});
 });
 
