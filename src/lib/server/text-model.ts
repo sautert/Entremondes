@@ -2,14 +2,16 @@ import { getSchema } from '@tiptap/core';
 import { Node } from '@tiptap/pm/model';
 import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 import { emptyText, type TextDocument } from '../text/document.ts';
-import { paragraphTypes, randomParagraphId, textExtensions } from '../text/extensions.ts';
+import {
+	blocksWithParagraphId,
+	paragraphIdPattern,
+	randomParagraphId,
+	textExtensions
+} from '../text/extensions.ts';
 
 // Le modèle de document (spec, module 2) : pur, sans base, utilisé par la porte.
 
 const schema = getSchema(textExtensions);
-
-/** Un identifiant de paragraphe tel que les tire l'éditeur ; tout autre est remplacé. */
-const paragraphIdPattern = /^[A-Za-z0-9_-]{22}$/;
 
 /**
  * Valide un texte reçu contre le schéma de l'éditeur et le rend propre : attributs
@@ -30,7 +32,7 @@ export function normalizeText(input: unknown): TextDocument | null {
 	const json = doc.toJSON() as TextDocument;
 	const seen = new Set<string>();
 	(function giveIds(node: { type?: string; attrs?: Record<string, unknown>; content?: unknown[] }) {
-		if (node.type && paragraphTypes.includes(node.type)) {
+		if (node.type && blocksWithParagraphId.includes(node.type)) {
 			const id = node.attrs?.id;
 			if (typeof id === 'string' && paragraphIdPattern.test(id) && !seen.has(id)) {
 				seen.add(id);

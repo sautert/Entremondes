@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { JSONContent } from '@tiptap/core';
+	import type { Kind } from '#lib/server/world-gateway.ts';
 	import { entryProblems, newKindChoice } from '#lib/entry-problems.ts';
 	import { tick, untrack } from 'svelte';
 	import TextEditor from './TextEditor.svelte';
 
 	interface Props {
-		kinds: { id: string; name: string }[];
+		kinds: Kind[];
 		/** Les valeurs de départ : la Fiche ouverte, ou ce qui a été envoyé puis refusé. */
 		initial: { name: string; kindId: string; newKind?: string; aliases: string[]; text: JSONContent };
 		problem?: keyof typeof entryProblems;

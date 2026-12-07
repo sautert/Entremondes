@@ -6,7 +6,7 @@ import StarterKit from '@tiptap/starter-kit';
  * premier niveau d'un texte, et les paragraphes à l'intérieur des listes et citations.
  * L'identifiant sert d'ancre aux Passages restreints (ADR 0004).
  */
-export const paragraphTypes = [
+export const blocksWithParagraphId = [
 	'paragraph',
 	'heading',
 	'blockquote',
@@ -15,6 +15,9 @@ export const paragraphTypes = [
 	'codeBlock',
 	'horizontalRule'
 ];
+
+/** La forme d'un identifiant de paragraphe tiré par `randomParagraphId`. */
+export const paragraphIdPattern = /^[A-Za-z0-9_-]{22}$/;
 
 /**
  * Un identifiant de paragraphe aléatoire (128 bits, base64url) : il ne révèle ni ordre ni
@@ -36,5 +39,5 @@ export function randomParagraphId() {
  */
 export const textExtensions = [
 	StarterKit.configure({ link: false }),
-	UniqueID.configure({ types: paragraphTypes, generateID: randomParagraphId })
+	UniqueID.configure({ types: blocksWithParagraphId, generateID: randomParagraphId })
 ];

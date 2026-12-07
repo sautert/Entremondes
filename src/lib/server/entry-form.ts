@@ -1,10 +1,11 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { newKindChoice } from '../entry-problems.ts';
+import type { JSONContent } from '@tiptap/core';
+import { entryProblems, newKindChoice } from '../entry-problems.ts';
 import { gateway } from './app.ts';
 import type { Account, EntryInput, SaveEntryResult } from './world-gateway.ts';
 
-/** Ce que le formulaire renvoie quand il est refusé, pour le réafficher tel qu'envoyé. */
-export interface EntryFormValues {
+/** Ce qu'envoie le formulaire d'une Fiche. */
+interface EntryFormValues {
 	name: string;
 	kindId: string;
 	newKind: string;
@@ -33,6 +34,14 @@ function parseText(text: string): unknown {
 }
 
 /**
+ * Un refus qui réaffiche le formulaire tel qu'envoyé, son texte déjà lu ; un texte
+ * illisible (`null`) laisse l'éditeur repartir du texte ouvert.
+ */
+function refused(problem: keyof typeof entryProblems, { text, ...values }: EntryFormValues) {
+	return fail(400, { problem, values: { ...values, text: parseText(text) as JSONContent | null } });
+}
+
+/**
  * L'action du formulaire d'une Fiche, nouvelle ou modifiée : ajoute d'abord le nouveau
  * Type si le Membre en a demandé un, puis enregistre par `save` et mène à la Fiche.
  * Un refus réaffiche le formulaire tel qu'envoyé ; « introuvable » devient une 404.
@@ -48,7 +57,7 @@ export async function submitEntryForm(
 		const added = gateway.addKind(account, worldId, { name: values.newKind });
 		if ('problem' in added) {
 			if (added.problem === 'not-found') error(404, 'Introuvable');
-			return fail(400, { problem: added.problem, values });
+			return refused(added.problem, values);
 		}
 		values = { ...values, kindId: added.kindId, newKind: '' };
 	}
@@ -60,7 +69,7 @@ export async function submitEntryForm(
 	});
 	if ('problem' in result) {
 		if (result.problem === 'not-found') error(404, 'Introuvable');
-		return fail(400, { problem: result.problem, values });
+		return refused(result.problem, values);
 	}
 	redirect(303, `/mondes/${worldId}/fiches/${result.entryId}`);
 }

@@ -1,6 +1,5 @@
 import { openDatabase } from '../db/open-database.ts';
-import { eq } from 'drizzle-orm';
-import { user, world } from '../db/schema.ts';
+import { user } from '../db/schema.ts';
 import { testPersonas, type TestPersona } from '../auth/test-login.ts';
 import { createWorldGateway } from '../world-gateway.ts';
 import type { Account } from '../world-gateway.ts';
@@ -22,16 +21,20 @@ export function createTestBed() {
 	) as Record<TestPersona, Account>;
 	const gateway = createWorldGateway(db);
 
+	/** Le MJ de chaque Monde créé ici, qui seul voit l'Invitation. */
+	const gameMasters = new Map<string, Account>();
+
 	/** Crée un Monde qui doit être accepté, et rend son identifiant. */
 	function givenWorld(account: Account, name: string, memberName = 'Membre') {
 		const result = gateway.createWorld(account, { name, memberName });
 		if ('problem' in result) throw new Error(`Monde refusé : ${result.problem}`);
+		gameMasters.set(result.id, account);
 		return result.id;
 	}
 
 	/** Fait entrer le compte dans le Monde par son Invitation, sous ce Nom de Membre. */
 	function givenMember(worldId: string, account: Account, memberName: string) {
-		const { inviteToken } = db.select().from(world).where(eq(world.id, worldId)).get()!;
+		const inviteToken = gateway.viewInvite(gameMasters.get(worldId)!, worldId)!;
 		const result = gateway.joinByInvite(account, inviteToken, { memberName });
 		if ('problem' in result) throw new Error(`Entrée refusée : ${result.problem}`);
 	}

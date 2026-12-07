@@ -13,7 +13,7 @@
 	let editor = $state<Editor>();
 	let value = $state('');
 	/** Change à chaque transaction, pour que la barre d'outils suive la sélection. */
-	let revision = $state(0);
+	let transactionCount = $state(0);
 
 	onMount(() => {
 		const created = new Editor({
@@ -21,7 +21,7 @@
 			extensions: textExtensions,
 			content,
 			editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
-			onTransaction: () => revision++,
+			onTransaction: () => transactionCount++,
 			onUpdate: ({ editor }) => (value = JSON.stringify(editor.getJSON()))
 		});
 		value = JSON.stringify(created.getJSON());
@@ -41,7 +41,7 @@
 	];
 
 	function isActive(mark: string) {
-		void revision;
+		void transactionCount;
 		return editor?.isActive(mark) ?? false;
 	}
 </script>

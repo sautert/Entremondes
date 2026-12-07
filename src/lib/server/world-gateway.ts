@@ -19,8 +19,14 @@ export interface WorldSummary {
 	isGameMaster: boolean;
 }
 
+/** Un Type d'un Monde. */
+export interface Kind {
+	id: string;
+	name: string;
+}
+
 export interface OpenedWorld extends WorldSummary {
-	kinds: { id: string; name: string }[];
+	kinds: Kind[];
 }
 
 export type CreateWorldResult =
@@ -72,7 +78,7 @@ export type SaveEntryResult =
 export interface OpenedEntry {
 	id: string;
 	name: string;
-	kind: { id: string; name: string };
+	kind: Kind;
 	aliases: string[];
 	text: TextDocument;
 	/** La Version ouverte (la Version courante). */
@@ -87,7 +93,7 @@ export type AddKindResult =
 export interface ListedEntry {
 	id: string;
 	name: string;
-	kind: { id: string; name: string };
+	kind: Kind;
 }
 
 /** La clé d'unicité d'un nom (Nom de Membre, Alias, Type) : la casse n'y compte pas. */
@@ -180,7 +186,7 @@ export function createWorldGateway(db: Db) {
 	function checkEntryInput(
 		worldId: string,
 		input: EntryInput
-	): { name: string; kindId: string; aliases: string[]; text: TextDocument } | { problem: EntryProblem } {
+	): (Omit<EntryInput, 'text'> & { text: TextDocument }) | { problem: EntryProblem } {
 		const name = input.name.trim();
 		if (!name) return { problem: 'entry-name-required' };
 		const kindFound = db
@@ -194,6 +200,16 @@ export function createWorldGateway(db: Db) {
 		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), text };
 	}
 
+	type CheckedEntry = Exclude<ReturnType<typeof checkEntryInput>, { problem: EntryProblem }>;
+	type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+	/** Fixe une nouvelle Version de la Fiche, enregistrée par ce Membre ; rend son identifiant. */
+	function insertRevision(tx: Tx, entryId: string, memberId: string, checked: CheckedEntry) {
+		const id = randomId();
+		tx.insert(entryRevision).values({ id, entryId, authorId: memberId, nature: 'save', ...checked }).run();
+		return id;
+	}
+
 	return {
 		/** Crée une Fiche dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
 		createEntry(account: Account, worldId: string, input: EntryInput): SaveEntryResult {
@@ -202,14 +218,13 @@ export function createWorldGateway(db: Db) {
 			const checked = checkEntryInput(worldId, input);
 			if ('problem' in checked) return checked;
 			const entryId = randomId();
-			const revisionId = randomId();
-			db.transaction((tx) => {
-				tx.insert(entry)
-					.values({ id: entryId, worldId, authorId: author.id, currentRevisionId: revisionId })
-					.run();
-				tx.insert(entryRevision)
-					.values({ id: revisionId, entryId, authorId: author.id, nature: 'save', ...checked })
-					.run();
+			// La Fiche et sa première Version se citent l'une l'autre : la clé étrangère de la
+			// Version exige la Fiche d'abord, avec une Version courante provisoire.
+			const revisionId = db.transaction((tx) => {
+				tx.insert(entry).values({ id: entryId, worldId, authorId: author.id, currentRevisionId: '' }).run();
+				const id = insertRevision(tx, entryId, author.id, checked);
+				tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
+				return id;
 			});
 			return { entryId, revisionId };
 		},
@@ -219,8 +234,8 @@ export function createWorldGateway(db: Db) {
 		 * nouvelle Version complète, qui devient la Version courante.
 		 */
 		saveEntry(account: Account, worldId: string, entryId: string, input: EntryInput): SaveEntryResult {
-			const editor = activeMemberOf(account, worldId);
-			if (!editor) return { problem: 'not-found' };
+			const saver = activeMemberOf(account, worldId);
+			if (!saver) return { problem: 'not-found' };
 			const found = db
 				.select({ id: entry.id })
 				.from(entry)
@@ -229,12 +244,10 @@ export function createWorldGateway(db: Db) {
 			if (!found) return { problem: 'not-found' };
 			const checked = checkEntryInput(worldId, input);
 			if ('problem' in checked) return checked;
-			const revisionId = randomId();
-			db.transaction((tx) => {
-				tx.insert(entryRevision)
-					.values({ id: revisionId, entryId, authorId: editor.id, nature: 'save', ...checked })
-					.run();
-				tx.update(entry).set({ currentRevisionId: revisionId }).where(eq(entry.id, entryId)).run();
+			const revisionId = db.transaction((tx) => {
+				const id = insertRevision(tx, entryId, saver.id, checked);
+				tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
+				return id;
 			});
 			return { entryId, revisionId };
 		},
@@ -266,11 +279,7 @@ export function createWorldGateway(db: Db) {
 		listEntries(account: Account, worldId: string, filter: { kindId?: string } = {}): ListedEntry[] | null {
 			if (!activeMemberOf(account, worldId)) return null;
 			return db
-				.select({
-					id: entry.id,
-					name: entryRevision.name,
-					kind: { id: kind.id, name: kind.name }
-				})
+				.select({ id: entry.id, name: entryRevision.name, kind: { id: kind.id, name: kind.name } })
 				.from(entry)
 				.innerJoin(entryRevision, eq(entryRevision.id, entry.currentRevisionId))
 				.innerJoin(kind, eq(kind.id, entryRevision.kindId))

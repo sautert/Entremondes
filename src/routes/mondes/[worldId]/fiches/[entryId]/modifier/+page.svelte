@@ -6,7 +6,7 @@
 
 	const initial = $derived(
 		form?.values
-			? { ...form.values, text: parseOr(form.values.text, data.entry.text) }
+			? { ...form.values, text: form.values.text ?? data.entry.text }
 			: {
 					name: data.entry.name,
 					kindId: data.entry.kind.id,
@@ -14,14 +14,6 @@
 					text: data.entry.text
 				}
 	);
-
-	function parseOr<T>(json: string, fallback: T) {
-		try {
-			return JSON.parse(json);
-		} catch {
-			return fallback;
-		}
-	}
 </script>
 
 <svelte:head><title>Modifier {data.entry.name} · {data.world.name} · Entremondes</title></svelte:head>
