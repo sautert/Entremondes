@@ -2,22 +2,34 @@
 	import { editableVisibility, visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import RelationForm from '#lib/components/RelationForm.svelte';
+	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
+	import { readRelationForm, shownValues } from '#lib/form-values.ts';
+	import { draftKey as keyFor } from '#lib/local-drafts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const initial = $derived(
-		form?.values ?? {
-			label: data.relation.label,
-			inverseLabel: data.relation.inverseLabel ?? '',
-			visibility: editableVisibility(data.relation.visibility)
-		}
-	);
-	// La Version de départ reste celle ouverte ; après un Conflit, la Version courante vue s'y ajoute.
-	const savedFrom = $derived({
-		baseRevisionId: form?.values?.baseRevisionId || data.relation.revisionId,
-		overRevisionId: form?.conflict?.revisionId ?? form?.values?.overRevisionId
-	});
+	const draftKey = $derived(keyFor(data.world.id, data.world.myMemberId, `relation/${data.relation.id}`));
+	/** Ce qui vient d'être envoyé, sinon le brouillon local repris (`restored`), sinon rien. */
+	const sentOr = (restored: FormData | null) =>
+		form?.values ?? (restored && shownValues(readRelationForm(restored)));
+	function initialFrom(restored: FormData | null) {
+		return (
+			sentOr(restored) ?? {
+				label: data.relation.label,
+				inverseLabel: data.relation.inverseLabel ?? '',
+				visibility: editableVisibility(data.relation.visibility)
+			}
+		);
+	}
+	// La Version de départ reste celle ouverte (ou celle du brouillon) ; après un Conflit, la Version courante vue s'y ajoute.
+	function savedFromWith(restored: FormData | null) {
+		const sent = sentOr(restored);
+		return {
+			baseRevisionId: sent?.baseRevisionId || data.relation.revisionId,
+			overRevisionId: form?.conflict?.revisionId ?? sent?.overRevisionId
+		};
+	}
 	const conflict = $derived(form?.conflict);
 </script>
 
@@ -34,21 +46,26 @@
 	</p>
 	<div class="columns">
 		<div>
-			{#key form}
-				<RelationForm
-					members={data.members}
-					author={data.relation.author}
-					{initial}
-					fromName={data.relation.from.name}
-					toName={data.relation.to.name}
-					problem={form?.problem}
-					submitLabel="Enregistrer"
-					cancelHref={data.backHref}
-					action="?/save&fiche={data.returnEntryId}"
-					{savedFrom}
-					conflictPending={!!conflict}
-				/>
-			{/key}
+			<LocalDraftGate {draftKey} item="la Relation" revisionId={data.relation.revisionId} sent={!!form}>
+				{#snippet children(restored)}
+					{#key form}
+						<RelationForm
+							members={data.members}
+							author={data.relation.author}
+							initial={initialFrom(restored)}
+							fromName={data.relation.from.name}
+							toName={data.relation.to.name}
+							problem={form?.problem}
+							submitLabel="Enregistrer"
+							cancelHref={data.backHref}
+							action="?/save&fiche={data.returnEntryId}"
+							savedFrom={savedFromWith(restored)}
+							conflictPending={!!conflict}
+							{draftKey}
+						/>
+					{/key}
+				{/snippet}
+			</LocalDraftGate>
 			<form method="post" action="?/delete&fiche={data.returnEntryId}" class="delete">
 				<button>Supprimer la Relation</button>
 			</form>

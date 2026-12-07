@@ -2,26 +2,36 @@
 	import { editableVisibility, visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import EntryForm from '#lib/components/EntryForm.svelte';
+	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
+	import { readEntryForm, shownValues } from '#lib/form-values.ts';
+	import { draftKey as keyFor } from '#lib/local-drafts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const initial = $derived(
-		form?.values
-			? { ...form.values, text: form.values.text ?? data.entry.text }
+	const draftKey = $derived(keyFor(data.world.id, data.world.myMemberId, `fiche/${data.entry.id}`));
+	/** Ce qui vient d'être envoyé, sinon le brouillon local repris (`restored`), sinon rien. */
+	const sentOr = (restored: FormData | null) => form?.values ?? (restored && shownValues(readEntryForm(restored)));
+	function initialFrom(restored: FormData | null) {
+		const sent = sentOr(restored);
+		return sent
+			? { ...sent, text: sent.text ?? data.entry.text }
 			: {
 					name: data.entry.name,
 					kindId: data.entry.kind.id,
 					aliases: data.entry.aliases,
 					text: data.entry.text,
 					visibility: editableVisibility(data.entry.visibility)
-				}
-	);
-	// La Version de départ reste celle ouverte ; après un Conflit, la Version courante vue s'y ajoute.
-	const savedFrom = $derived({
-		baseRevisionId: form?.values?.baseRevisionId || data.entry.revisionId,
-		overRevisionId: form?.conflict?.revisionId ?? form?.values?.overRevisionId
-	});
+				};
+	}
+	// La Version de départ reste celle ouverte (ou celle du brouillon) ; après un Conflit, la Version courante vue s'y ajoute.
+	function savedFromWith(restored: FormData | null) {
+		const sent = sentOr(restored);
+		return {
+			baseRevisionId: sent?.baseRevisionId || data.entry.revisionId,
+			overRevisionId: form?.conflict?.revisionId ?? sent?.overRevisionId
+		};
+	}
 	const conflict = $derived(form?.conflict);
 	const meId = $derived(data.world.myMemberId);
 </script>
@@ -31,19 +41,24 @@
 <main class:with-conflict={conflict}>
 	<h1>Modifier {data.entry.name}</h1>
 	<div class="columns">
-		{#key form}
-			<EntryForm
-				kinds={data.world.kinds}
-				members={data.members}
-				author={data.entry.author}
-				{initial}
-				problem={form?.problem}
-				submitLabel="Enregistrer"
-				cancelHref="/mondes/{data.world.id}/fiches/{data.entry.id}"
-				{savedFrom}
-				conflictPending={!!conflict}
-			/>
-		{/key}
+		<LocalDraftGate {draftKey} item="la Fiche" revisionId={data.entry.revisionId} sent={!!form}>
+			{#snippet children(restored)}
+				{#key form}
+					<EntryForm
+						kinds={data.world.kinds}
+						members={data.members}
+						author={data.entry.author}
+						initial={initialFrom(restored)}
+						problem={form?.problem}
+						submitLabel="Enregistrer"
+						cancelHref="/mondes/{data.world.id}/fiches/{data.entry.id}"
+						savedFrom={savedFromWith(restored)}
+						conflictPending={!!conflict}
+						{draftKey}
+					/>
+				{/key}
+			{/snippet}
+		</LocalDraftGate>
 		{#if conflict}
 			{@const theirs = conflict.theirs}
 			<ConflictView

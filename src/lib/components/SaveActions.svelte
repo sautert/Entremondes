@@ -30,7 +30,7 @@
 	{:else}
 		<button disabled={gone}>{submitLabel}</button>
 	{/if}
-	<a href={cancelHref}>Annuler</a>
+	<a href={cancelHref} data-discard-draft>Annuler</a>
 </div>
 
 <style>

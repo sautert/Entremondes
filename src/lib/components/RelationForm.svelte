@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { keepDraft } from '#lib/keep-draft.ts';
+	import { keepDraft, localDraft } from '#lib/keep-draft.ts';
 	import type { SavedFrom } from '#lib/server/world-gateway.ts';
 	import SaveActions from './SaveActions.svelte';
 	import type { Snippet } from 'svelte';
@@ -26,20 +26,22 @@
 		savedFrom?: SavedFrom;
 		/** Un Conflit attend le choix du Membre (ConflictView). */
 		conflictPending?: boolean;
+		/** Où garder le brouillon local de ce formulaire, dans le navigateur. */
+		draftKey?: string;
 		/** Où envoyer le formulaire (une action nommée) ; la page elle-même si absent. */
 		action?: string;
 		/** Ce qui vient avant les libellés : le choix de l'autre Fiche, à la création. */
 		ends?: Snippet;
 	}
 
-	let { members, author, initial, fromName, toName, problem, submitLabel, cancelHref, action, ends, savedFrom, conflictPending }: Props = $props();
+	let { members, author, initial, fromName, toName, problem, submitLabel, cancelHref, action, ends, savedFrom, conflictPending, draftKey }: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
 	const other = $derived(toName ?? "l'autre Fiche");
 </script>
 
-<form method="post" {action} use:enhance={keepDraft}>
+<form method="post" {action} use:enhance={keepDraft(draftKey)} use:localDraft={draftKey}>
 	{@render ends?.()}
 
 	<div class="field">

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { keepDraft } from '#lib/keep-draft.ts';
+	import { keepDraft, localDraft } from '#lib/keep-draft.ts';
 	import type { SavedFrom } from '#lib/server/world-gateway.ts';
 	import SaveActions from './SaveActions.svelte';
 	import type { JSONContent } from '@tiptap/core';
@@ -32,9 +32,11 @@
 		savedFrom?: SavedFrom;
 		/** Un Conflit attend le choix du Membre (ConflictView). */
 		conflictPending?: boolean;
+		/** Où garder le brouillon local de ce formulaire, dans le navigateur. */
+		draftKey?: string;
 	}
 
-	let { kinds, members, author, initial, problem, submitLabel, cancelHref, savedFrom, conflictPending }: Props = $props();
+	let { kinds, members, author, initial, problem, submitLabel, cancelHref, savedFrom, conflictPending, draftKey }: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
@@ -57,7 +59,7 @@
 	}
 </script>
 
-<form method="post" use:enhance={keepDraft}>
+<form method="post" use:enhance={keepDraft(draftKey)} use:localDraft={draftKey}>
 	<label>
 		Nom
 		<input name="name" required value={start.name} />

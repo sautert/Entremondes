@@ -386,7 +386,12 @@
 			onTransaction: () => transactionCount++,
 			onFocus: () => (focused = true),
 			onBlur: () => (focused = false),
-			onUpdate: ({ editor }) => (value = JSON.stringify(editor.getJSON()))
+			onUpdate: ({ editor }) => {
+				value = JSON.stringify(editor.getJSON());
+				// Le formulaire apprend que le texte a changé, même sans frappe (barre d'outils, passages) : brouillon local.
+				// Hors de la vue ProseMirror, qui écoute elle-même `input`.
+				container.dispatchEvent(new Event('input', { bubbles: true }));
+			}
 		});
 		value = JSON.stringify(created.getJSON());
 		editor = created;

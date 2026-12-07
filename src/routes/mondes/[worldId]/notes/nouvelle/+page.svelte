@@ -1,15 +1,21 @@
 <script lang="ts">
 	import NoteForm from '#lib/components/NoteForm.svelte';
+	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
+	import { readNoteForm, shownValues } from '#lib/form-values.ts';
+	import { draftKey as keyFor } from '#lib/local-drafts.ts';
 	import { defaultVisibility } from '#lib/visibility.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const initial = $derived(
-		form?.values
-			? { ...form.values, text: form.values.text ?? data.text }
-			: { title: '', text: data.text, visibility: defaultVisibility }
-	);
+	const draftKey = $derived(keyFor(data.world.id, data.world.myMemberId, 'nouvelle-note'));
+	/** Ce qui vient d'être envoyé, sinon le brouillon local repris (`restored`), sinon une Note vide. */
+	function initialFrom(restored: FormData | null) {
+		const sent = form?.values ?? (restored && shownValues(readNoteForm(restored)));
+		return sent
+			? { ...sent, text: sent.text ?? data.text }
+			: { title: '', text: data.text, visibility: defaultVisibility };
+	}
 	const me = $derived(data.members.find((m) => m.isMe)!);
 </script>
 
@@ -17,14 +23,19 @@
 
 <main>
 	<h1>Nouvelle Note</h1>
-	<NoteForm
-		members={data.members}
-		author={me}
-		{initial}
-		problem={form?.problem}
-		submitLabel="Créer la Note"
-		cancelHref="/mondes/{data.world.id}/notes"
-	/>
+	<LocalDraftGate {draftKey} item="la Note" sent={!!form}>
+		{#snippet children(restored)}
+			<NoteForm
+				members={data.members}
+				author={me}
+				initial={initialFrom(restored)}
+				problem={form?.problem}
+				submitLabel="Créer la Note"
+				cancelHref="/mondes/{data.world.id}/notes"
+				{draftKey}
+			/>
+		{/snippet}
+	</LocalDraftGate>
 </main>
 
 <style>

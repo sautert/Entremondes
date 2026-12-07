@@ -1,41 +1,9 @@
 import { error, redirect } from '@sveltejs/kit';
-import type { JSONContent } from '@tiptap/core';
 import { newKindChoice } from '../entry-problems.ts';
-import type { Visibility } from '../visibility.ts';
+import { readEntryForm, shownValues } from '../form-values.ts';
 import { gateway } from './app.ts';
-import { parseText, readSavedFrom, readVisibilityFields, refusedSave } from './form-fields.ts';
+import { refusedSave } from './form-fields.ts';
 import type { Account, EntryInput, SavedFrom, SaveEntryResult } from './world-gateway.ts';
-
-/** Ce qu'envoie le formulaire d'une Fiche. */
-interface EntryFormValues extends SavedFrom {
-	name: string;
-	kindId: string;
-	newKind: string;
-	aliases: string[];
-	/** Le texte, JSON ProseMirror sérialisé par l'éditeur. */
-	text: string;
-	visibility: Visibility;
-	confirmSelfExclusion: boolean;
-}
-
-function readEntryForm(form: FormData): EntryFormValues {
-	const field = (name: string) => String(form.get(name) ?? '');
-	return {
-		name: field('name'),
-		kindId: field('kindId'),
-		newKind: field('newKind'),
-		aliases: form.getAll('alias').map(String),
-		text: field('text'),
-		...readVisibilityFields(form),
-		...readSavedFrom(form)
-	};
-}
-
-/** Le formulaire tel qu'envoyé, pour le réafficher, son texte déjà lu (`null` s'il est illisible). */
-function shown({ text, confirmSelfExclusion: _, ...values }: EntryFormValues) {
-	return { ...values, text: parseText(text) as JSONContent | null };
-}
-
 
 /**
  * L'action du formulaire d'une Fiche, nouvelle ou modifiée : ajoute d'abord le nouveau
@@ -53,12 +21,12 @@ export async function submitEntryForm(
 	stillThere = true
 ) {
 	let values = readEntryForm(await request.formData());
-	if (!stillThere) return refusedSave({ problem: 'not-found' as const }, shown(values));
+	if (!stillThere) return refusedSave({ problem: 'not-found' as const }, shownValues(values));
 	if (values.kindId === newKindChoice) {
 		const added = gateway.addKind(account, worldId, { name: values.newKind });
 		if ('problem' in added) {
 			if (added.problem === 'not-found') error(404, 'Introuvable');
-			return refusedSave(added, shown(values));
+			return refusedSave(added, shownValues(values));
 		}
 		values = { ...values, kindId: added.kindId, newKind: '' };
 	}
@@ -66,13 +34,13 @@ export async function submitEntryForm(
 		name: values.name,
 		kindId: values.kindId,
 		aliases: values.aliases,
-		text: parseText(values.text),
+		text: values.text,
 		visibility: values.visibility,
 		confirmSelfExclusion: values.confirmSelfExclusion,
 		baseRevisionId: values.baseRevisionId,
 		overRevisionId: values.overRevisionId
 	});
-	if ('conflict' in result || 'problem' in result) return refusedSave(result, shown(values));
+	if ('conflict' in result || 'problem' in result) return refusedSave(result, shownValues(values));
 	const stillVisible = gateway.openEntry(account, worldId, result.entryId);
 	redirect(303, `/mondes/${worldId}/fiches${stillVisible ? `/${result.entryId}` : ''}`);
 }

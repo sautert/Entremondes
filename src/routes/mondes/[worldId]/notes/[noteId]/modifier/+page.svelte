@@ -2,24 +2,30 @@
 	import { editableVisibility, visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import NoteForm from '#lib/components/NoteForm.svelte';
+	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
+	import { readNoteForm, shownValues } from '#lib/form-values.ts';
+	import { draftKey as keyFor } from '#lib/local-drafts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const initial = $derived(
-		form?.values
-			? { ...form.values, text: form.values.text ?? data.note.text }
-			: {
-					title: data.note.title,
-					text: data.note.text,
-					visibility: editableVisibility(data.note.visibility)
-				}
-	);
-	// La Version de départ reste celle ouverte ; après un Conflit, la Version courante vue s'y ajoute.
-	const savedFrom = $derived({
-		baseRevisionId: form?.values?.baseRevisionId || data.note.revisionId,
-		overRevisionId: form?.conflict?.revisionId ?? form?.values?.overRevisionId
-	});
+	const draftKey = $derived(keyFor(data.world.id, data.world.myMemberId, `note/${data.note.id}`));
+	/** Ce qui vient d'être envoyé, sinon le brouillon local repris (`restored`), sinon rien. */
+	const sentOr = (restored: FormData | null) => form?.values ?? (restored && shownValues(readNoteForm(restored)));
+	function initialFrom(restored: FormData | null) {
+		const sent = sentOr(restored);
+		return sent
+			? { ...sent, text: sent.text ?? data.note.text }
+			: { title: data.note.title, text: data.note.text, visibility: editableVisibility(data.note.visibility) };
+	}
+	// La Version de départ reste celle ouverte (ou celle du brouillon) ; après un Conflit, la Version courante vue s'y ajoute.
+	function savedFromWith(restored: FormData | null) {
+		const sent = sentOr(restored);
+		return {
+			baseRevisionId: sent?.baseRevisionId || data.note.revisionId,
+			overRevisionId: form?.conflict?.revisionId ?? sent?.overRevisionId
+		};
+	}
 	const conflict = $derived(form?.conflict);
 </script>
 
@@ -28,18 +34,23 @@
 <main class:with-conflict={conflict}>
 	<h1>Modifier {data.note.title}</h1>
 	<div class="columns">
-		{#key form}
-			<NoteForm
-				members={data.members}
-				author={data.note.author}
-				{initial}
-				problem={form?.problem}
-				submitLabel="Enregistrer"
-				cancelHref="/mondes/{data.world.id}/notes/{data.note.id}"
-				{savedFrom}
-				conflictPending={!!conflict}
-			/>
-		{/key}
+		<LocalDraftGate {draftKey} item="la Note" revisionId={data.note.revisionId} sent={!!form}>
+			{#snippet children(restored)}
+				{#key form}
+					<NoteForm
+						members={data.members}
+						author={data.note.author}
+						initial={initialFrom(restored)}
+						problem={form?.problem}
+						submitLabel="Enregistrer"
+						cancelHref="/mondes/{data.world.id}/notes/{data.note.id}"
+						savedFrom={savedFromWith(restored)}
+						conflictPending={!!conflict}
+						{draftKey}
+					/>
+				{/key}
+			{/snippet}
+		</LocalDraftGate>
 		{#if conflict}
 			{@const theirs = conflict.theirs}
 			<ConflictView

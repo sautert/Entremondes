@@ -1,15 +1,21 @@
 <script lang="ts">
 	import EntryForm from '#lib/components/EntryForm.svelte';
+	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
+	import { readEntryForm, shownValues } from '#lib/form-values.ts';
+	import { draftKey as keyFor } from '#lib/local-drafts.ts';
 	import { defaultVisibility } from '#lib/visibility.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const initial = $derived(
-		form?.values
-			? { ...form.values, text: form.values.text ?? data.text }
-			: { name: '', kindId: data.kindId, aliases: [], text: data.text, visibility: defaultVisibility }
-	);
+	const draftKey = $derived(keyFor(data.world.id, data.world.myMemberId, 'nouvelle-fiche'));
+	/** Ce qui vient d'être envoyé, sinon le brouillon local repris (`restored`), sinon une Fiche vide. */
+	function initialFrom(restored: FormData | null) {
+		const sent = form?.values ?? (restored && shownValues(readEntryForm(restored)));
+		return sent
+			? { ...sent, text: sent.text ?? data.text }
+			: { name: '', kindId: data.kindId, aliases: [], text: data.text, visibility: defaultVisibility };
+	}
 	const me = $derived(data.members.find((m) => m.isMe)!);
 </script>
 
@@ -17,15 +23,20 @@
 
 <main>
 	<h1>Nouvelle Fiche</h1>
-	<EntryForm
-		kinds={data.world.kinds}
-		members={data.members}
-		author={me}
-		{initial}
-		problem={form?.problem}
-		submitLabel="Créer la Fiche"
-		cancelHref="/mondes/{data.world.id}/fiches"
-	/>
+	<LocalDraftGate {draftKey} item="la Fiche" sent={!!form}>
+		{#snippet children(restored)}
+			<EntryForm
+				kinds={data.world.kinds}
+				members={data.members}
+				author={me}
+				initial={initialFrom(restored)}
+				problem={form?.problem}
+				submitLabel="Créer la Fiche"
+				cancelHref="/mondes/{data.world.id}/fiches"
+				{draftKey}
+			/>
+		{/snippet}
+	</LocalDraftGate>
 </main>
 
 <style>
