@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expectNoLeak } from './testing/leak.ts';
-import { createTestBed } from './testing/test-bed.ts';
+import { asOpened, createTestBed } from './testing/test-bed.ts';
 import type { Account, EntryInput } from './world-gateway.ts';
 
 const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -186,13 +186,13 @@ describe("les Relations, sans fuite", () => {
 		const created = gateway.createRelation(accounts.lea, worldId, { fromEntryId: alia, toEntryId: bren, label: 'Q3V8' });
 		if ('problem' in created) throw new Error(created.problem);
 
-		gateway.saveEntry(accounts.tom, worldId, bren, { ...shared, visibility: { level: 'author_and_gm', memberIds: [] } });
+		gateway.saveEntry(accounts.tom, worldId, bren, asOpened({ ...shared, visibility: { level: 'author_and_gm', memberIds: [] } }, gateway.openEntry(accounts.tom, worldId, bren)));
 
 		const opened = gateway.openEntry(accounts.lea, worldId, alia);
 		expect(opened?.relations).toEqual([]);
 		expectNoLeak(opened, 'Q3V8');
 		expect(gateway.openRelation(accounts.lea, worldId, created.relationId)).toBeNull();
-		expect(gateway.saveRelation(accounts.lea, worldId, created.relationId, { label: 'x' })).toEqual({ problem: 'not-found' });
+		expect(gateway.saveRelation(accounts.lea, worldId, created.relationId, asOpened({ label: 'x' }, gateway.openRelation(accounts.lea, worldId, created.relationId)))).toEqual({ problem: 'not-found' });
 		expect(gateway.deleteRelation(accounts.lea, worldId, created.relationId)).toEqual({ problem: 'not-found' });
 		expect(gateway.openEntry(accounts.camille, worldId, alia)?.relations).toMatchObject([{ label: 'Q3V8' }]);
 	});
@@ -211,13 +211,13 @@ describe('modifier et supprimer une Relation', () => {
 		});
 		if ('problem' in created) throw new Error(created.problem);
 
-		const first = gateway.saveRelation(accounts.tom, worldId, created.relationId, {
+		const first = gateway.saveRelation(accounts.tom, worldId, created.relationId, asOpened({
 			label: 'demi-sœur de',
 			inverseLabel: 'demi-frère de'
-		});
-		const second = gateway.saveRelation(accounts.sam, worldId, created.relationId, { label: 'cousine de', inverseLabel: '' });
+		}, gateway.openRelation(accounts.tom, worldId, created.relationId)));
+		const second = gateway.saveRelation(accounts.sam, worldId, created.relationId, asOpened({ label: 'cousine de', inverseLabel: '' }, gateway.openRelation(accounts.sam, worldId, created.relationId)));
 
-		const revisions = [created, first, second].map((r) => ('revisionId' in r ? r.revisionId : r.problem));
+		const revisions = [created, first, second].map((r) => ('revisionId' in r ? r.revisionId : JSON.stringify(r)));
 		expect(new Set(revisions).size).toBe(3);
 		expect(gateway.openRelation(accounts.lea, worldId, created.relationId)).toMatchObject({
 			label: 'cousine de',
@@ -241,12 +241,12 @@ describe('modifier et supprimer une Relation', () => {
 		if ('problem' in created) throw new Error(created.problem);
 		const secret = { label: 'alliée de', visibility: { level: 'author_and_gm' as const, memberIds: [] } };
 
-		expect(gateway.saveRelation(accounts.tom, worldId, created.relationId, secret)).toEqual({
+		expect(gateway.saveRelation(accounts.tom, worldId, created.relationId, asOpened(secret, gateway.openRelation(accounts.tom, worldId, created.relationId)))).toEqual({
 			problem: 'self-exclusion-unconfirmed'
 		});
 		expect(gateway.openEntry(accounts.tom, worldId, alia)?.relations).toHaveLength(1);
 
-		const saved = gateway.saveRelation(accounts.tom, worldId, created.relationId, { ...secret, confirmSelfExclusion: true });
+		const saved = gateway.saveRelation(accounts.tom, worldId, created.relationId, asOpened({ ...secret, confirmSelfExclusion: true }, gateway.openRelation(accounts.tom, worldId, created.relationId)));
 		expect(saved).toHaveProperty('revisionId');
 		expect(gateway.openEntry(accounts.tom, worldId, alia)?.relations).toEqual([]);
 		expect(gateway.openEntry(accounts.lea, worldId, alia)?.relations).toMatchObject([
@@ -254,7 +254,7 @@ describe('modifier et supprimer une Relation', () => {
 		]);
 
 		// Sans Visibilité envoyée, la Relation garde la sienne.
-		gateway.saveRelation(accounts.lea, worldId, created.relationId, { label: 'amie de' });
+		gateway.saveRelation(accounts.lea, worldId, created.relationId, asOpened({ label: 'amie de' }, gateway.openRelation(accounts.lea, worldId, created.relationId)));
 		expect(gateway.openRelation(accounts.lea, worldId, created.relationId)).toMatchObject({
 			label: 'amie de',
 			visibility: { level: 'author_and_gm' }
@@ -269,7 +269,7 @@ describe('modifier et supprimer une Relation', () => {
 		const created = gateway.createRelation(accounts.lea, worldId, { fromEntryId: alia, toEntryId: bren, label: 'alliée de' });
 		if ('problem' in created) throw new Error(created.problem);
 
-		expect(gateway.saveRelation(accounts.lea, worldId, created.relationId, { label: '' })).toEqual({
+		expect(gateway.saveRelation(accounts.lea, worldId, created.relationId, asOpened({ label: '' }, gateway.openRelation(accounts.lea, worldId, created.relationId)))).toEqual({
 			problem: 'relation-label-required'
 		});
 		expect(gateway.openRelation(accounts.lea, worldId, created.relationId)?.revisionId).toBe(created.revisionId);
@@ -289,7 +289,7 @@ describe('modifier et supprimer une Relation', () => {
 			expect(gateway.openEntry(account, worldId, bren)?.relations).toEqual([]);
 			expect(gateway.openRelation(account, worldId, created.relationId)).toBeNull();
 		}
-		expect(gateway.saveRelation(accounts.lea, worldId, created.relationId, { label: 'x' })).toEqual({ problem: 'not-found' });
+		expect(gateway.saveRelation(accounts.lea, worldId, created.relationId, asOpened({ label: 'x' }, gateway.openRelation(accounts.lea, worldId, created.relationId)))).toEqual({ problem: 'not-found' });
 		expect(gateway.deleteRelation(accounts.lea, worldId, created.relationId)).toEqual({ problem: 'not-found' });
 	});
 
@@ -309,7 +309,7 @@ describe('modifier et supprimer une Relation', () => {
 			[outsider, worldId, created.relationId]
 		] as const) {
 			expect(gateway.openRelation(account, world, relationId)).toBeNull();
-			expect(gateway.saveRelation(account, world, relationId, { label: 'x' })).toEqual({ problem: 'not-found' });
+			expect(gateway.saveRelation(account, world, relationId, asOpened({ label: 'x' }, gateway.openRelation(account, world, relationId)))).toEqual({ problem: 'not-found' });
 			expect(gateway.deleteRelation(account, world, relationId)).toEqual({ problem: 'not-found' });
 		}
 		expect(gateway.createRelation(outsider, worldId, { fromEntryId: alia, toEntryId: bren, label: 'x' })).toEqual({

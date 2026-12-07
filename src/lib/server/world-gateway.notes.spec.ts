@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoLeak } from './testing/leak.ts';
-import { createTestBed } from './testing/test-bed.ts';
+import { asOpened, createTestBed } from './testing/test-bed.ts';
 import type { NoteInput } from './world-gateway.ts';
 
 /** Un texte d'un paragraphe par ligne. */
@@ -42,16 +42,16 @@ describe('modifier une Note, façon wiki', () => {
 		const created = gateway.createNote(accounts.camille, worldId, { title: 'Séance 1', text: text('Début.') });
 		if ('problem' in created) throw new Error(created.problem);
 
-		const first = gateway.saveNote(accounts.lea, worldId, created.noteId, {
+		const first = gateway.saveNote(accounts.lea, worldId, created.noteId, asOpened({
 			title: 'Séance 1 : le village',
 			text: text('Les héros arrivent.')
-		});
-		const second = gateway.saveNote(accounts.camille, worldId, created.noteId, {
+		}, gateway.openNote(accounts.lea, worldId, created.noteId)));
+		const second = gateway.saveNote(accounts.camille, worldId, created.noteId, asOpened({
 			title: 'Séance 1 : le village',
 			text: text('Les héros arrivent au village.')
-		});
+		}, gateway.openNote(accounts.camille, worldId, created.noteId)));
 
-		const revisions = [created, first, second].map((r) => ('revisionId' in r ? r.revisionId : r.problem));
+		const revisions = [created, first, second].map((r) => ('revisionId' in r ? r.revisionId : JSON.stringify(r)));
 		expect(new Set(revisions).size).toBe(3);
 		const opened = gateway.openNote(accounts.lea, worldId, created.noteId);
 		expect(opened).toMatchObject({ title: 'Séance 1 : le village', revisionId: revisions[2] });
@@ -72,7 +72,7 @@ describe('ce que la porte refuse dans une Note', () => {
 		expect(gateway.createNote(accounts.camille, worldId, { title: 'Séance 2', text: 'du texte' })).toEqual({
 			problem: 'invalid-text'
 		});
-		expect(gateway.saveNote(accounts.camille, worldId, created.noteId, { title: '', text: text('y') })).toEqual({
+		expect(gateway.saveNote(accounts.camille, worldId, created.noteId, asOpened({ title: '', text: text('y') }, gateway.openNote(accounts.camille, worldId, created.noteId)))).toEqual({
 			problem: 'note-title-required'
 		});
 		expect(gateway.openNote(accounts.camille, worldId, created.noteId)?.revisionId).toBe(created.revisionId);
@@ -94,7 +94,7 @@ describe('une Note introuvable', () => {
 			[accounts.tom, worldId, created.noteId]
 		] as const) {
 			expect(gateway.openNote(account, world, noteId)).toBeNull();
-			expect(gateway.saveNote(account, world, noteId, input)).toEqual({ problem: 'not-found' });
+			expect(gateway.saveNote(account, world, noteId, asOpened(input, gateway.openNote(account, world, noteId)))).toEqual({ problem: 'not-found' });
 		}
 		expect(gateway.createNote(accounts.tom, worldId, input)).toEqual({ problem: 'not-found' });
 		expect(gateway.openNote(accounts.camille, worldId, created.noteId)?.revisionId).toBe(created.revisionId);
@@ -120,7 +120,7 @@ describe('la liste des Notes', () => {
 		const first = writtenOn('2026-02-14T20:00:00Z', 'Séance 1');
 		const second = writtenOn('2026-03-21T20:00:00Z', 'Séance 2');
 		vi.setSystemTime(new Date('2026-04-01T20:00:00Z'));
-		gateway.saveNote(accounts.camille, worldId, theory, { title: 'Théorie sur Bren, revue', text: text() });
+		gateway.saveNote(accounts.camille, worldId, theory, asOpened({ title: 'Théorie sur Bren, revue', text: text() }, gateway.openNote(accounts.camille, worldId, theory)));
 
 		expect(gateway.listNotes(accounts.camille, worldId)).toEqual([
 			{ id: second, title: 'Séance 2', createdAt: new Date('2026-03-21T20:00:00Z') },
@@ -213,8 +213,8 @@ describe('écrire sur une Note invisible', () => {
 		const before = gateway.openNote(accounts.lea, worldId, noteId);
 		const input = { title: 'Écrasé', text: text('x'), visibility: { level: 'world' as const, memberIds: [] } };
 
-		const onInvisible = gateway.saveNote(accounts.tom, worldId, noteId, input);
-		const onMissing = gateway.saveNote(accounts.tom, worldId, 'note-qui-n-existe-pas', input);
+		const onInvisible = gateway.saveNote(accounts.tom, worldId, noteId, asOpened(input, gateway.openNote(accounts.tom, worldId, noteId)));
+		const onMissing = gateway.saveNote(accounts.tom, worldId, 'note-qui-n-existe-pas', asOpened(input, gateway.openNote(accounts.tom, worldId, 'note-qui-n-existe-pas')));
 
 		expect(onInvisible).toEqual({ problem: 'not-found' });
 		expect(onInvisible).toEqual(onMissing);
@@ -227,11 +227,11 @@ describe('changer la Visibilité d’une Note', () => {
 		const { gateway, accounts, worldId, members, note } = givenWorldWithMembers();
 		const noteId = note('lea');
 
-		const saved = gateway.saveNote(accounts.tom, worldId, noteId, {
+		const saved = gateway.saveNote(accounts.tom, worldId, noteId, asOpened({
 			title: 'Séance 1',
 			text: text(),
 			visibility: { level: 'chosen_members', memberIds: [members.tom] }
-		});
+		}, gateway.openNote(accounts.tom, worldId, noteId)));
 
 		expect(saved).toHaveProperty('revisionId');
 		expect(gateway.openNote(accounts.lea, worldId, noteId), "l'Auteure").not.toBeNull();
@@ -247,10 +247,10 @@ describe('changer la Visibilité d’une Note', () => {
 			visibility: { level: 'chosen_members' as const, memberIds: [members.sam] }
 		};
 
-		expect(gateway.saveNote(accounts.tom, worldId, noteId, input)).toEqual({ problem: 'self-exclusion-unconfirmed' });
+		expect(gateway.saveNote(accounts.tom, worldId, noteId, asOpened(input, gateway.openNote(accounts.tom, worldId, noteId)))).toEqual({ problem: 'self-exclusion-unconfirmed' });
 		expect(gateway.openNote(accounts.tom, worldId, noteId)).not.toBeNull();
 
-		expect(gateway.saveNote(accounts.tom, worldId, noteId, { ...input, confirmSelfExclusion: true })).toHaveProperty(
+		expect(gateway.saveNote(accounts.tom, worldId, noteId, asOpened({ ...input, confirmSelfExclusion: true }, gateway.openNote(accounts.tom, worldId, noteId)))).toHaveProperty(
 			'revisionId'
 		);
 		expect(gateway.openNote(accounts.tom, worldId, noteId)).toBeNull();
@@ -261,7 +261,7 @@ describe('changer la Visibilité d’une Note', () => {
 		const { gateway, accounts, worldId, note } = givenWorldWithMembers();
 		const noteId = note('lea', { visibility: { level: 'author_and_gm', memberIds: [] } });
 
-		gateway.saveNote(accounts.lea, worldId, noteId, { title: 'Séance 1', text: text('y') });
+		gateway.saveNote(accounts.lea, worldId, noteId, asOpened({ title: 'Séance 1', text: text('y') }, gateway.openNote(accounts.lea, worldId, noteId)));
 
 		expect(gateway.openNote(accounts.tom, worldId, noteId)).toBeNull();
 	});

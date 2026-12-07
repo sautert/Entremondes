@@ -35,6 +35,7 @@ test("une Illustration réduite, servie en privé, et introuvable dès que sa Fi
 	await page.getByLabel('Nom', { exact: true }).fill('Bren');
 	await page.getByLabel('Type', { exact: true }).selectOption('Personnage');
 	await page.getByRole('button', { name: 'Créer la Fiche' }).click();
+	await expect(page).toHaveURL(/\/fiches\/[A-Za-z0-9_-]{22}$/);
 	const entryUrl = page.url();
 
 	const upload = await photo();

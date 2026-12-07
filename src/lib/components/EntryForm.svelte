@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { keepDraft } from '#lib/keep-draft.ts';
+	import type { SavedFrom } from '#lib/server/world-gateway.ts';
+	import SaveActions from './SaveActions.svelte';
 	import type { JSONContent } from '@tiptap/core';
 	import type { Kind, WorldMember } from '#lib/server/world-gateway.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
@@ -24,9 +28,13 @@
 		problem?: keyof typeof entryProblems;
 		submitLabel: string;
 		cancelHref: string;
+		/** D'où part l'enregistrement d'un élément ouvert ; absent à la création. */
+		savedFrom?: SavedFrom;
+		/** Un Conflit attend le choix du Membre (ConflictView). */
+		conflictPending?: boolean;
 	}
 
-	let { kinds, members, author, initial, problem, submitLabel, cancelHref }: Props = $props();
+	let { kinds, members, author, initial, problem, submitLabel, cancelHref, savedFrom, conflictPending }: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
@@ -49,7 +57,7 @@
 	}
 </script>
 
-<form method="post">
+<form method="post" use:enhance={keepDraft}>
 	<label>
 		Nom
 		<input name="name" required value={start.name} />
@@ -108,10 +116,7 @@
 
 	{#if problem}<p class="problem" role="alert">{entryProblems[problem]}</p>{/if}
 
-	<div class="actions">
-		<button>{submitLabel}</button>
-		<a href={cancelHref}>Annuler</a>
-	</div>
+	<SaveActions {submitLabel} {cancelHref} {savedFrom} {conflictPending} gone={problem === 'gone'} />
 </form>
 
 <style>
@@ -141,11 +146,6 @@
 	}
 	li input {
 		flex: 1;
-	}
-	.actions {
-		display: flex;
-		gap: 1rem;
-		align-items: center;
 	}
 	.problem {
 		color: #b00020;

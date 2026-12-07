@@ -6,7 +6,7 @@ import { illustrationFolder } from '../illustrations.ts';
 import { user } from '../db/schema.ts';
 import { testPersonas, type TestPersona } from '../auth/test-login.ts';
 import { createWorldGateway } from '../world-gateway.ts';
-import type { Account } from '../world-gateway.ts';
+import type { Account, SavedFrom } from '../world-gateway.ts';
 
 /**
  * Une base SQLite en mémoire, migrée par les vraies migrations, avec un compte
@@ -54,4 +54,13 @@ export function createTestBed() {
 /** Un dossier d'Illustrations neuf, dans le dossier temporaire du système. */
 export function temporaryIllustrationFolder() {
 	return illustrationFolder(mkdtempSync(join(tmpdir(), 'entremondes-illustrations-')));
+}
+
+/**
+ * Ce qu'envoie un Membre qui enregistre ce qu'il vient d'ouvrir (`opened`, `null` s'il ne
+ * le voit pas) : `input`, avec la Version ouverte pour Version de départ. Sans Conflit
+ * possible, puisqu'elle est la Version courante.
+ */
+export function asOpened<T>(input: T, opened: { revisionId: string } | null): T & SavedFrom {
+	return { ...input, baseRevisionId: opened?.revisionId ?? '' };
 }

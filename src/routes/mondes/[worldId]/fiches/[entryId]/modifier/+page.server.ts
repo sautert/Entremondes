@@ -15,10 +15,13 @@ export const load: PageServerLoad = ({ locals, params }) => {
 export const actions: Actions = {
 	default: ({ request, locals, params }) => {
 		const account = requireAccount(locals);
-		// Avant tout, même le nouveau Type : rien ne s'écrit pour une Fiche invisible.
-		if (!gateway.openEntry(account, params.worldId, params.entryId)) error(404, 'Introuvable');
-		return submitEntryForm(request, account, params.worldId, (input) =>
-			gateway.saveEntry(account, params.worldId, params.entryId, input)
+		return submitEntryForm(
+			request,
+			account,
+			params.worldId,
+			(input) => gateway.saveEntry(account, params.worldId, params.entryId, input),
+			// Avant tout, même le nouveau Type : rien ne s'écrit pour une Fiche invisible.
+			() => gateway.openEntry(account, params.worldId, params.entryId) !== null
 		);
 	}
 };

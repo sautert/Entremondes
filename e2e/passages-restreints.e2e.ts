@@ -40,6 +40,7 @@ test("restreindre un paragraphe par la bulle : un autre Membre n'en voit rien, m
 	await page.getByRole('dialog', { name: 'Qui peut voir ce passage ?' }).getByRole('button', { name: 'moi, Tom et le MJ' }).click();
 	await expect(editor.getByRole('button', { name: /Passage restreint : moi, Tom et le MJ/ })).toBeVisible();
 	await page.getByRole('button', { name: 'Créer la Fiche' }).click();
+	await expect(page).toHaveURL(/\/fiches\/[A-Za-z0-9_-]{22}$/);
 	const entryUrl = page.url();
 	await expect(page.getByRole('article')).toContainText('🔒 moi, Tom et le MJ');
 	await expect(page.getByRole('article')).toContainText('Secret-7Q2X');
@@ -136,6 +137,7 @@ test("restreindre au clavier : `/léa` ouvre un passage pour Léa et le MJ, Entr
 	await expect(editor.locator('section.restricted-passage').first()).toContainText('La caravane arrive au col.');
 
 	await page.getByRole('button', { name: 'Créer la Note' }).click();
+	await expect(page).toHaveURL(/\/notes\/[A-Za-z0-9_-]{22}$/);
 	const noteUrl = page.url();
 	const secret = page.getByRole('article').locator('section', { hasText: '🔒 moi, Léa et le MJ' });
 	await expect(secret).toContainText('Secret-9K4M');

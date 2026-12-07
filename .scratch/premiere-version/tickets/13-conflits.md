@@ -8,12 +8,21 @@ Source : spec, stories 99 à 103, 105, 106 ; module 2 (comparaison élément par
 
 **Blocked by:** 07, 11
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Conflit détecté élément par élément pour une Fiche, une Note et une Relation
-- [ ] Éléments différents modifiés en même temps : tout est gardé
-- [ ] Un changement dans un passage invisible n'est jamais un Conflit
-- [ ] Test de fuite de l'écran de Conflit (la version de l'autre est filtrée)
-- [ ] « Reprendre » et « garder la mienne »
-- [ ] Texte disparu pendant l'écriture : message sans révélation, texte gardé
-- [ ] Parcours Playwright à deux onglets
+- [x] Conflit détecté élément par élément pour une Fiche, une Note et une Relation
+- [x] Éléments différents modifiés en même temps : tout est gardé
+- [x] Un changement dans un passage invisible n'est jamais un Conflit
+- [x] Test de fuite de l'écran de Conflit (la version de l'autre est filtrée)
+- [x] « Reprendre » et « garder la mienne »
+- [x] Texte disparu pendant l'écriture : message sans révélation, texte gardé
+- [x] Parcours Playwright à deux onglets
+
+## Comments
+
+- Fait. Chaque enregistrement envoie `baseRevisionId` (la Version ouverte) ; après un Conflit, aussi `overRevisionId` (la Version courante vue). Ce que le Membre a modifié se mesure toujours par rapport à la Version ouverte : « garder la mienne » remplace donc l'autre version pour les seuls éléments en Conflit et garde ses autres changements (sinon, réenregistrer le brouillon tel quel aurait défait, par exemple, un nom changé par l'autre). « Reprendre » enlève le choix, laisse intégrer puis enregistrer avec la même base. Un nouvel enregistrement entre-temps donne un nouveau Conflit.
+- L'Illustration compte comme un élément à part, mais elle se change sur sa propre page, enregistrée tout de suite, comme une Relation : le formulaire de la Fiche ne la touche jamais, donc jamais de Conflit avec lui. Deux Illustrations envoyées en même temps : la dernière gagne, les deux restent dans les Versions.
+- Les différences du texte se lisent bloc par bloc (ajouté, retiré, modifié), par identifiant de paragraphe, sans fusion ligne à ligne.
+- Les formulaires de Fiche, de Note et de Relation passent par `use:enhance` (`keepDraft`) : un texte disparu garde la page et le brouillon. Sans JavaScript, il donne encore une 404.
+- Le brouillon local (ticket 14) n'est pas fait ici.
+- Parcours Playwright sous Alpine : `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium`.

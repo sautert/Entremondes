@@ -28,9 +28,14 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 export const actions: Actions = {
 	save: ({ request, locals, params, url }) => {
 		const account = requireAccount(locals);
-		const { backHref } = openWithReturn(account, params.worldId, params.relationId, url);
-		return submitRelationForm(request, backHref, (values) =>
-			gateway.saveRelation(account, params.worldId, params.relationId, values)
+		// Ouverte d'abord : revenir à une Fiche visible même si l'enregistrement en exclut le Membre.
+		const relation = gateway.openRelation(account, params.worldId, params.relationId);
+		const backHref = relation ? openWithReturn(account, params.worldId, params.relationId, url).backHref : '';
+		return submitRelationForm(
+			request,
+			backHref,
+			(values) => gateway.saveRelation(account, params.worldId, params.relationId, values),
+			() => relation !== null
 		);
 	},
 	delete: ({ locals, params, url }) => {

@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { expectNoLeak } from './testing/leak.ts';
-import { createTestBed } from './testing/test-bed.ts';
+import { asOpened, createTestBed } from './testing/test-bed.ts';
 import type { Account, EntryInput } from './world-gateway.ts';
 
 const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -123,13 +123,13 @@ describe("l'adresse d'une Illustration", () => {
 		const bren = givenEntry(accounts.lea, 'Bren');
 		const before = await givenIllustration(accounts.lea, bren);
 
-		gateway.saveEntry(accounts.lea, worldId, bren, {
+		gateway.saveEntry(accounts.lea, worldId, bren, asOpened({
 			name: 'Bren',
 			kindId,
 			aliases: [],
 			text: emptyDoc,
 			visibility: { level: 'chosen_members', memberIds: [members.tom] }
-		});
+		}, gateway.openEntry(accounts.lea, worldId, bren)));
 
 		const after = gateway.openEntry(accounts.tom, worldId, bren)!.illustration!;
 		expect(after).not.toBe(before);
@@ -143,8 +143,8 @@ describe("l'adresse d'une Illustration", () => {
 		const first = await givenIllustration(accounts.lea, bren);
 		const input = { name: 'Bren', kindId, aliases: [], text: emptyDoc };
 
-		gateway.saveEntry(accounts.lea, worldId, bren, { ...input, visibility: { level: 'author_and_gm', memberIds: [] } });
-		gateway.saveEntry(accounts.lea, worldId, bren, { ...input, visibility: { level: 'world', memberIds: [] } });
+		gateway.saveEntry(accounts.lea, worldId, bren, asOpened({ ...input, visibility: { level: 'author_and_gm', memberIds: [] } }, gateway.openEntry(accounts.lea, worldId, bren)));
+		gateway.saveEntry(accounts.lea, worldId, bren, asOpened({ ...input, visibility: { level: 'world', memberIds: [] } }, gateway.openEntry(accounts.lea, worldId, bren)));
 
 		const again = gateway.openEntry(accounts.tom, worldId, bren)!.illustration!;
 		expect(again).not.toBe(first);
@@ -157,7 +157,7 @@ describe("l'adresse d'une Illustration", () => {
 		const bren = givenEntry(accounts.lea, 'Bren');
 		const illustration = await givenIllustration(accounts.lea, bren);
 
-		gateway.saveEntry(accounts.tom, worldId, bren, { name: 'Bren le Forgeron', kindId, aliases: ['le Forgeron'], text: emptyDoc });
+		gateway.saveEntry(accounts.tom, worldId, bren, asOpened({ name: 'Bren le Forgeron', kindId, aliases: ['le Forgeron'], text: emptyDoc }, gateway.openEntry(accounts.tom, worldId, bren)));
 
 		expect(gateway.openEntry(accounts.lea, worldId, bren)!.illustration).toBe(illustration);
 		expect(gateway.openIllustration(accounts.lea, worldId, bren, illustration)).not.toBeNull();

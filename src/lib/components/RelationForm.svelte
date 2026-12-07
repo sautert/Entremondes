@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { keepDraft } from '#lib/keep-draft.ts';
+	import type { SavedFrom } from '#lib/server/world-gateway.ts';
+	import SaveActions from './SaveActions.svelte';
 	import type { Snippet } from 'svelte';
 	import { untrack } from 'svelte';
 	import type { WorldMember } from '#lib/server/world-gateway.ts';
@@ -18,20 +22,24 @@
 		problem?: keyof typeof relationProblems;
 		submitLabel: string;
 		cancelHref: string;
+		/** D'où part l'enregistrement d'un élément ouvert ; absent à la création. */
+		savedFrom?: SavedFrom;
+		/** Un Conflit attend le choix du Membre (ConflictView). */
+		conflictPending?: boolean;
 		/** Où envoyer le formulaire (une action nommée) ; la page elle-même si absent. */
 		action?: string;
 		/** Ce qui vient avant les libellés : le choix de l'autre Fiche, à la création. */
 		ends?: Snippet;
 	}
 
-	let { members, author, initial, fromName, toName, problem, submitLabel, cancelHref, action, ends }: Props = $props();
+	let { members, author, initial, fromName, toName, problem, submitLabel, cancelHref, action, ends, savedFrom, conflictPending }: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
 	const other = $derived(toName ?? "l'autre Fiche");
 </script>
 
-<form method="post" {action}>
+<form method="post" {action} use:enhance={keepDraft}>
 	{@render ends?.()}
 
 	<div class="field">
@@ -56,10 +64,7 @@
 
 	{#if problem}<p class="problem" role="alert">{relationProblems[problem]}</p>{/if}
 
-	<div class="actions">
-		<button>{submitLabel}</button>
-		<a href={cancelHref}>Annuler</a>
-	</div>
+	<SaveActions {submitLabel} {cancelHref} {savedFrom} {conflictPending} gone={problem === 'gone'} />
 </form>
 
 <style>
@@ -73,11 +78,6 @@
 	}
 	small {
 		opacity: 0.7;
-	}
-	.actions {
-		display: flex;
-		gap: 1rem;
-		align-items: center;
 	}
 	.problem {
 		color: #b00020;

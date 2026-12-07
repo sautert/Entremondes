@@ -3,11 +3,11 @@ import type { JSONContent } from '@tiptap/core';
 import { entryProblems, newKindChoice } from '../entry-problems.ts';
 import type { Visibility } from '../visibility.ts';
 import { gateway } from './app.ts';
-import { parseText, readVisibilityFields } from './form-fields.ts';
-import type { Account, EntryInput, SaveEntryResult } from './world-gateway.ts';
+import { parseText, readSavedFrom, readVisibilityFields } from './form-fields.ts';
+import type { Account, EntryInput, SavedFrom, SaveEntryResult } from './world-gateway.ts';
 
 /** Ce qu'envoie le formulaire d'une Fiche. */
-interface EntryFormValues {
+interface EntryFormValues extends SavedFrom {
 	name: string;
 	kindId: string;
 	newKind: string;
@@ -26,31 +26,42 @@ function readEntryForm(form: FormData): EntryFormValues {
 		newKind: field('newKind'),
 		aliases: form.getAll('alias').map(String),
 		text: field('text'),
-		...readVisibilityFields(form)
+		...readVisibilityFields(form),
+		...readSavedFrom(form)
 	};
 }
 
+/** Le formulaire tel qu'envoyé, pour le réafficher, son texte déjà lu (`null` s'il est illisible). */
+function shown({ text, confirmSelfExclusion: _, ...values }: EntryFormValues) {
+	return { ...values, text: parseText(text) as JSONContent | null };
+}
+
 /**
- * Un refus qui réaffiche le formulaire tel qu'envoyé, son texte déjà lu ; un texte
- * illisible (`null`) laisse l'éditeur repartir du texte ouvert.
+ * Un refus qui réaffiche le formulaire tel qu'envoyé ; un texte illisible laisse
+ * l'éditeur repartir du texte ouvert. `gone` : la Fiche a disparu pour le Membre
+ * (supprimée, ou devenue invisible), et son texte reste dans l'éditeur.
  */
-function refused(problem: keyof typeof entryProblems, { text, ...values }: EntryFormValues) {
-	return fail(400, { problem, values: { ...values, text: parseText(text) as JSONContent | null } });
+function refused(problem: keyof typeof entryProblems, values: EntryFormValues) {
+	return fail(problem === 'gone' ? 404 : 400, { problem, values: shown(values) });
 }
 
 /**
  * L'action du formulaire d'une Fiche, nouvelle ou modifiée : ajoute d'abord le nouveau
  * Type si le Membre en a demandé un, puis enregistre par `save` et mène à la Fiche, ou à
- * la liste des Fiches si le Membre s'en est exclu. Un refus réaffiche le formulaire tel
- * qu'envoyé ; « introuvable » devient une 404.
+ * la liste des Fiches si le Membre s'en est exclu. Un refus ou un Conflit réaffiche le
+ * formulaire tel qu'envoyé ; « introuvable » le réaffiche aussi (`gone`), sans rien dire
+ * de qui voit la Fiche. `isThere` dit si la Fiche est encore là pour le Membre : rien ne
+ * s'écrit, pas même le nouveau Type, pour une Fiche qu'il ne voit plus.
  */
 export async function submitEntryForm(
 	request: Request,
 	account: Account,
 	worldId: string,
-	save: (input: EntryInput) => SaveEntryResult
+	save: (input: EntryInput & SavedFrom) => SaveEntryResult,
+	isThere: () => boolean = () => true
 ) {
 	let values = readEntryForm(await request.formData());
+	if (!isThere()) return refused('gone', values);
 	if (values.kindId === newKindChoice) {
 		const added = gateway.addKind(account, worldId, { name: values.newKind });
 		if ('problem' in added) {
@@ -65,12 +76,12 @@ export async function submitEntryForm(
 		aliases: values.aliases,
 		text: parseText(values.text),
 		visibility: values.visibility,
-		confirmSelfExclusion: values.confirmSelfExclusion
+		confirmSelfExclusion: values.confirmSelfExclusion,
+		baseRevisionId: values.baseRevisionId,
+		overRevisionId: values.overRevisionId
 	});
-	if ('problem' in result) {
-		if (result.problem === 'not-found') error(404, 'Introuvable');
-		return refused(result.problem, values);
-	}
+	if ('conflict' in result) return fail(409, { conflict: result.conflict, values: shown(values) });
+	if ('problem' in result) return refused(result.problem === 'not-found' ? 'gone' : result.problem, values);
 	const stillVisible = gateway.openEntry(account, worldId, result.entryId);
 	redirect(303, `/mondes/${worldId}/fiches${stillVisible ? `/${result.entryId}` : ''}`);
 }

@@ -350,3 +350,57 @@ export function mentionsOf(node: JsonNode): MentionAttrs[] {
 	if (isMention(node)) return [mentionOf(node)];
 	return (node.content ?? []).flatMap(mentionsOf);
 }
+
+/** Une ligne des différences entre deux textes : un bloc, ajouté, retiré, modifié ou inchangé. */
+export interface TextChange {
+	change: 'added' | 'removed' | 'changed' | 'same';
+	/** Le texte brut du bloc (sa version d'avant s'il est retiré). */
+	text: string;
+}
+
+/** Les blocs d'un texte, ceux d'un passage pris un à un, avec leur identifiant et leur texte brut. */
+function blocksOf(text: TextDocument) {
+	return ((text.content ?? []) as JsonNode[])
+		.flatMap((node) => (isPassage(node) ? (node.content ?? []) : [node]))
+		.map((node, index) => ({ id: blockIdOf(node) ?? `#${index}`, text: plainText(node) }));
+}
+
+/**
+ * Les différences de `after` par rapport à `before`, bloc par bloc, reconnus par leur
+ * identifiant (spec, module 2) : dans l'ordre de `after`, chaque bloc retiré à la place
+ * qu'il avait. Pas de fusion ligne à ligne (ADR 0002).
+ */
+export function textChanges(before: TextDocument, after: TextDocument): TextChange[] {
+	const old = blocksOf(before);
+	const now = blocksOf(after);
+	const oldPlace = new Map(old.map((block, index) => [block.id, index]));
+	const kept = new Set(now.map((block) => block.id));
+	const changes: TextChange[] = [];
+	let next = 0;
+	const removedUpTo = (end: number) => {
+		for (; next < end; next++) if (!kept.has(old[next].id)) changes.push({ change: 'removed', text: old[next].text });
+	};
+	for (const block of now) {
+		const place = oldPlace.get(block.id);
+		if (place === undefined) {
+			changes.push({ change: 'added', text: block.text });
+			continue;
+		}
+		if (place >= next) {
+			removedUpTo(place);
+			next = place + 1;
+		}
+		changes.push({ change: old[place].text === block.text ? 'same' : 'changed', text: block.text });
+	}
+	removedUpTo(old.length);
+	return changes;
+}
+
+/** Une valeur en JSON, les clés des objets triées : deux états égaux donnent la même chaîne. */
+export function canonicalJson(value: unknown): string {
+	return JSON.stringify(value, (_, v) =>
+		v && typeof v === 'object' && !Array.isArray(v)
+			? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+			: v
+	);
+}

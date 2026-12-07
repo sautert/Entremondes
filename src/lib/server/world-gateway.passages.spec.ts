@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { expectNoLeak } from './testing/leak.ts';
-import { createTestBed } from './testing/test-bed.ts';
+import { asOpened, createTestBed } from './testing/test-bed.ts';
 import type { EntryInput, NoteInput } from './world-gateway.ts';
 import type { Visibility } from '../visibility.ts';
 
@@ -62,7 +62,7 @@ function givenWorldWithMembers() {
 
 	/** Enregistre la Fiche telle que ce Membre l'envoie ; l'enregistrement doit être accepté. */
 	function saveEntry(account: keyof typeof accounts, entryId: string, text: unknown, more: Partial<EntryInput> = {}) {
-		const saved = gateway.saveEntry(accounts[account], worldId, entryId, entryInput(text, more));
+		const saved = gateway.saveEntry(accounts[account], worldId, entryId, asOpened(entryInput(text, more), gateway.openEntry(accounts[account], worldId, entryId)));
 		if ('problem' in saved) throw new Error(`Enregistrement refusé : ${saved.problem}`);
 		return saved;
 	}
@@ -195,8 +195,8 @@ describe('toucher à un passage caché', () => {
 
 		const [un] = textOf('tom', entryId).content! as Block[];
 
-		const onHidden = gateway.saveEntry(accounts.tom, worldId, entryId, entryInput(doc(un, forged)));
-		const onUnknown = gateway.saveEntry(accounts.tom, worldId, entryId, entryInput(doc(un, passage(tomAndGm, p('Écrasé')))));
+		const onHidden = gateway.saveEntry(accounts.tom, worldId, entryId, asOpened(entryInput(doc(un, forged)), gateway.openEntry(accounts.tom, worldId, entryId)));
+		const onUnknown = gateway.saveEntry(accounts.tom, worldId, entryId, asOpened(entryInput(doc(un, passage(tomAndGm, p('Écrasé')))), gateway.openEntry(accounts.tom, worldId, entryId)));
 
 		expect(Object.keys(onHidden)).toEqual(Object.keys(onUnknown));
 		expect(outline(textOf('camille', entryId))).toEqual(['Un', '[Secret]', '[Écrasé]']);

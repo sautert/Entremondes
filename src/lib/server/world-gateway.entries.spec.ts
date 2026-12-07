@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
-import { createTestBed } from './testing/test-bed.ts';
+import { asOpened, createTestBed } from './testing/test-bed.ts';
 
 /** Un texte d'un paragraphe par ligne, sans identifiants (comme un texte tout neuf). */
 function text(...paragraphs: string[]) {
@@ -50,20 +50,20 @@ describe('modifier une Fiche, façon wiki', () => {
 		});
 		if ('problem' in created) throw new Error(created.problem);
 
-		const first = gateway.saveEntry(accounts.lea, worldId, created.entryId, {
+		const first = gateway.saveEntry(accounts.lea, worldId, created.entryId, asOpened({
 			name: 'La Forge de Bren',
 			kindId: lieu.id,
 			aliases: ['la Forge'],
 			text: text('Une forge.')
-		});
-		const second = gateway.saveEntry(accounts.camille, worldId, created.entryId, {
+		}, gateway.openEntry(accounts.lea, worldId, created.entryId)));
+		const second = gateway.saveEntry(accounts.camille, worldId, created.entryId, asOpened({
 			name: 'La Forge de Bren',
 			kindId: lieu.id,
 			aliases: ['la Forge'],
 			text: text('Une forge au bord du fleuve.')
-		});
+		}, gateway.openEntry(accounts.camille, worldId, created.entryId)));
 
-		const revisions = [created, first, second].map((r) => ('revisionId' in r ? r.revisionId : r.problem));
+		const revisions = [created, first, second].map((r) => ('revisionId' in r ? r.revisionId : JSON.stringify(r)));
 		expect(new Set(revisions).size).toBe(3);
 		const opened = gateway.openEntry(accounts.lea, worldId, created.entryId);
 		expect(opened).toMatchObject({
@@ -94,7 +94,7 @@ describe('une Fiche introuvable', () => {
 			[accounts.camille, otherWorldId, created.entryId],
 			[accounts.tom, worldId, created.entryId]
 		] as const) {
-			expect(gateway.saveEntry(account, world, entryId, input)).toEqual({ problem: 'not-found' });
+			expect(gateway.saveEntry(account, world, entryId, asOpened(input, gateway.openEntry(account, world, entryId)))).toEqual({ problem: 'not-found' });
 		}
 		expect(gateway.createEntry(accounts.tom, worldId, input)).toEqual({ problem: 'not-found' });
 		expect(gateway.openEntry(accounts.camille, worldId, created.entryId)?.revisionId).toBe(
@@ -202,13 +202,13 @@ describe('les Alias', () => {
 		const aliasesNow = () => gateway.openEntry(accounts.camille, worldId, created.entryId)?.aliases;
 		expect(aliasesNow()).toEqual(['le Forgeron', 'Bren le Rouge']);
 
-		gateway.saveEntry(accounts.camille, worldId, created.entryId, {
+		gateway.saveEntry(accounts.camille, worldId, created.entryId, asOpened({
 			...base,
 			aliases: ['le Forgeron', 'Bren le Roux', 'le Vieux']
-		});
+		}, gateway.openEntry(accounts.camille, worldId, created.entryId)));
 		expect(aliasesNow()).toEqual(['le Forgeron', 'Bren le Roux', 'le Vieux']);
 
-		gateway.saveEntry(accounts.camille, worldId, created.entryId, { ...base, aliases: [] });
+		gateway.saveEntry(accounts.camille, worldId, created.entryId, asOpened({ ...base, aliases: [] }, gateway.openEntry(accounts.camille, worldId, created.entryId)));
 		expect(aliasesNow()).toEqual([]);
 	});
 });
@@ -235,7 +235,7 @@ describe('les identifiants de paragraphe', () => {
 
 		// Léa modifie le deuxième, retire le premier et ajoute un paragraphe neuf à la fin.
 		const [, second, third] = before.content!;
-		gateway.saveEntry(accounts.lea, worldId, created.entryId, {
+		gateway.saveEntry(accounts.lea, worldId, created.entryId, asOpened({
 			name: 'Bren',
 			kindId,
 			aliases: [],
@@ -247,7 +247,7 @@ describe('les identifiants de paragraphe', () => {
 					{ type: 'paragraph', content: [{ type: 'text', text: 'Quatre.' }] }
 				]
 			}
-		});
+		}, gateway.openEntry(accounts.lea, worldId, created.entryId)));
 
 		const after = idsOf(gateway.openEntry(accounts.camille, worldId, created.entryId)!.text);
 		expect(after.slice(0, 2)).toEqual([two, three]);
