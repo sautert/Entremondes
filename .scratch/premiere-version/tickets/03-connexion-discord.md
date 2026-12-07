@@ -16,7 +16,7 @@ Source : spec, stories 1 à 3, 9 à 11, 128 ; module 5 ; ticket wayfinder 04.
 - [x] Le nom et l'avatar Discord sont mis à jour à chaque connexion
 - [x] La session persiste ; la déconnexion fonctionne
 - [x] Aucune adresse publique n'est écrite dans le code (`ORIGIN` et l'URL de redirection viennent de la configuration)
-- [ ] Connexion vérifiée à la main avec un vrai compte Discord
+- [x] Connexion vérifiée à la main avec un vrai compte Discord
 
 ## Comments
 
@@ -25,3 +25,4 @@ Source : spec, stories 1 à 3, 9 à 11, 128 ; module 5 ; ticket wayfinder 04.
   2. **Se connecter en premier, avant de partager l'adresse publique** : tant qu'aucun compte Discord n'existe, la première personne qui arrive ouvre un compte sans Invitation.
   3. Se connecter avec son propre compte (premier compte, sans Invitation), créer un Monde, puis faire entrer un second vrai compte par l'Invitation ; vérifier qu'un troisième compte sans Invitation est refusé.
   - Choix faits : sans `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`, la connexion Discord n'est pas proposée (pratique en local et pour les parcours Playwright ; en production, il faut donc les poser). Seule la portée `identify` est demandée (pas d'e-mail ; une adresse `<id Discord>@discord.invalid` en tient lieu pour Better Auth). Les personnes fictives de la connexion de test ne comptent pas comme « premier compte ». La session dure 30 jours, prolongée chaque jour d'usage.
+- 2026-12-07 : vérifié à la main avec de vrais comptes Discord, en local : le premier compte (MJ) s'ouvre sans Invitation, un second entre par l'Invitation, un troisième sans Invitation est refusé.
