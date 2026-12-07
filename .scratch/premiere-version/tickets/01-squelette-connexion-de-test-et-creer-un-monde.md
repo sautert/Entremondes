@@ -16,11 +16,15 @@ Source : spec, stories 12 à 15 ; modules 1, 5 et 6 ; Testing Decisions.
 
 **Status:** ready-for-agent
 
-- [ ] L'application démarre en local et se construit pour `adapter-node`
-- [ ] La connexion de test n'existe que si une variable d'environnement l'active **et** que l'application tourne en local ; un test vérifie qu'elle est refusée hors local même avec la variable posée
-- [ ] Une personne connectée crée un Monde, en devient le MJ et le voit dans « mes Mondes »
-- [ ] On passe d'un Monde à l'autre ; un Monde dont on n'est pas Membre donne une 404
-- [ ] Le Monde a un identifiant aléatoire et reçoit la liste de Types de départ
-- [ ] Les tests Vitest appellent la porte sur une base en mémoire migrée par les vraies migrations, avec les Membres fictifs
-- [ ] Un utilitaire de test de fuite (recherche d'un marqueur dans la donnée sérialisée) existe et est utilisé au moins une fois
-- [ ] Un parcours Playwright se connecte en test et crée un Monde
+- [x] L'application démarre en local et se construit pour `adapter-node`
+- [x] La connexion de test n'existe que si une variable d'environnement l'active **et** que l'application tourne en local ; un test vérifie qu'elle est refusée hors local même avec la variable posée
+- [x] Une personne connectée crée un Monde, en devient le MJ et le voit dans « mes Mondes »
+- [x] On passe d'un Monde à l'autre ; un Monde dont on n'est pas Membre donne une 404
+- [x] Le Monde a un identifiant aléatoire et reçoit la liste de Types de départ
+- [x] Les tests Vitest appellent la porte sur une base en mémoire migrée par les vraies migrations, avec les Membres fictifs
+- [x] Un utilitaire de test de fuite (recherche d'un marqueur dans la donnée sérialisée) existe et est utilisé au moins une fois
+- [x] Un parcours Playwright se connecte en test et crée un Monde
+
+## Comments
+
+- 2026-12-07 : fait. La connexion de test est un plugin Better Auth (`src/lib/server/auth/test-login.ts`) ; elle exige `TEST_LOGIN=true`, un `ORIGIN` local **et** une requête locale (en-tête `Host` sur la machine, aucun en-tête de proxy). Les migrations s'appliquent au démarrage de l'application. Parcours Playwright : `npm run test:e2e` (sur Alpine, `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium`).
