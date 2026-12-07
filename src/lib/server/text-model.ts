@@ -368,7 +368,7 @@ function blocksOf(text: TextDocument) {
 /**
  * Les différences de `after` par rapport à `before`, bloc par bloc, reconnus par leur
  * identifiant (spec, module 2) : dans l'ordre de `after`, chaque bloc retiré à la place
- * qu'il avait. Pas de fusion ligne à ligne (ADR 0002).
+ * qu'il avait. Rien n'est comparé à l'intérieur d'un bloc (ADR 0002).
  */
 export function textChanges(before: TextDocument, after: TextDocument): TextChange[] {
 	const old = blocksOf(before);

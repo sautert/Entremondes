@@ -1,31 +1,28 @@
 <script lang="ts">
 	import type { TextChange } from '#lib/server/world-gateway.ts';
 
-	/** Un élément de la version de l'autre, avec sa valeur telle qu'on la lit. */
+	/** Un élément de la version de l'autre (hors texte), avec sa valeur telle qu'on la lit. */
 	interface Field {
+		element: string;
 		label: string;
 		value: string;
-		/** Changé depuis la Version que le Membre a ouverte. */
-		changed: boolean;
-		/** Modifié aussi par le Membre : en Conflit. */
-		conflicting: boolean;
 	}
 
 	interface Props {
 		/** « la Fiche », « la Note », « la Relation ». */
 		item: string;
+		/** Le Conflit : les éléments en Conflit, et ceux changés depuis la Version ouverte. */
+		conflict: { elements: string[]; changed: string[] };
 		fields: Field[];
 		/** Le texte de l'autre, bloc par bloc, avec ses différences ; absent pour une Relation. */
 		textChanges?: TextChange[];
-		/** Le texte est en Conflit. */
-		textConflicting?: boolean;
 	}
 
-	let { item, fields, textChanges, textConflicting = false }: Props = $props();
+	let { item, conflict, fields, textChanges }: Props = $props();
 
 	const inConflict = $derived([
-		...fields.filter((f) => f.conflicting).map((f) => f.label.toLocaleLowerCase('fr')),
-		...(textConflicting ? ['texte'] : [])
+		...fields.filter((f) => conflict.elements.includes(f.element)).map((f) => f.label.toLocaleLowerCase('fr')),
+		...(conflict.elements.includes('text') ? ['texte'] : [])
 	]);
 
 	const changeLabel: Record<TextChange['change'], string> = {
@@ -50,11 +47,11 @@
 
 	<h3>Sa version</h3>
 	<dl>
-		{#each fields as field (field.label)}
-			<div class:changed={field.changed}>
+		{#each fields as field (field.element)}
+			<div>
 				<dt>
 					{field.label}
-					{#if field.changed}<span class="badge">changé</span>{/if}
+					{#if conflict.changed.includes(field.element)}<span class="badge">changé</span>{/if}
 				</dt>
 				<dd>{field.value || '—'}</dd>
 			</div>
@@ -62,7 +59,7 @@
 	</dl>
 
 	{#if textChanges}
-		<h3>Son texte {#if textChanges.some((c) => c.change !== 'same')}<span class="badge">changé</span>{/if}</h3>
+		<h3>Son texte {#if conflict.changed.includes('text')}<span class="badge">changé</span>{/if}</h3>
 		<ol class="text" aria-label="Son texte">
 			{#each textChanges as line, i (i)}
 				<li class={line.change}>

@@ -1,7 +1,7 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import type { JSONContent } from '@tiptap/core';
 import { gateway } from './app.ts';
-import { parseText, readSavedFrom, readVisibilityFields } from './form-fields.ts';
+import { parseText, readSavedFrom, readVisibilityFields, refusedSave } from './form-fields.ts';
 import type { Account, NoteInput, SavedFrom, SaveNoteResult } from './world-gateway.ts';
 
 /**
@@ -24,12 +24,9 @@ export async function submitNoteForm(
 		...readSavedFrom(form)
 	};
 	const result = save(values);
-	const { confirmSelfExclusion: _, ...rest } = values;
-	const shown = { ...rest, text: rest.text as JSONContent | null };
-	if ('conflict' in result) return fail(409, { conflict: result.conflict, values: shown });
-	if ('problem' in result) {
-		const problem = result.problem === 'not-found' ? ('gone' as const) : result.problem;
-		return fail(problem === 'gone' ? 404 : 400, { problem, values: shown });
+	if ('conflict' in result || 'problem' in result) {
+		const { confirmSelfExclusion: _, ...shown } = values;
+		return refusedSave(result, { ...shown, text: shown.text as JSONContent | null });
 	}
 	const stillVisible = gateway.openNote(account, worldId, result.noteId);
 	redirect(303, `/mondes/${worldId}/notes${stillVisible ? `/${result.noteId}` : ''}`);

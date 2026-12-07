@@ -21,7 +21,7 @@ export const actions: Actions = {
 			params.worldId,
 			(input) => gateway.saveEntry(account, params.worldId, params.entryId, input),
 			// Avant tout, même le nouveau Type : rien ne s'écrit pour une Fiche invisible.
-			() => gateway.openEntry(account, params.worldId, params.entryId) !== null
+			gateway.openEntry(account, params.worldId, params.entryId) !== null
 		);
 	}
 };

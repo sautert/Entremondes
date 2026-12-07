@@ -55,18 +55,17 @@
 		</div>
 		{#if conflict}
 			{@const theirs = conflict.theirs}
-			{@const field = (label: string, value: string, element: (typeof conflict.changed)[number]) => ({
-				label,
-				value,
-				changed: conflict.changed.includes(element),
-				conflicting: conflict.elements.includes(element)
-			})}
 			<ConflictView
 				item="la Relation"
+				{conflict}
 				fields={[
-					field('Libellé', theirs.label, 'label'),
-					field('Libellé inverse', theirs.inverseLabel ?? '', 'inverseLabel'),
-					field('Visibilité', visibilityLabel(theirs.visibility, theirs.author, data.world.myMemberId), 'visibility')
+					{ element: 'label', label: 'Libellé', value: theirs.label },
+					{ element: 'inverseLabel', label: 'Libellé inverse', value: theirs.inverseLabel ?? '' },
+					{
+						element: 'visibility',
+						label: 'Visibilité',
+						value: visibilityLabel(theirs.visibility, theirs.author, data.world.myMemberId)
+					}
 				]}
 			/>
 		{/if}

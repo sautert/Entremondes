@@ -8,13 +8,19 @@ import type { Actions, PageServerLoad } from './$types';
 /**
  * La Relation, et la page de Fiche où revenir : celle d'où l'on vient (`?fiche=`) si
  * c'est une extrémité de la Relation, sinon sa Fiche de départ. Ouverte d'abord, pour
- * revenir à une Fiche visible même si l'enregistrement en exclut le Membre.
+ * revenir à une Fiche visible même si l'enregistrement en exclut le Membre ; `null` si
+ * le Membre ne la voit pas (plus).
  */
-function openWithReturn(account: Account, worldId: string, relationId: string, url: URL) {
+function withReturn(account: Account, worldId: string, relationId: string, url: URL) {
 	const relation = gateway.openRelation(account, worldId, relationId);
-	if (!relation) error(404, 'Introuvable');
+	if (!relation) return null;
 	const returnEntryId = url.searchParams.get('fiche') === relation.to.id ? relation.to.id : relation.from.id;
 	return { relation, returnEntryId, backHref: `/mondes/${worldId}/fiches/${returnEntryId}` };
+}
+
+/** Comme `withReturn`, une Relation introuvable devenant une 404. */
+function openWithReturn(account: Account, worldId: string, relationId: string, url: URL) {
+	return withReturn(account, worldId, relationId, url) ?? error(404, 'Introuvable');
 }
 
 export const load: PageServerLoad = ({ locals, params, url }) => {
@@ -28,14 +34,9 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 export const actions: Actions = {
 	save: ({ request, locals, params, url }) => {
 		const account = requireAccount(locals);
-		// Ouverte d'abord : revenir à une Fiche visible même si l'enregistrement en exclut le Membre.
-		const relation = gateway.openRelation(account, params.worldId, params.relationId);
-		const backHref = relation ? openWithReturn(account, params.worldId, params.relationId, url).backHref : '';
-		return submitRelationForm(
-			request,
-			backHref,
-			(values) => gateway.saveRelation(account, params.worldId, params.relationId, values),
-			() => relation !== null
+		const backHref = withReturn(account, params.worldId, params.relationId, url)?.backHref ?? null;
+		return submitRelationForm(request, backHref, (values) =>
+			gateway.saveRelation(account, params.worldId, params.relationId, values)
 		);
 	},
 	delete: ({ locals, params, url }) => {

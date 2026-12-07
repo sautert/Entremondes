@@ -46,23 +46,17 @@
 		{/key}
 		{#if conflict}
 			{@const theirs = conflict.theirs}
-			{@const field = (label: string, value: string, element: (typeof conflict.changed)[number]) => ({
-				label,
-				value,
-				changed: conflict.changed.includes(element),
-				conflicting: conflict.elements.includes(element)
-			})}
 			<ConflictView
 				item="la Fiche"
+				{conflict}
 				fields={[
-					field('Nom', theirs.name, 'name'),
-					field('Type', theirs.kind.name, 'kind'),
-					field('Alias', theirs.aliases.join(', '), 'aliases'),
-					field('Illustration', theirs.illustration ? 'oui' : 'aucune', 'illustration'),
-					field('Visibilité', visibilityLabel(theirs.visibility, theirs.author, meId), 'visibility')
+					{ element: 'name', label: 'Nom', value: theirs.name },
+					{ element: 'kind', label: 'Type', value: theirs.kind.name },
+					{ element: 'aliases', label: 'Alias', value: theirs.aliases.join(', ') },
+					{ element: 'illustration', label: 'Illustration', value: theirs.illustration ? 'oui' : 'aucune' },
+					{ element: 'visibility', label: 'Visibilité', value: visibilityLabel(theirs.visibility, theirs.author, meId) }
 				]}
 				textChanges={theirs.textChanges}
-				textConflicting={conflict.elements.includes('text')}
 			/>
 		{/if}
 	</div>

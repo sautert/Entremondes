@@ -244,7 +244,7 @@ On écrit sur ordinateur. Sur téléphone, pendant la séance, on cherche, on co
 
 - Une Version ancienne ne montre au lecteur que ce qui était visible pour lui **à l'époque et aujourd'hui**. Pour un élément supprimé depuis, on prend sa dernière Visibilité connue. Une Version sans différence visible pour lui n'apparaît pas.
 - Restaurer une Version, c'est réenregistrer cette Version *telle que le lecteur la voit*. Les passages qu'il ne voit pas restent dans leur état actuel.
-- Le Conflit se détecte élément par élément entre la Version de départ, la Version courante et l'envoi, en ne regardant que ce que le lecteur voit. Le texte compte comme un seul élément. « Garder la mienne » réenregistre avec la Version courante comme nouvelle base.
+- Le Conflit se détecte élément par élément entre la Version de départ, la Version courante et l'envoi, en ne regardant que ce que le lecteur voit. Le texte compte comme un seul élément. « Garder la mienne » réenregistre par-dessus la Version courante, en ne remplaçant que les éléments en Conflit (ADR 0002).
 - Une Mention garde l'identifiant de la Fiche. Elle est un lien si la Fiche est visible et non supprimée, sinon du texte au nom figé.
 - Une Fiche supprimée emporte ses Relations (elles ne vont pas à part dans la Corbeille) et les ramène quand elle est restaurée.
 - Le retrait d'un Membre est vérifié à chaque requête, pas seulement à la connexion.

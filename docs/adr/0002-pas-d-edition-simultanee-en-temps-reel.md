@@ -11,3 +11,7 @@ Deux **Membres** ne peuvent pas modifier le même texte en voyant les frappes l'
 ## Consequences
 
 Si l'on veut un jour une Note de séance écrite à plusieurs en direct, il faudra rouvrir cette décision. Il faudra alors traiter les **Passages restreints** autrement, par exemple avec un sous-document par **Visibilité**.
+
+## Précision : « garder la mienne » (ticket 13)
+
+Après un **Conflit**, ce que le **Membre** a modifié se mesure toujours par rapport à la **Version** qu'il a ouverte, et ce que d'autres ont fait, par rapport à la **Version** courante qu'il a vue sur l'écran de **Conflit**. « Garder la mienne » ne remplace donc l'autre version que pour les éléments en **Conflit** : ses autres changements (un nom, une **Visibilité**…) sont gardés. Réenregistrer le brouillon en prenant simplement la **Version** courante pour base les aurait défaits sans le dire. Si quelqu'un enregistre encore entre-temps, c'est un nouveau **Conflit**.

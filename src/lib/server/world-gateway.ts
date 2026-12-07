@@ -187,11 +187,12 @@ export type { TextChange } from './text-model.ts';
 /**
  * Un enregistrement réussi rend la nouvelle Version. Un Membre qui s'exclurait de la
  * Visibilité sans l'avoir confirmé reçoit `self-exclusion-unconfirmed`, et rien ne change.
- * Un Conflit ne change rien non plus.
+ * Un Conflit ne change rien non plus, ni une Version de départ qui n'est pas une Version
+ * de l'élément que le Membre voyait (`unknown-revision`).
  */
 export type SaveEntryResult =
 	| { entryId: string; revisionId: string }
-	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | EntryProblem }
+	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | 'unknown-revision' | EntryProblem }
 	| { conflict: EntryConflict };
 
 /** Une création ne connaît pas de Conflit. */
@@ -269,7 +270,7 @@ export type RelationProblem = 'relation-label-required' | 'relation-same-entry' 
 /** Comme pour une Fiche : la nouvelle Version, ou un refus qui ne change rien. */
 export type SaveRelationResult =
 	| { relationId: string; revisionId: string }
-	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | RelationProblem }
+	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | 'unknown-revision' | RelationProblem }
 	| { conflict: RelationConflict };
 
 /** Une création ne connaît pas de Conflit. */
@@ -304,7 +305,7 @@ export type NoteProblem = 'note-title-required' | 'invalid-text' | 'invalid-visi
 /** Comme pour une Fiche : la nouvelle Version, ou un refus qui ne change rien. */
 export type SaveNoteResult =
 	| { noteId: string; revisionId: string }
-	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | NoteProblem }
+	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | 'unknown-revision' | NoteProblem }
 	| { conflict: NoteConflict };
 
 /** Une création ne connaît pas de Conflit. */
@@ -463,6 +464,11 @@ function byDate(notes: ListedNote[]): ListedNote[] {
 function sameVisibility(a: Visibility, b: Visibility) {
 	const members = (v: Visibility) => JSON.stringify([...v.memberIds].sort());
 	return a.level === b.level && members(a) === members(b);
+}
+
+/** Une Version telle qu'on la lit : sa Visibilité réunie (niveau et Membres choisis). */
+function withVisibility<R extends { visibility: Visibility['level']; chosenMemberIds: string[] }>(revision: R | undefined) {
+	return revision && { ...revision, visibility: { level: revision.visibility, memberIds: revision.chosenMemberIds } };
 }
 
 /** La clé d'une Visibilité, pour la comparer : les Membres choisis dans n'importe quel ordre. */
@@ -636,12 +642,15 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const names = new Map(visibleEntries(saver, worldId).map((e) => [e.id, e.name]));
 		/** Les noms figés des Mentions vers une Fiche qu'il voit, par Fiche. */
 		const frozen = new Map<string, string[]>();
-		/** Les Fiches des Mentions qu'il a reçues sans identifiant, par nom figé. */
+		/**
+		 * Les Fiches des Mentions gardées, par nom figé : pour une Mention reçue sans
+		 * identifiant, même si sa Fiche est devenue visible depuis qu'il a ouvert le texte.
+		 */
 		const unseen = new Map<string, string[]>();
 		const push = (map: Map<string, string[]>, key: string, value: string) => map.set(key, [...(map.get(key) ?? []), value]);
 		for (const { id, label } of mentionsOf(filterText(stored, (passage) => canSee(saver, passage)))) {
 			if (id && names.has(id)) push(frozen, id, label);
-			else if (id) push(unseen, label, id);
+			if (id) push(unseen, label, id);
 		}
 		return mapMentions(submitted, ({ id, label }) => {
 			if (id && names.has(id)) return { id, label: frozen.get(id)?.shift() ?? names.get(id)! };
@@ -919,32 +928,27 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/** Une Version de la Fiche ; `undefined` si ce n'en est pas une. */
 	function entryRevisionOf(entryId: string, revisionId: string) {
-		const found = db
-			.select()
-			.from(entryRevision)
-			.where(and(eq(entryRevision.id, revisionId), eq(entryRevision.entryId, entryId)))
-			.get();
-		return found && { ...found, visibility: { level: found.visibility, memberIds: found.chosenMemberIds } };
+		return withVisibility(
+			db.select().from(entryRevision).where(and(eq(entryRevision.id, revisionId), eq(entryRevision.entryId, entryId))).get()
+		);
 	}
 
 	/** Une Version de la Note ; `undefined` si ce n'en est pas une. */
 	function noteRevisionOf(noteId: string, revisionId: string) {
-		const found = db
-			.select()
-			.from(noteRevision)
-			.where(and(eq(noteRevision.id, revisionId), eq(noteRevision.noteId, noteId)))
-			.get();
-		return found && { ...found, visibility: { level: found.visibility, memberIds: found.chosenMemberIds } };
+		return withVisibility(
+			db.select().from(noteRevision).where(and(eq(noteRevision.id, revisionId), eq(noteRevision.noteId, noteId))).get()
+		);
 	}
 
 	/** Une Version de la Relation ; `undefined` si ce n'en est pas une. */
 	function relationRevisionOf(relationId: string, revisionId: string) {
-		const found = db
-			.select()
-			.from(relationRevision)
-			.where(and(eq(relationRevision.id, revisionId), eq(relationRevision.relationId, relationId)))
-			.get();
-		return found && { ...found, visibility: { level: found.visibility, memberIds: found.chosenMemberIds } };
+		return withVisibility(
+			db
+				.select()
+				.from(relationRevision)
+				.where(and(eq(relationRevision.id, revisionId), eq(relationRevision.relationId, relationId)))
+				.get()
+		);
 	}
 
 	/** Les clés des éléments d'un état de Note, tels que le lecteur les voit. */
@@ -955,6 +959,23 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/** Les clés des éléments d'un état de Relation. */
 	function relationKeys(r: { label: string; inverseLabel: string | null; visibility: Visibility }): Record<RelationElement, string> {
 		return { label: r.label, inverseLabel: r.inverseLabel ?? '', visibility: visibilityKey(r.visibility) };
+	}
+
+	/**
+	 * La Version ouverte et celle d'après laquelle compte ce que d'autres ont fait
+	 * (`SavedFrom`), si ce sont des Versions de l'élément d'Auteur `authorId` que le
+	 * Membre voyait ; `undefined` sinon, sans rien dire de plus.
+	 */
+	function startingRevisions<R extends { visibility: Visibility }>(
+		saver: Reader,
+		authorId: string,
+		{ baseRevisionId, overRevisionId }: SavedFrom,
+		revisionOf: (revisionId: string) => R | undefined
+	) {
+		const seen = (revision: R | undefined) => revision && canSee(saver, { authorId, visibility: revision.visibility });
+		const opened = revisionOf(baseRevisionId);
+		const over = overRevisionId ? revisionOf(overRevisionId) : opened;
+		return seen(opened) && seen(over) ? { opened: opened!, over: over! } : undefined;
 	}
 
 	/** La clé d'un texte pour le Conflit : ce que le lecteur en voit. */
@@ -979,13 +1000,16 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/**
 	 * Le texte de la version de l'autre, tel que le lecteur le voit, et ses différences par
-	 * rapport à la Version qu'il avait ouverte (`opened`), vue de même.
+	 * rapport à la Version qu'il avait ouverte (`opened`), vue de même, à l'époque et
+	 * aujourd'hui : un passage qu'il ne voit plus n'y est pas, même comme retiré.
 	 */
 	function theirText(reader: Reader, worldId: string, opened: TextDocument, current: Visible & { text: TextDocument }): TheirText {
 		const shown = shownText(reader, worldId, current.text);
+		const hiddenNow = new Set(passagesOf(current.text).filter((passage) => !canSee(reader, passage)).map((passage) => passage.id));
+		const openedNow = filterText(opened, (passage) => !hiddenNow.has(passage.id));
 		return {
 			...shown,
-			textChanges: textChanges(shownText(reader, worldId, opened).text, shown.text),
+			textChanges: textChanges(shownText(reader, worldId, openedNow).text, shown.text),
 			...shownVisibility(worldId, current.authorId, current.visibility)
 		};
 	}
@@ -1247,9 +1271,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleNote(saver, worldId, noteId);
 			if (!found) return { problem: 'not-found' };
-			const opened = noteRevisionOf(noteId, input.baseRevisionId);
-			const over = input.overRevisionId ? noteRevisionOf(noteId, input.overRevisionId) : opened;
-			if (!opened || !over) return { problem: 'not-found' };
+			const from = startingRevisions(saver, found.authorId, input, (id) => noteRevisionOf(noteId, id));
+			if (!from) return { problem: 'unknown-revision' };
+			const { opened, over } = from;
 
 			const mine = checkNoteInput(worldId, found.authorId, opened.visibility, input, saver, opened.text);
 			if ('problem' in mine) return mine;
@@ -1354,9 +1378,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleEntry(saver, worldId, entryId);
 			if (!found) return { problem: 'not-found' };
-			const opened = entryRevisionOf(entryId, input.baseRevisionId);
-			const over = input.overRevisionId ? entryRevisionOf(entryId, input.overRevisionId) : opened;
-			if (!opened || !over) return { problem: 'not-found' };
+			const from = startingRevisions(saver, found.authorId, input, (id) => entryRevisionOf(entryId, id));
+			if (!from) return { problem: 'unknown-revision' };
+			const { opened, over } = from;
 
 			// L'envoi lu deux fois : sur la Version ouverte, pour savoir ce que le Membre a
 			// modifié ; sur la Version courante, pour y réinjecter les passages qu'il ne voit pas.
@@ -1518,9 +1542,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleRelation(saver, worldId, relationId);
 			if (!found) return { problem: 'not-found' };
-			const opened = relationRevisionOf(relationId, input.baseRevisionId);
-			const over = input.overRevisionId ? relationRevisionOf(relationId, input.overRevisionId) : opened;
-			if (!opened || !over) return { problem: 'not-found' };
+			const from = startingRevisions(saver, found.authorId, input, (id) => relationRevisionOf(relationId, id));
+			if (!from) return { problem: 'unknown-revision' };
+			const { opened, over } = from;
 			const mine = checkRelationInput(worldId, found.authorId, opened.visibility, input);
 			if ('problem' in mine) return mine;
 

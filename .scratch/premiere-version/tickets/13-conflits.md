@@ -26,3 +26,5 @@ Source : spec, stories 99 à 103, 105, 106 ; module 2 (comparaison élément par
 - Les formulaires de Fiche, de Note et de Relation passent par `use:enhance` (`keepDraft`) : un texte disparu garde la page et le brouillon. Sans JavaScript, il donne encore une 404.
 - Le brouillon local (ticket 14) n'est pas fait ici.
 - Parcours Playwright sous Alpine : `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium`.
+- Revue : une Version de départ qui n'est pas une Version de l'élément que le Membre voyait est refusée (`unknown-revision`, « rouvre la page »). Les différences montrées ne citent plus un passage que le lecteur ne voit plus. Une Mention d'une Fiche devenue visible depuis l'ouverture garde son lien et ne compte plus comme une modification. Le choix de « garder la mienne » est consigné dans l'ADR 0002.
+- Laissé en l'état : après « garder la mienne », un passage que l'autre a resserré hors de la vue du Membre revient, copié, avec son ancienne Visibilité, s'il était dans le brouillon. Le prendre pour le passage caché trahirait son existence, ce qu'a écarté la revue du ticket 07. Le Membre retiré (ticket 17) ne fait encore l'objet d'aucun test de fuite.

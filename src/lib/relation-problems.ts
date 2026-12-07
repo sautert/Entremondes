@@ -5,6 +5,7 @@ type Problem = Exclude<Extract<SaveRelationResult, { problem: string }>['problem
 
 /** Les messages des refus d'une Relation. */
 export const relationProblems = {
+	'unknown-revision': "Cette page n'est plus à jour : rouvre-la pour modifier.",
 	gone: goneMessage('la Relation'),
 	'relation-label-required': 'Donne un libellé à la Relation.',
 	'relation-same-entry': 'Choisis une autre Fiche que celle-ci.',

@@ -44,22 +44,16 @@
 			{@const theirs = conflict.theirs}
 			<ConflictView
 				item="la Note"
+				{conflict}
 				fields={[
+					{ element: 'title', label: 'Titre', value: theirs.title },
 					{
-						label: 'Titre',
-						value: theirs.title,
-						changed: conflict.changed.includes('title'),
-						conflicting: conflict.elements.includes('title')
-					},
-					{
+						element: 'visibility',
 						label: 'Visibilité',
-						value: visibilityLabel(theirs.visibility, theirs.author, data.world.myMemberId),
-						changed: conflict.changed.includes('visibility'),
-						conflicting: conflict.elements.includes('visibility')
+						value: visibilityLabel(theirs.visibility, theirs.author, data.world.myMemberId)
 					}
 				]}
 				textChanges={theirs.textChanges}
-				textConflicting={conflict.elements.includes('text')}
 			/>
 		{/if}
 	</div>

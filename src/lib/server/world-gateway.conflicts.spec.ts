@@ -470,3 +470,98 @@ describe("la version de l'autre ne trahit pas une Fiche invisible", () => {
 		expectNoLeak(saved.conflict, hidden);
 	});
 });
+
+describe("l'écran de Conflit, pour chacun", () => {
+	it("l'exclu ne reçoit aucune trace du passage ; le Membre choisi, l'Auteur du passage et le MJ le reçoivent", () => {
+		const { gateway, accounts, worldId, members, givenEntry, editedFrom } = givenWorldWithMembers();
+		const { entryId } = givenEntry(accounts.lea);
+		type Who = 'tom' | 'sam' | 'lea' | 'camille';
+		const draftOf = (who: Who) => editedFrom(accounts[who], entryId, { text: doc(p(`Brouillon de ${who}.`)) });
+		const drafts = { tom: draftOf('tom'), sam: draftOf('sam'), lea: draftOf('lea'), camille: draftOf('camille') };
+		gateway.saveEntry(accounts.lea, worldId, entryId, {
+			...editedFrom(accounts.lea, entryId),
+			text: doc(p('Forgeron.'), passage([members.sam], p('Secret-7Q2X')))
+		});
+
+		const conflictFor = (who: Who) => {
+			const saved = gateway.saveEntry(accounts[who], worldId, entryId, drafts[who]);
+			if (!('conflict' in saved)) throw new Error(`un Conflit était attendu pour ${who}`);
+			return saved.conflict;
+		};
+		const forTom = conflictFor('tom');
+		expectNoLeak(forTom, 'Secret-7Q2X');
+		expectNoLeak(forTom, 'restrictedPassage');
+		expectNoLeak(forTom, members.sam);
+		for (const who of ['sam', 'lea', 'camille'] as const) {
+			const conflict = conflictFor(who);
+			expect(outline(conflict.theirs.text), who).toEqual(['Forgeron.', '[Secret-7Q2X]']);
+			expect(conflict.theirs.textChanges, who).toContainEqual({ change: 'added', text: 'Secret-7Q2X' });
+		}
+	});
+	// Le Membre retiré viendra avec le ticket 17 : il n'enregistre rien (« introuvable »).
+});
+
+describe('une Version de départ qui ne convient pas', () => {
+	it("d'une autre Fiche, inconnue ou d'avant que le Membre voie la Fiche : refusée sans rien montrer", () => {
+		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithMembers();
+		const other = givenEntry(accounts.lea, { name: 'Alia' });
+		const secret = givenEntry(accounts.lea, {
+			text: doc(p('Secret-7Q2X')),
+			visibility: { level: 'author_and_gm', memberIds: [] }
+		});
+		gateway.saveEntry(accounts.lea, worldId, secret.entryId, {
+			...editedFrom(accounts.lea, secret.entryId),
+			text: doc(p('Forgeron.')),
+			visibility: { level: 'world', memberIds: [] }
+		});
+		const tomDraft = editedFrom(accounts.tom, secret.entryId, { text: doc(p('Autre.')) });
+
+		for (const baseRevisionId of [other.revisionId, 'version-inconnue', secret.revisionId]) {
+			const saved = gateway.saveEntry(accounts.tom, worldId, secret.entryId, { ...tomDraft, baseRevisionId });
+			expect(saved, baseRevisionId).toEqual({ problem: 'unknown-revision' });
+		}
+		expect(gateway.saveEntry(accounts.tom, worldId, secret.entryId, { ...tomDraft, overRevisionId: secret.revisionId })).toEqual(
+			{ problem: 'unknown-revision' }
+		);
+	});
+});
+
+describe("les différences de l'autre version", () => {
+	it("ne montrent pas, comme retiré, un passage que le lecteur voyait et ne voit plus", () => {
+		const { gateway, accounts, worldId, members, givenEntry, editedFrom } = givenWorldWithMembers();
+		const { entryId } = givenEntry(accounts.lea, {
+			text: doc(p('Forgeron.'), passage([members.tom], p('Secret-7Q2X')))
+		});
+		const tomDraft = editedFrom(accounts.tom, entryId, { text: doc(p('Autre.')) });
+		const [first, secret] = gateway.openEntry(accounts.lea, worldId, entryId)!.text.content!;
+		gateway.saveEntry(accounts.lea, worldId, entryId, {
+			...editedFrom(accounts.lea, entryId),
+			text: doc(first as Block, { ...secret, attrs: { ...secret.attrs, memberIds: [] } } as Block, p('Suite.'))
+		});
+
+		const saved = gateway.saveEntry(accounts.tom, worldId, entryId, tomDraft);
+
+		if (!('conflict' in saved)) throw new Error('un Conflit était attendu');
+		expectNoLeak(saved.conflict, 'Secret-7Q2X');
+	});
+});
+
+describe("une Mention d'une Fiche devenue visible depuis l'ouverture", () => {
+	it("ne fait pas du texte renvoyé tel quel un texte modifié, et garde son lien", () => {
+		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithMembers();
+		const alia = givenEntry(accounts.lea, { name: 'Alia', visibility: { level: 'author_and_gm', memberIds: [] } }).entryId;
+		const { entryId } = givenEntry(accounts.lea, {
+			text: doc({ type: 'paragraph', content: [{ type: 'text', text: 'Frère de ' }, mention(alia, 'Alia')] })
+		});
+		const tomDraft = editedFrom(accounts.tom, entryId, { name: 'Bren le Forgeron' });
+		gateway.saveEntry(accounts.lea, worldId, alia, {
+			...editedFrom(accounts.lea, alia),
+			visibility: { level: 'world', memberIds: [] }
+		});
+		gateway.saveEntry(accounts.lea, worldId, entryId, { ...editedFrom(accounts.lea, entryId), aliases: ['le Forgeron'] });
+
+		expect(gateway.saveEntry(accounts.tom, worldId, entryId, tomDraft)).toHaveProperty('revisionId');
+		const [paragraph] = gateway.openEntry(accounts.tom, worldId, entryId)!.text.content!;
+		expect(paragraph.content).toContainEqual({ type: 'mention', attrs: { id: alia, label: 'Alia' } });
+	});
+});
