@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
 import {
@@ -113,14 +112,17 @@ export interface EntryInput {
 export type EntryProblem = 'entry-name-required' | 'kind-required' | 'invalid-text' | 'invalid-visibility';
 
 /**
- * Un enregistrement réussi rend la nouvelle Version. Un Membre qui s'exclurait de la
- * Visibilité sans l'avoir confirmé reçoit `self-exclusion-unconfirmed`, et rien ne change.
+ * Changer l'Illustration rend la nouvelle Version de la Fiche. Un fichier illisible, vide ou
+ * trop gros est refusé (`invalid-illustration`), et rien ne change.
  */
-/** Une image illisible, vide ou trop grosse est refusée (`invalid-illustration`), et rien ne change. */
 export type SetIllustrationResult =
 	| { entryId: string; revisionId: string }
 	| { problem: 'not-found' | 'invalid-illustration' };
 
+/**
+ * Un enregistrement réussi rend la nouvelle Version. Un Membre qui s'exclurait de la
+ * Visibilité sans l'avoir confirmé reçoit `self-exclusion-unconfirmed`, et rien ne change.
+ */
 export type SaveEntryResult =
 	| { entryId: string; revisionId: string }
 	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | EntryProblem };
@@ -379,24 +381,16 @@ function byDate(notes: ListedNote[]): ListedNote[] {
 		.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
 }
 
-/**
- * La porte (ADR 0004) : seul module qui lit et écrit le contenu d'un Monde.
- * Chaque opération reçoit le compte connecté et ne rend que ce qu'il peut voir.
- */
-/**
- * L'adresse d'une Illustration : tirée de son fichier (aléatoire, donc rien à deviner) et de
- * la Visibilité de la Fiche, elle change avec l'une comme avec l'autre.
- */
-function illustrationAddress(file: string, { level, memberIds }: Visibility) {
-	return createHash('sha256')
-		.update(JSON.stringify([file, level, [...memberIds].sort()]))
-		.digest('base64url')
-		.slice(0, 22);
+/** Les deux Visibilités sont les mêmes (Membres choisis dans n'importe quel ordre). */
+function sameVisibility(a: Visibility, b: Visibility) {
+	const members = (v: Visibility) => JSON.stringify([...v.memberIds].sort());
+	return a.level === b.level && members(a) === members(b);
 }
 
 /**
- * La porte (ADR 0004). `illustrations` : le dossier où elle range les Illustrations, qu'elle
- * seule lit et écrit.
+ * La porte (ADR 0004) : seul module qui lit et écrit le contenu d'un Monde.
+ * Chaque opération reçoit le compte connecté et ne rend que ce qu'il peut voir.
+ * `illustrations` : le dossier où elle range les Illustrations, qu'elle seule lit et écrit.
  */
 export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/** Les Mondes où le compte est Membre, sans être retiré (`also` restreint encore). */
@@ -476,6 +470,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				aliases: entryRevision.aliases,
 				text: entryRevision.text,
 				illustrationFile: entryRevision.illustrationFile,
+				illustrationAddress: entryRevision.illustrationAddress,
 				revisionId: entryRevision.id,
 				visibilityLevel: entryRevision.visibility,
 				chosenMemberIds: entryRevision.chosenMemberIds
@@ -490,6 +485,8 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				visibility: { level: visibilityLevel, memberIds: chosenMemberIds }
 			}));
 	}
+
+	type CurrentEntry = ReturnType<typeof currentEntries>[number];
 
 	/** Les Fiches du Monde que le lecteur voit (`also` restreint encore). */
 	function visibleEntries(reader: Reader, worldId: string, also?: SQL) {
@@ -750,8 +747,10 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		entryId: string,
 		entryAuthorId: string,
 		memberId: string,
-		{ visibility, text, ...checked }: CheckedEntry & { illustrationFile: string | null }
+		{ visibility, text, illustrationFile, ...checked }: CheckedEntry & { illustrationFile: string | null },
+		previous?: CurrentEntry
 	) {
+		const illustrationAddress = nextIllustrationAddress(previous, illustrationFile, visibility);
 		let id = '';
 		let current = text;
 		for (const revision of revisionTexts(text, entryAuthorId, visibility)) {
@@ -764,6 +763,8 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					authorId: memberId,
 					...checked,
 					...revision,
+					illustrationFile,
+					illustrationAddress,
 					visibility: visibility.level,
 					chosenMemberIds: visibility.memberIds
 				})
@@ -782,8 +783,6 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return id;
 	}
 
-	type CurrentEntry = ReturnType<typeof currentEntries>[number];
-
 	/**
 	 * Fixe une nouvelle Version de la Fiche, enregistrée par ce Membre, qui ne change que
 	 * son Illustration ; le reste est repris de la Version courante `found`.
@@ -798,8 +797,22 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				text,
 				visibility,
 				illustrationFile
-			})
+			}, found)
 		);
+	}
+
+	/**
+	 * L'adresse de l'Illustration dans la Version qui suit `previous` : la même tant que ni
+	 * le fichier ni la Visibilité ne changent, sinon une nouvelle, aléatoire, jamais reprise
+	 * (pas même en revenant à une Visibilité d'avant).
+	 */
+	function nextIllustrationAddress(previous: CurrentEntry | undefined, file: string | null, visibility: Visibility) {
+		if (!file) return null;
+		const unchanged =
+			previous?.illustrationAddress &&
+			previous.illustrationFile === file &&
+			sameVisibility(previous.visibility, visibility);
+		return unchanged ? previous.illustrationAddress : randomId();
 	}
 
 	/** L'Auteur et la Visibilité d'un élément, tels que le lecteur les voit : par Nom de Membre. */
@@ -1138,7 +1151,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				insertEntryRevision(tx, worldId, entryId, found.authorId, saver.memberId, {
 					...checked,
 					illustrationFile: found.illustrationFile
-				})
+				}, found)
 			);
 			return { entryId, revisionId };
 		},
@@ -1184,8 +1197,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		openIllustration(account: Account, worldId: string, entryId: string, address: string): Uint8Array<ArrayBuffer> | null {
 			const reader = readerOf(account, worldId);
 			const found = reader && visibleEntry(reader, worldId, entryId);
-			if (!found?.illustrationFile) return null;
-			if (illustrationAddress(found.illustrationFile, found.visibility) !== address) return null;
+			if (!found?.illustrationFile || found.illustrationAddress !== address) return null;
 			return illustrations.read(found.illustrationFile);
 		},
 
@@ -1195,14 +1207,14 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!reader) return null;
 			const found = visibleEntry(reader, worldId, entryId);
 			if (!found) return null;
-			const { id, name, kind, aliases, text, illustrationFile, revisionId, authorId, visibility } = found;
+			const { id, name, kind, aliases, text, illustrationAddress, revisionId, authorId, visibility } = found;
 			return {
 				id,
 				name,
 				kind,
 				aliases,
 				...shownText(reader, worldId, text),
-				illustration: illustrationFile && illustrationAddress(illustrationFile, visibility),
+				illustration: illustrationAddress,
 				revisionId,
 				...shownVisibility(worldId, authorId, visibility),
 				mentionedIn: notesMentioning(reader, worldId, id),

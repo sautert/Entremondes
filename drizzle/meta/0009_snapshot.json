@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d6b3afe7-82c4-48a6-bfd9-1777085b3f77",
+  "id": "ef41f55d-7f4c-490a-9b58-8b2394a4a5b5",
   "prevId": "a85fcada-c7e1-457d-bdf5-92af571678f8",
   "tables": {
     "entry": {
@@ -162,6 +162,13 @@
         },
         "illustration_file": {
           "name": "illustration_file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "illustration_address": {
+          "name": "illustration_address",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { expectNoLeak } from './testing/leak.ts';
 import { createTestBed } from './testing/test-bed.ts';
 import type { Account, EntryInput } from './world-gateway.ts';
 
@@ -82,6 +83,10 @@ describe("l'Illustration partage la Visibilité de sa Fiche", () => {
 			expect(gateway.openEntry(accounts[who], worldId, secret)?.illustration, who).toBe(illustration);
 			expect(gateway.openIllustration(accounts[who], worldId, secret, illustration), who).not.toBeNull();
 		}
+		expectNoLeak(
+			[gateway.openEntry(accounts.sam, worldId, secret), gateway.listEntries(accounts.sam, worldId)],
+			illustration
+		);
 		const unseen = gateway.openIllustration(accounts.sam, worldId, secret, illustration);
 		expect(unseen).toBeNull();
 		expect(unseen).toEqual(gateway.openIllustration(accounts.sam, worldId, 'fiche-qui-n-existe-pas', illustration));
@@ -130,6 +135,21 @@ describe("l'adresse d'une Illustration", () => {
 		expect(after).not.toBe(before);
 		expect(gateway.openIllustration(accounts.tom, worldId, bren, before)).toBeNull();
 		expect(gateway.openIllustration(accounts.tom, worldId, bren, after)).not.toBeNull();
+	});
+
+	it('change encore quand la Fiche revient à une Visibilité d’avant', async () => {
+		const { gateway, accounts, worldId, kindId, givenEntry, givenIllustration } = givenWorldWithMembers();
+		const bren = givenEntry(accounts.lea, 'Bren');
+		const first = await givenIllustration(accounts.lea, bren);
+		const input = { name: 'Bren', kindId, aliases: [], text: emptyDoc };
+
+		gateway.saveEntry(accounts.lea, worldId, bren, { ...input, visibility: { level: 'author_and_gm', memberIds: [] } });
+		gateway.saveEntry(accounts.lea, worldId, bren, { ...input, visibility: { level: 'world', memberIds: [] } });
+
+		const again = gateway.openEntry(accounts.tom, worldId, bren)!.illustration!;
+		expect(again).not.toBe(first);
+		expect(gateway.openIllustration(accounts.tom, worldId, bren, first)).toBeNull();
+		expect(gateway.openIllustration(accounts.tom, worldId, bren, again)).not.toBeNull();
 	});
 
 	it("reste la même quand on enregistre la Fiche sans toucher à l'Illustration ni à la Visibilité", async () => {

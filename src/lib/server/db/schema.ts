@@ -111,6 +111,11 @@ export const entryRevision = sqliteTable(
 		text: text('text', { mode: 'json' }).$type<TextDocument>().notNull(),
 		/** Le fichier de l'Illustration (nom aléatoire, dans le dossier des Illustrations) ; `null` sans Illustration. */
 		illustrationFile: text('illustration_file'),
+		/**
+		 * L'adresse où la servir (aléatoire) : reprise de la Version d'avant tant que ni le
+		 * fichier ni la Visibilité ne changent, nouvelle sinon.
+		 */
+		illustrationAddress: text('illustration_address'),
 		createdAt: createdAt()
 	},
 	(t) => [index('entry_revision_entry_id_idx').on(t.entryId)]

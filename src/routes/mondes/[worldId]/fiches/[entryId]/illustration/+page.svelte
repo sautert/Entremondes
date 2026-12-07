@@ -17,7 +17,7 @@
 
 	<form method="POST" action="?/send" enctype="multipart/form-data">
 		<label>
-			{data.entry.illustration ? 'Nouvelle Illustration' : 'Image'}
+			{data.entry.illustration ? 'Nouvelle Illustration' : 'Illustration'}
 			<input type="file" name="illustration" accept="image/*" required />
 		</label>
 		<p class="hint">Elle sera réduite à l'envoi et partagera la Visibilité de la Fiche.</p>
