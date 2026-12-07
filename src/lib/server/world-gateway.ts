@@ -23,7 +23,7 @@ export interface OpenedWorld extends WorldSummary {
 
 export type CreateWorldResult =
 	| { id: string }
-	| { problem: 'world-name-required' | 'member-name-required' };
+	| { problem: 'world-name-required' | MemberNameProblem };
 
 export interface InvitedWorld {
 	worldId: string;
@@ -70,10 +70,8 @@ export function createWorldGateway(db: Db) {
 			.where(and(eq(member.userId, account.id), isNull(member.removedAt), also));
 	}
 
-	/** Le Monde, si le compte en est le MJ. */
-	function worldAsGameMaster(account: Account, worldId: string) {
-		const found = worldsOf(account, eq(world.id, worldId)).get();
-		return found?.isGameMaster ? found : null;
+	function isGameMasterOf(account: Account, worldId: string) {
+		return worldsOf(account, eq(world.id, worldId)).get()?.isGameMaster === true;
 	}
 
 	/**
@@ -118,23 +116,16 @@ export function createWorldGateway(db: Db) {
 		/** Crée un Monde, dont la personne devient Membre et MJ. */
 		createWorld(account: Account, input: { name: string; memberName: string }): CreateWorldResult {
 			const name = input.name.trim();
-			const memberName = input.memberName.trim();
 			if (!name) return { problem: 'world-name-required' };
-			if (!memberName) return { problem: 'member-name-required' };
 			const worldId = randomId();
+			const checked = checkMemberName(worldId, input.memberName);
+			if ('problem' in checked) return checked;
 			db.transaction((tx) => {
 				tx.insert(world)
 					.values({ id: worldId, name, inviteToken: randomId(), createdBy: account.id })
 					.run();
 				tx.insert(member)
-					.values({
-						id: randomId(),
-						worldId,
-						userId: account.id,
-						name: memberName,
-						nameKey: memberNameKey(memberName),
-						isGameMaster: true
-					})
+					.values({ id: randomId(), worldId, userId: account.id, ...checked, isGameMaster: true })
 					.run();
 				tx.insert(kind)
 					.values(startingKinds.map((name, position) => ({ id: randomId(), worldId, name, position })))
@@ -163,33 +154,39 @@ export function createWorldGateway(db: Db) {
 
 		/** Le jeton de l'Invitation du Monde, pour son MJ seulement ; `null` pour tout autre. */
 		viewInvite(account: Account, worldId: string): string | null {
-			if (!worldAsGameMaster(account, worldId)) return null;
-			return db
+			if (!isGameMasterOf(account, worldId)) return null;
+			const found = db
 				.select({ inviteToken: world.inviteToken })
 				.from(world)
 				.where(eq(world.id, worldId))
-				.get()!.inviteToken;
+				.get();
+			return found?.inviteToken ?? null;
 		},
 
 		/** Remplace l'Invitation par un nouveau jeton (MJ seulement) ; l'ancien cesse de fonctionner. */
 		replaceInvite(account: Account, worldId: string): string | null {
-			if (!worldAsGameMaster(account, worldId)) return null;
+			if (!isGameMasterOf(account, worldId)) return null;
 			const inviteToken = randomId();
 			db.update(world).set({ inviteToken }).where(eq(world.id, worldId)).run();
 			return inviteToken;
 		},
 
-		/** Le Monde où mène une Invitation ; `null` si elle n'est pas (ou plus) valide. */
+		/**
+		 * Le Monde où mène une Invitation ; `null` si elle n'est pas (ou plus) valide.
+		 * Pour un Membre retiré, elle est invalide comme un lien inconnu.
+		 */
 		openInvite(account: Account, inviteToken: string): InvitedWorld | null {
 			const invited = worldOfInvite(inviteToken);
 			if (!invited) return null;
 			const membership = membershipOf(account, invited.id);
+			if (membership?.removedAt) return null;
 			return { worldId: invited.id, worldName: invited.name, alreadyMember: !!membership };
 		},
 
 		/**
 		 * Fait entrer la personne dans le Monde de l'Invitation sous le Nom de Membre choisi,
-		 * sans validation. Un Membre déjà présent y arrive simplement.
+		 * sans validation. Un Membre déjà présent y arrive simplement ; pour un Membre
+		 * retiré, l'Invitation est invalide.
 		 */
 		joinByInvite(
 			account: Account,
@@ -198,7 +195,9 @@ export function createWorldGateway(db: Db) {
 		): JoinByInviteResult {
 			const invited = worldOfInvite(inviteToken);
 			if (!invited) return { problem: 'invalid-invite' };
-			if (membershipOf(account, invited.id)) return { worldId: invited.id };
+			const membership = membershipOf(account, invited.id);
+			if (membership?.removedAt) return { problem: 'invalid-invite' };
+			if (membership) return { worldId: invited.id };
 			const checked = checkMemberName(invited.id, input.memberName);
 			if ('problem' in checked) return checked;
 			db.insert(member)

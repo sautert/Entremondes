@@ -14,8 +14,9 @@ export const actions: Actions = {
 		const account = requireAccount(locals);
 		const memberName = String((await request.formData()).get('memberName') ?? '');
 		const result = gateway.renameMember(account, params.worldId, { memberName });
-		if ('ok' in result) return { renamed: true };
-		if (result.problem === 'not-found') error(404, 'Introuvable');
-		return fail(400, { problem: result.problem, memberName });
+		if ('problem' in result) {
+			if (result.problem === 'not-found') error(404, 'Introuvable');
+			return fail(400, { problem: result.problem, memberName });
+		}
 	}
 };

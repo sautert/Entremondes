@@ -199,7 +199,6 @@ describe("rejoindre par l'Invitation", () => {
 	});
 });
 
-
 describe('la liste des Membres', () => {
 	it('tout Membre voit chaque Membre avec son Nom de Membre, son nom et son avatar de compte', () => {
 		const { gateway, accounts, givenWorld } = createTestBed();
@@ -219,7 +218,10 @@ describe('la liste des Membres', () => {
 		const { gateway, accounts, givenWorld } = createTestBed();
 		const id = givenWorld(accounts.camille, 'Monde-secret-7Q2X', 'Camille-7Q2X');
 
-		expect(gateway.listMembers(accounts.tom, id)).toBeNull();
+		const seenByTom = gateway.listMembers(accounts.tom, id);
+
+		expect(seenByTom).toBeNull();
+		expectNoLeak(seenByTom, '7Q2X');
 	});
 });
 

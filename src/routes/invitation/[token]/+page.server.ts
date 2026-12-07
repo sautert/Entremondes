@@ -16,8 +16,10 @@ export const actions: Actions = {
 		const account = requireAccount(locals, url);
 		const memberName = String((await request.formData()).get('memberName') ?? '');
 		const result = gateway.joinByInvite(account, params.token, { memberName });
-		if ('worldId' in result) redirect(303, `/mondes/${result.worldId}`);
-		if (result.problem === 'invalid-invite') error(404, 'Invitation invalide');
-		return fail(400, { problem: result.problem, memberName });
+		if ('problem' in result) {
+			if (result.problem === 'invalid-invite') error(404, 'Invitation invalide');
+			return fail(400, { problem: result.problem, memberName });
+		}
+		redirect(303, `/mondes/${result.worldId}`);
 	}
 };
