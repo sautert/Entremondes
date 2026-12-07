@@ -45,4 +45,12 @@
 		font-size: 0.85em;
 		color: #5b3a85;
 	}
+	article :global(.mention) {
+		padding: 0 0.15em;
+		border-radius: 3px;
+		background: #eef2ff;
+	}
+	article :global(.mention.unlinked) {
+		background: none;
+	}
 </style>

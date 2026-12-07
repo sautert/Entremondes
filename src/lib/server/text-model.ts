@@ -6,6 +6,7 @@ import {
 	blocksWithParagraphId,
 	paragraphIdPattern,
 	randomParagraphId,
+	mentionType,
 	restrictedPassageType,
 	textExtensions
 } from '../text/extensions.ts';
@@ -103,10 +104,16 @@ function passageNode(node: JsonNode, { id, authorId, visibility }: Passage): Jso
 	};
 }
 
+/** L'identifiant d'un bloc ou d'un passage ; une Mention porte celui d'une Fiche, qui n'en est pas un. */
+function blockIdOf(node: JsonNode): string | undefined {
+	const id = node.attrs?.id;
+	return typeof id === 'string' && !isMention(node) ? id : undefined;
+}
+
 /** Tout identifiant de bloc ou de passage d'un nœud et de ses descendants. */
 function idsIn(node: JsonNode, into = new Set<string>()) {
-	const id = node.attrs?.id;
-	if (typeof id === 'string') into.add(id);
+	const id = blockIdOf(node);
+	if (id) into.add(id);
 	for (const child of node.content ?? []) idsIn(child, into);
 	return into;
 }
@@ -218,8 +225,8 @@ function isEmptyParagraph(node: JsonNode) {
 
 /** Le nœud, chaque identifiant pris à un passage caché (le sien compris) remplacé par un neuf. */
 function withFreshHiddenIds(node: JsonNode, hiddenIds: Set<string>, taken: Set<string>): JsonNode {
-	const id = node.attrs?.id;
-	const attrs = typeof id === 'string' && hiddenIds.has(id) ? { ...node.attrs, id: freshId(taken) } : node.attrs;
+	const id = blockIdOf(node);
+	const attrs = id && hiddenIds.has(id) ? { ...node.attrs, id: freshId(taken) } : node.attrs;
 	const content = node.content?.map((child) => withFreshHiddenIds(child, hiddenIds, taken));
 	return { ...node, ...(attrs && { attrs }), ...(content && { content }) };
 }
@@ -260,8 +267,10 @@ export interface Segment {
 	passageId: string | null;
 	authorId: string;
 	visibility: Visibility;
-	/** Le texte brut, un bloc par ligne. */
+	/** Le texte brut, un bloc par ligne ; une Mention y est son nom figé. */
 	plainText: string;
+	/** Les Mentions du segment qui visent une Fiche, avec leur nom figé. */
+	mentions: { entryId: string; name: string }[];
 }
 
 /**
@@ -270,25 +279,32 @@ export interface Segment {
  */
 export function segmentsOf(text: TextDocument, textAuthorId: string, textVisibility: Visibility): Segment[] {
 	const items = (text.content ?? []) as JsonNode[];
+	const contentOf = (blocks: JsonNode[]) => ({
+		plainText: blocks.map(plainText).join('\n'),
+		mentions: blocks
+			.flatMap(mentionsOf)
+			.flatMap(({ id, label }) => (id ? [{ entryId: id, name: label }] : []))
+	});
 	return [
 		{
 			passageId: null,
 			authorId: textAuthorId,
 			visibility: textVisibility,
-			plainText: items.filter((n) => !isPassage(n)).map(plainText).join('\n')
+			...contentOf(items.filter((n) => !isPassage(n)))
 		},
 		...items.filter(isPassage).map((node) => {
 			const { id, authorId, visibility } = passageOf(node) as Passage;
-			return { passageId: id, authorId, visibility, plainText: (node.content ?? []).map(plainText).join('\n') };
+			return { passageId: id, authorId, visibility, ...contentOf(node.content ?? []) };
 		})
 	];
 }
 
-/** Le texte brut d'un bloc : ses textes, un bloc enfant par ligne. */
+/** Le texte brut d'un bloc : ses textes et ses Mentions (leur nom figé), un bloc enfant par ligne. */
 function plainText(node: JsonNode): string {
 	if (node.text !== undefined) return node.text;
+	if (isMention(node)) return mentionOf(node).label;
 	const children = node.content ?? [];
-	const inline = children.every((c) => c.text !== undefined || c.type === 'hardBreak');
+	const inline = children.every((c) => c.text !== undefined || c.type === 'hardBreak' || isMention(c));
 	return children.map((c) => (c.type === 'hardBreak' ? '\n' : plainText(c))).join(inline ? '' : '\n');
 }
 
@@ -303,3 +319,32 @@ export function renderText(text: TextDocument, labelOf: (passage: Passage) => st
 	return renderToHTMLString({ extensions: textExtensions, content: { ...text, content } });
 }
 
+/** Une Mention, telle que le texte la garde : la Fiche visée (`null` si aucune) et son nom figé. */
+export interface MentionRef {
+	id: string | null;
+	label: string;
+}
+
+function isMention(node: JsonNode) {
+	return node.type === mentionType;
+}
+
+function mentionOf(node: JsonNode): MentionRef {
+	const { id, label } = node.attrs ?? {};
+	return { id: typeof id === 'string' && id ? id : null, label: typeof label === 'string' ? label : '' };
+}
+
+/** Le texte, chaque Mention remplacée par ce que `resolve` en fait (ses autres attributs tombent). */
+export function mapMentions(text: TextDocument, resolve: (mention: MentionRef) => MentionRef & { href?: string }): TextDocument {
+	function map(node: JsonNode): JsonNode {
+		if (isMention(node)) return { ...node, attrs: { ...resolve(mentionOf(node)) } };
+		return node.content ? { ...node, content: node.content.map(map) } : node;
+	}
+	return map(text) as TextDocument;
+}
+
+/** Les Mentions d'un texte (ou d'un nœud), dans l'ordre. */
+export function mentionsOf(node: JsonNode): MentionRef[] {
+	if (isMention(node)) return [mentionOf(node)];
+	return (node.content ?? []).flatMap(mentionsOf);
+}

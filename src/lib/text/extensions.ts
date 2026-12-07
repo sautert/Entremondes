@@ -1,5 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import UniqueID from '@tiptap/extension-unique-id';
+import Mention from '@tiptap/extension-mention';
 import StarterKit from '@tiptap/starter-kit';
 
 /**
@@ -73,6 +74,32 @@ export const RestrictedPassage = Node.create({
 	}
 });
 
+
+/** Le nom du nœud « Mention » dans le JSON ProseMirror. */
+export const mentionType = 'mention';
+
+/**
+ * Une Mention (`@Bren`) : l'identifiant de la Fiche visée et son nom figé au moment où
+ * elle a été écrite (`label`). Elle affiche le nom, sans `@`. `href` n'est jamais gardé :
+ * le serveur le pose, pour le rendu, sur une Mention vers une Fiche que le lecteur voit ;
+ * sans lui, la Mention est du texte sans lien.
+ */
+export const EntryMention = Mention.extend({
+	addAttributes() {
+		return { ...this.parent?.(), href: { default: null, rendered: false } };
+	}
+}).configure({
+	renderText: ({ node }) => node.attrs.label ?? '',
+	renderHTML: ({ options, node }) =>
+		node.attrs.href
+			? ['a', mergeAttributes(options.HTMLAttributes, { href: node.attrs.href, class: 'mention' }), node.attrs.label ?? '']
+			: [
+					'span',
+					mergeAttributes(options.HTMLAttributes, { class: node.attrs.id ? 'mention' : 'mention unlinked' }),
+					node.attrs.label ?? ''
+				]
+});
+
 /**
  * Les extensions Tiptap du texte, communes à l'éditeur (navigateur) et au serveur
  * (validation et rendu) : le schéma est le même des deux côtés.
@@ -83,6 +110,7 @@ export const textExtensions = [
 	StarterKit.configure({ link: false, document: false }),
 	TextDocumentNode,
 	RestrictedPassage,
+	EntryMention,
 	UniqueID.configure({
 		types: [...blocksWithParagraphId, restrictedPassageType],
 		generateID: randomParagraphId

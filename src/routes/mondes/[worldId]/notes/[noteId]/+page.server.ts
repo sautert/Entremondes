@@ -9,5 +9,5 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
 	if (!opened) error(404, 'Introuvable');
 	const { world } = await parent();
 	const { text, passages, revisionId: _, ...note } = opened;
-	return { note, html: renderShownText({ text, passages }, world.myMemberId) };
+	return { note, html: renderShownText({ text, passages }, { worldId: world.id, meId: world.myMemberId }) };
 };

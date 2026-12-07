@@ -8,10 +8,17 @@ Source : spec, stories 49 à 57 ; modules 2 (extraction des Mentions par segment
 
 **Status:** ready-for-agent
 
-- [ ] Suggestions `@` par nom et par Alias, avec nom, Type et Alias trouvé ; insertion du nom de la Fiche
-- [ ] Jamais de suggestion d'une Fiche invisible (test de fuite)
-- [ ] Mention visible = lien au nom actuel ; Mention invisible = texte au nom figé, sans identifiant exploitable dans la donnée reçue
-- [ ] « Notes qui la mentionnent » sur la page d'une Fiche, compté par segment visible (test de fuite avec une Mention dans un passage invisible)
-- [ ] Mentions dans le texte d'une Fiche
-- [ ] Mentionner une Fiche ne crée aucune Version de celle-ci
-- [ ] Parcours Playwright : Mention par Alias
+- [x] Suggestions `@` par nom et par Alias, avec nom, Type et Alias trouvé ; insertion du nom de la Fiche
+- [x] Jamais de suggestion d'une Fiche invisible (test de fuite)
+- [x] Mention visible = lien au nom actuel ; Mention invisible = texte au nom figé, sans identifiant exploitable dans la donnée reçue
+- [x] « Notes qui la mentionnent » sur la page d'une Fiche, compté par segment visible (test de fuite avec une Mention dans un passage invisible)
+- [x] Mentions dans le texte d'une Fiche
+- [x] Mentionner une Fiche ne crée aucune Version de celle-ci
+- [x] Parcours Playwright : Mention par Alias
+
+## Comments
+
+- Une Mention envoyée sans identifiant (celle qu'un Membre a reçue vers une Fiche qu'il ne voit pas) reprend, à l'enregistrement, la Fiche de la Mention invisible de même nom figé, dans l'ordre : il ne peut ni la perdre, ni viser une Fiche qu'il ne voit pas. Une Mention vers une Fiche invisible ou inconnue envoyée avec son identifiant est gardée sans lien.
+- Réenregistrer un texte fige à nouveau le nom des Mentions visibles (le nom actuel) ; seul le renommage de la Fiche ne touche pas l'index.
+- « Notes qui la mentionnent » ne liste que des Notes ; les Fiches qui en mentionnent une autre n'y figurent pas (la spec ne parle que des Notes).
+- La Mention affiche le nom seul, sans `@`, dans l'éditeur comme à la lecture.

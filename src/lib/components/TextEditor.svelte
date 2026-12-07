@@ -2,8 +2,17 @@
 	import { Editor, Extension, type JSONContent } from '@tiptap/core';
 	import type { Node as PmNode } from '@tiptap/pm/model';
 	import { onMount, tick } from 'svelte';
-	import type { WorldMember } from '#lib/server/world-gateway.ts';
-	import { RestrictedPassage, restrictedPassageType, textExtensions } from '#lib/text/extensions.ts';
+	import { page } from '$app/state';
+	import type { MentionSuggestion, WorldMember } from '#lib/server/world-gateway.ts';
+	import type { SuggestionProps } from '@tiptap/suggestion';
+	import { typingPause } from '#lib/search.ts';
+	import {
+		EntryMention,
+		mentionType,
+		RestrictedPassage,
+		restrictedPassageType,
+		textExtensions
+	} from '#lib/text/extensions.ts';
 	import {
 		allowedPassageMembers,
 		exitPassageOnEmptyLine,
@@ -140,6 +149,82 @@
 		openChooser({ from: pos, to: pos + editor.state.doc.nodeAt(pos)!.nodeSize }, pos + 1, true);
 	}
 
+
+	/** Les suggestions `@` ouvertes : les Fiches proposées, et de quoi insérer la Mention choisie. */
+	type MentionMenu = {
+		query: string;
+		items: MentionSuggestion[];
+		selected: number;
+		pick: (item: MentionSuggestion) => void;
+		top: number;
+		left: number;
+	};
+	let mentionMenu = $state<MentionMenu | null>(null);
+
+	/** Les Fiches que propose la porte pour ce début de nom ou d'Alias. */
+	async function fetchMentionSuggestions(query: string): Promise<MentionSuggestion[]> {
+		if (!query.trim()) return [];
+		const response = await fetch(`/mondes/${page.params.worldId}/mentions?q=${encodeURIComponent(query)}`);
+		return response.ok ? response.json() : [];
+	}
+
+	/** La Mention de l'éditeur : `@` puis quelques lettres propose des Fiches ; le choix insère son nom. */
+	const SuggestedMention = EntryMention.extend({ priority: 1001 }).configure({
+		suggestion: {
+			char: '@',
+			debounce: typingPause,
+			items: ({ query }) => fetchMentionSuggestions(query),
+			command: ({ editor, range, props }) => {
+				editor
+					.chain()
+					.focus()
+					.insertContentAt(range, [
+						{ type: mentionType, attrs: { id: props.id, label: props.label } },
+						{ type: 'text', text: ' ' }
+					])
+					.run();
+			},
+			render: () => {
+				const show = (props: SuggestionProps<MentionSuggestion, { id: string; label: string }>) => {
+					mentionMenu = props.query
+						? {
+								query: props.query,
+								items: props.items,
+								selected: 0,
+								pick: (item) => props.command({ id: item.id, label: item.name }),
+								...placeAt(props.range.from)
+							}
+						: null;
+				};
+				return {
+					onStart: show,
+					onUpdate: show,
+					onKeyDown: ({ event }) => {
+						if (!mentionMenu) return false;
+						const count = mentionMenu.items.length;
+						if (event.key === 'Escape') {
+							mentionMenu = null;
+							return true;
+						}
+						if (!count) return false;
+						if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+							const step = event.key === 'ArrowDown' ? 1 : -1;
+							mentionMenu.selected = (mentionMenu.selected + step + count) % count;
+							return true;
+						}
+						if (event.key === 'Enter' || event.key === 'Tab') {
+							mentionMenu.pick(mentionMenu.items[mentionMenu.selected]);
+							return true;
+						}
+						return false;
+					},
+					onExit: () => {
+						mentionMenu = null;
+					}
+				};
+			}
+		}
+	});
 	/** Le clavier de l'éditeur : la commande `/`, la sortie d'un passage, le raccourci. */
 	const RestrictByKeyboard = Extension.create({
 		name: 'restrictByKeyboard',
@@ -292,7 +377,10 @@
 	onMount(() => {
 		const created = new Editor({
 			element,
-			extensions: [...textExtensions.map((e) => (e === RestrictedPassage ? EditablePassage : e)), RestrictByKeyboard],
+			extensions: [
+				...textExtensions.map((e) => (e === RestrictedPassage ? EditablePassage : e === EntryMention ? SuggestedMention : e)),
+				RestrictByKeyboard
+			],
 			content,
 			editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
 			onTransaction: () => transactionCount++,
@@ -373,6 +461,33 @@
 				</li>
 			{:else}
 				<li class="empty">Aucun Membre ne correspond</li>
+			{/each}
+		</ul>
+	{/if}
+
+	{#if mentionMenu}
+		<ul
+			class="mentions"
+			role="listbox"
+			aria-label="Mentionner une Fiche"
+			style:top="{mentionMenu.top}px"
+			style:left="{mentionMenu.left}px"
+		>
+			{#each mentionMenu.items as item, i (item.id)}
+				<li
+					role="option"
+					aria-selected={i === mentionMenu.selected}
+					onmousedown={(event) => {
+						event.preventDefault();
+						mentionMenu?.pick(item);
+					}}
+				>
+					<span class="name">{item.name}</span>
+					<span class="kind">{item.kind.name}</span>
+					{#if item.alias}<span class="alias">alias {item.alias}</span>{/if}
+				</li>
+			{:else}
+				<li class="empty">Aucune Fiche pour «&nbsp;{mentionMenu.query}&nbsp;»</li>
 			{/each}
 		</ul>
 	{/if}
@@ -471,6 +586,17 @@
 		border-left: 3px solid #8a5cc2;
 		background: #f6f1fb;
 	}
+	.content :global(.mention) {
+		padding: 0 0.15em;
+		border-radius: 3px;
+		background: #eef2ff;
+	}
+	.mentions .kind,
+	.mentions .alias {
+		margin-left: 0.5em;
+		font-size: 0.85em;
+		color: #666;
+	}
 	.content :global(.passage-label) {
 		font-size: 0.85em;
 		border: none;
@@ -481,7 +607,8 @@
 	}
 	.bubble,
 	.chooser,
-	.slash {
+	.slash,
+	.mentions {
 		position: absolute;
 		z-index: 1;
 		background: white;
@@ -489,20 +616,24 @@
 		border-radius: 4px;
 		box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
 	}
-	.slash {
+	.slash,
+	.mentions {
 		list-style: none;
 		margin: 0;
 		padding: 0.25rem 0;
 		min-width: 12rem;
 	}
-	.slash li {
+	.slash li,
+	.mentions li {
 		padding: 0.25rem 0.75rem;
 		cursor: pointer;
 	}
-	.slash [aria-selected='true'] {
+	.slash [aria-selected='true'],
+	.mentions [aria-selected='true'] {
 		background: #f0e8f8;
 	}
-	.slash .empty {
+	.slash .empty,
+	.mentions .empty {
 		color: #666;
 		cursor: default;
 	}

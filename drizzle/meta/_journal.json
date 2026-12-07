@@ -50,6 +50,13 @@
       "when": 1796645734826,
       "tag": "0006_index-de-recherche",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796652351833,
+      "tag": "0007_mentions",
+      "breakpoints": true
     }
   ]
 }

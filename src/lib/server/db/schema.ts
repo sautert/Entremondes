@@ -190,4 +190,25 @@ export const textSegment = sqliteTable(
 	(t) => [index('text_segment_entry_id_idx').on(t.entryId), index('text_segment_note_id_idx').on(t.noteId)]
 );
 
+/**
+ * Une Mention d'un segment courant (ADR 0004) : la Fiche visée et le nom figé au moment où
+ * elle a été écrite. Remplacée avec son segment ; « Notes qui la mentionnent » s'en sert.
+ */
+export const textMention = sqliteTable(
+	'text_mention',
+	{
+		id: text('id').primaryKey(),
+		segmentId: text('segment_id')
+			.notNull()
+			.references(() => textSegment.id),
+		/** La Fiche visée. */
+		entryId: text('entry_id')
+			.notNull()
+			.references(() => entry.id),
+		/** Le nom figé de la Mention. */
+		name: text('name').notNull()
+	},
+	(t) => [index('text_mention_segment_id_idx').on(t.segmentId), index('text_mention_entry_id_idx').on(t.entryId)]
+);
+
 export * from './auth.schema.ts';

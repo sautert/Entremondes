@@ -1,9 +1,22 @@
-import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
-import { entry, entryRevision, kind, member, note, noteRevision, textSegment, user, world } from './db/schema.ts';
+import {
+	entry,
+	entryRevision,
+	kind,
+	member,
+	note,
+	noteRevision,
+	textMention,
+	textSegment,
+	user,
+	world
+} from './db/schema.ts';
 import { randomId } from './random-id.ts';
 import {
 	filterText,
+	mapMentions,
+	mentionsOf,
 	mergeSubmittedText,
 	narrowPassages,
 	normalizeText,
@@ -125,6 +138,8 @@ export interface OpenedEntry {
 	/** L'Auteur, à qui la Visibilité est relative. */
 	author: Author;
 	visibility: ShownVisibility;
+	/** Les Notes qui la mentionnent, comptées par segment que le lecteur voit ; la plus récente d'abord. */
+	mentionedIn: ListedNote[];
 }
 
 /** Ce que le Membre envoie pour écrire ou enregistrer une Note. */
@@ -192,6 +207,17 @@ export interface EntryCounts {
 }
 
 export type { SearchHit, SearchResults } from '../search.ts';
+
+/** Une Fiche proposée pour une Mention `@` : son nom, son Type, et l'Alias trouvé (`null` si c'est le nom). */
+export interface MentionSuggestion {
+	id: string;
+	name: string;
+	kind: Kind;
+	alias: string | null;
+}
+
+/** Combien de Fiches proposent les suggestions `@`. */
+export const mentionSuggestionCount = 8;
 
 /** Ce qu'indexe une ligne de l'index : le nom d'une Fiche, un Alias, le titre d'une Note, un segment de texte. */
 type IndexSource = 'name' | 'alias' | 'title' | 'text';
@@ -270,6 +296,13 @@ function cleanAliases(aliases: string[]) {
 
 /** L'ordre des noms : alphabétique en français, sans tenir compte de la casse ni des accents. */
 const byName = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+
+/** Des Notes listées par date (celle de leur création), la plus récente d'abord. */
+function byDate(notes: ListedNote[]): ListedNote[] {
+	return notes
+		.map(({ id, title, createdAt }) => ({ id, title, createdAt }))
+		.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+}
 
 /**
  * La porte (ADR 0004) : seul module qui lit et écrit le contenu d'un Monde.
@@ -402,6 +435,25 @@ export function createWorldGateway(db: Db) {
 	}
 
 	/**
+	 * Les Mentions d'un texte envoyé, vérifiées pour `saver`. Une Mention vers une Fiche
+	 * qu'il voit garde son lien, sous le nom actuel. Sinon, elle reprend la Fiche d'une
+	 * Mention qu'il a reçue sans identifiant (même nom figé, dans l'ordre) : il ne peut ni la
+	 * perdre en enregistrant, ni viser une Fiche qu'il ne voit pas. Faute de quoi, elle n'est
+	 * qu'un nom, sans lien pour personne.
+	 */
+	function checkSubmittedMentions(worldId: string, submitted: TextDocument, saver: Reader, stored: TextDocument) {
+		const names = new Map(visibleEntries(saver, worldId).map((e) => [e.id, e.name]));
+		const unseen = new Map<string, string[]>();
+		for (const { id, label } of mentionsOf(filterText(stored, (passage) => canSee(saver, passage)))) {
+			if (id && !names.has(id)) unseen.set(label, [...(unseen.get(label) ?? []), id]);
+		}
+		return mapMentions(submitted, ({ id, label }) => {
+			if (id && names.has(id)) return { id, label: names.get(id)! };
+			return { id: unseen.get(label)?.shift() ?? null, label };
+		});
+	}
+
+	/**
 	 * Vérifie le texte et la Visibilité envoyés pour une Fiche ou une Note d'Auteur
 	 * `authorId` ; sans Visibilité envoyée, l'élément garde `visibility`. Le texte envoyé
 	 * remplace `stored` tel que `saver` le voit : les passages qu'il ne voit pas sont
@@ -415,8 +467,9 @@ export function createWorldGateway(db: Db) {
 		saver: Reader,
 		stored: TextDocument = emptyText()
 	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' } {
-		const submitted = normalizeText(input.text);
-		if (!submitted) return { problem: 'invalid-text' };
+		const normalized = normalizeText(input.text);
+		if (!normalized) return { problem: 'invalid-text' };
+		const submitted = checkSubmittedMentions(worldId, normalized, saver, stored);
 		const merged = mergeSubmittedText(
 			stored,
 			submitted,
@@ -452,14 +505,17 @@ export function createWorldGateway(db: Db) {
 		authorId: string,
 		visibility: Visibility
 	) {
-		const segments = segmentsOf(text, authorId, visibility);
-		tx.delete(textSegment)
-			.where('entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId))
+		const segments = segmentsOf(text, authorId, visibility).map((segment) => ({ ...segment, id: randomId() }));
+		const ofOwner =
+			'entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId);
+		tx.delete(textMention)
+			.where(inArray(textMention.segmentId, tx.select({ id: textSegment.id }).from(textSegment).where(ofOwner)))
 			.run();
+		tx.delete(textSegment).where(ofOwner).run();
 		tx.insert(textSegment)
 			.values(
 				segments.map((segment) => ({
-					id: randomId(),
+					id: segment.id,
 					worldId,
 					...owner,
 					passageId: segment.passageId,
@@ -470,6 +526,10 @@ export function createWorldGateway(db: Db) {
 				}))
 			)
 			.run();
+		const mentions = segments.flatMap((segment) =>
+			segment.mentions.map((m) => ({ id: randomId(), segmentId: segment.id, entryId: m.entryId, name: m.name }))
+		);
+		if (mentions.length) tx.insert(textMention).values(mentions).run();
 		replaceIndexRows(tx, worldId, owner, [
 			...labels.map(({ source, body }) => ({ source, body, authorId, visibility })),
 			...segments.map((segment) => ({ source: 'text' as const, body: segment.plainText, ...segment }))
@@ -534,11 +594,18 @@ export function createWorldGateway(db: Db) {
 			}));
 	}
 
-	/** Le texte tel que le lecteur le voit, et les passages qu'il y voit, nommés. */
+	/**
+	 * Le texte tel que le lecteur le voit, et les passages qu'il y voit, nommés. Une Mention
+	 * vers une Fiche qu'il voit porte son nom actuel ; vers une autre, elle n'est plus que
+	 * son nom figé, sans identifiant.
+	 */
 	function shownText(reader: Reader, worldId: string, text: TextDocument) {
 		const sees = (passage: Passage) => canSee(reader, passage);
+		const names = new Map(visibleEntries(reader, worldId).map((e) => [e.id, e.name]));
 		return {
-			text: filterText(text, sees),
+			text: mapMentions(filterText(text, sees), ({ id, label }) =>
+				id && names.has(id) ? { id, label: names.get(id)! } : { id: null, label }
+			),
 			passages: passagesOf(text)
 				.filter(sees)
 				.map(({ id, authorId, visibility }) => ({ id, ...shownVisibility(worldId, authorId, visibility) }))
@@ -666,6 +733,32 @@ export function createWorldGateway(db: Db) {
 		return currentNotes(worldId, also).filter((n) => canSee(reader, n));
 	}
 
+	/**
+	 * Les Notes que le lecteur voit et qui mentionnent la Fiche dans un segment qu'il voit,
+	 * chacune une fois, la plus récente d'abord.
+	 */
+	function notesMentioning(reader: Reader, worldId: string, entryId: string): ListedNote[] {
+		const noteIds = new Set(
+			db
+				.selectDistinct({
+					noteId: textSegment.noteId,
+					authorId: textSegment.authorId,
+					visibilityLevel: textSegment.visibility,
+					chosenMemberIds: textSegment.chosenMemberIds
+				})
+				.from(textMention)
+				.innerJoin(textSegment, eq(textSegment.id, textMention.segmentId))
+				.where(and(eq(textMention.entryId, entryId), eq(textSegment.worldId, worldId), isNotNull(textSegment.noteId)))
+				.all()
+				.filter(({ authorId, visibilityLevel, chosenMemberIds }) =>
+					canSee(reader, { authorId, visibility: { level: visibilityLevel, memberIds: chosenMemberIds } })
+				)
+				.map((s) => s.noteId!)
+		);
+		if (!noteIds.size) return [];
+		return byDate(visibleNotes(reader, worldId, inArray(note.id, [...noteIds])));
+	}
+
 	/** La Note, si le lecteur la voit ; `undefined` si elle est invisible ou n'existe pas. */
 	function visibleNote(reader: Reader, worldId: string, noteId: string) {
 		return visibleNotes(reader, worldId, eq(note.id, noteId))[0];
@@ -784,9 +877,7 @@ export function createWorldGateway(db: Db) {
 		listNotes(account: Account, worldId: string): ListedNote[] | null {
 			const reader = readerOf(account, worldId);
 			if (!reader) return null;
-			return visibleNotes(reader, worldId)
-				.map(({ id, title, createdAt }) => ({ id, title, createdAt }))
-				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+			return byDate(visibleNotes(reader, worldId));
 		},
 
 		/** Le compteur de la liste des Notes : combien le lecteur en voit ; `null` pour qui n'est pas Membre. */
@@ -845,7 +936,8 @@ export function createWorldGateway(db: Db) {
 				aliases,
 				...shownText(reader, worldId, text),
 				revisionId,
-				...shownVisibility(worldId, authorId, visibility)
+				...shownVisibility(worldId, authorId, visibility),
+				mentionedIn: notesMentioning(reader, worldId, id)
 			};
 		},
 
@@ -946,6 +1038,36 @@ export function createWorldGateway(db: Db) {
 					})
 			];
 			return { total: hits.length, hits: options.limit === undefined ? hits : hits.slice(0, options.limit) };
+		},
+
+		/**
+		 * Les Fiches à proposer pour une Mention `@` : celles que le lecteur voit, trouvées
+		 * par leur nom ou un Alias avec la correspondance de la recherche (chaque mot en
+		 * préfixe, sans casse ni accents, tous exigés). Celles trouvées par le nom d'abord,
+		 * puis par un Alias, par pertinence dans chaque niveau. `null` pour qui n'est pas Membre.
+		 */
+		suggestMentions(account: Account, worldId: string, query: string): MentionSuggestion[] | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const match = matchQuery(query);
+			if (!match) return [];
+			const rows = matchingRows(worldId, match).filter(
+				(row) => (row.source === 'name' || row.source === 'alias') && canSee(reader, row)
+			);
+			if (!rows.length) return [];
+			const entries = new Map(visibleEntries(reader, worldId).map((e) => [e.id, e]));
+			const found = new Map<string, { tier: number; order: number; suggestion: MentionSuggestion }>();
+			for (const [order, row] of rows.entries()) {
+				const listed = row.entryId ? entries.get(row.entryId) : undefined;
+				const tier = row.source === 'name' ? 0 : 1;
+				if (!listed || (found.get(listed.id)?.tier ?? Infinity) <= tier) continue;
+				const alias = row.source === 'alias' ? highlighted(row.marked).map((part) => part.text).join('') : null;
+				found.set(listed.id, { tier, order, suggestion: { id: listed.id, name: listed.name, kind: listed.kind, alias } });
+			}
+			return [...found.values()]
+				.sort((a, b) => a.tier - b.tier || a.order - b.order)
+				.slice(0, mentionSuggestionCount)
+				.map((f) => f.suggestion);
 		},
 
 		/** Ajoute un Type à la fin de la liste du Monde ; tout Membre le peut. */

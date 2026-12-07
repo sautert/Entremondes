@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDate } from '#lib/dates.ts';
 	import { visibilityLabel } from '#lib/visibility.ts';
 	import type { PageProps } from './$types';
 
@@ -32,6 +33,22 @@
 
 	<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
 	<article>{@html data.html}</article>
+
+	<section aria-labelledby="mentioned-in">
+		<h2 id="mentioned-in">Notes qui la mentionnent</h2>
+		{#if data.entry.mentionedIn.length}
+			<ul aria-labelledby="mentioned-in">
+				{#each data.entry.mentionedIn as note (note.id)}
+					<li>
+						<a href="/mondes/{data.world.id}/notes/{note.id}">{note.title}</a>
+						· <time datetime={note.createdAt.toISOString()}>{formatDate(note.createdAt)}</time>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p>Aucune Note ne la mentionne.</p>
+		{/if}
+	</section>
 </main>
 
 <style>
@@ -54,5 +71,13 @@
 		margin: 0.25rem 0;
 		font-size: 0.85em;
 		color: #5b3a85;
+	}
+	article :global(.mention) {
+		padding: 0 0.15em;
+		border-radius: 3px;
+		background: #eef2ff;
+	}
+	article :global(.mention.unlinked) {
+		background: none;
 	}
 </style>
