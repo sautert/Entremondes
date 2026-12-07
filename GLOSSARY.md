@@ -59,8 +59,12 @@ Un lien orienté entre deux **Fiches**, porté par un libellé libre (« sœur d
 _À éviter_ : lien, connexion, association
 
 **Fusion** (_Merge_) :
-La réunion de deux **Fiches** qui désignent la même chose en une seule.
+La réunion, par un **MJ**, de deux **Fiches** qui désignent la même chose en une seule : la **Fiche gardée** reçoit le contenu de la **Fiche absorbée**, qui disparaît ; une **Fusion** ne rend jamais visible à quelqu'un ce qu'il ne voyait pas.
 _À éviter_ : dédoublonnage
+
+**Fiche gardée** / **Fiche absorbée** (_Kept entry_ / _Absorbed entry_) :
+Dans une **Fusion**, la **Fiche** qui reste, avec son nom, son **Type**, son **Auteur** et sa **Visibilité**, et celle qui disparaît en lui apportant son contenu.
+_À éviter_ : fiche principale, doublon, source, cible
 
 **Conflit** (_Conflict_) :
 Ce qui arrive quand un **Membre** enregistre une **Fiche**, une **Note** ou une **Relation** dont une partie qu'il voit a été modifiée par quelqu'un d'autre depuis qu'il l'a ouverte ; rien n'est écrasé sans qu'il l'ait choisi. Un changement dans un **Passage restreint** qu'il ne voit pas n'est jamais un **Conflit** pour lui.
