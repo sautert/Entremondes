@@ -5,7 +5,7 @@
 	import type { SavedFrom } from '#lib/server/world-gateway.ts';
 	import SaveActions from './SaveActions.svelte';
 	import type { JSONContent } from '@tiptap/core';
-	import type { WorldMember } from '#lib/server/world-gateway.ts';
+	import type { KnownMember } from '#lib/members.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { noteProblems } from '#lib/note-problems.ts';
 	import { untrack } from 'svelte';
@@ -13,7 +13,7 @@
 	import VisibilityField from './VisibilityField.svelte';
 
 	interface Props {
-		members: WorldMember[];
+		members: KnownMember[];
 		/** L'Auteur de la Note (pour une nouvelle Note : soi). */
 		author: Author;
 		/** Les valeurs de départ : la Note ouverte, ou ce qui a été envoyé puis refusé. */

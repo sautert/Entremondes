@@ -5,7 +5,8 @@
 	import type { SavedFrom } from '#lib/server/world-gateway.ts';
 	import SaveActions from './SaveActions.svelte';
 	import type { JSONContent } from '@tiptap/core';
-	import type { Kind, WorldMember } from '#lib/server/world-gateway.ts';
+	import type { Kind } from '#lib/server/world-gateway.ts';
+	import type { KnownMember } from '#lib/members.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { entryProblems, newKindChoice } from '#lib/entry-problems.ts';
 	import { tick, untrack } from 'svelte';
@@ -14,7 +15,7 @@
 
 	interface Props {
 		kinds: Kind[];
-		members: WorldMember[];
+		members: KnownMember[];
 		/** L'Auteur de la Fiche (pour une nouvelle Fiche : soi). */
 		author: Author;
 		/** Les valeurs de départ : la Fiche ouverte, ou ce qui a été envoyé puis refusé. */

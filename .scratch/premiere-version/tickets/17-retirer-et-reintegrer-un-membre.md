@@ -8,12 +8,12 @@ Source : spec, stories 20 à 32, 113 ; module 3 ; ticket wayfinder 16.
 
 **Blocked by:** 05, 14
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Retrait depuis la liste avec confirmation ; impossible pour le MJ sur lui-même
-- [ ] 404 à la requête suivante ; Monde absent de sa liste ; enregistrement refusé
-- [ ] Brouillons du Monde effacés quand le retrait est constaté
-- [ ] Invitation refusée comme un lien invalide
-- [ ] Affichage « (retiré) » ; Nom de Membre réservé ; jamais proposé dans les Membres choisis ; sans effet quand il y est cité
-- [ ] Réintégration à l'identique
-- [ ] Tests de fuite étendus au cas « Membre retiré » sur les chemins de lecture existants
+- [x] Retrait depuis la liste avec confirmation ; impossible pour le MJ sur lui-même
+- [x] 404 à la requête suivante ; Monde absent de sa liste ; enregistrement refusé
+- [x] Brouillons du Monde effacés quand le retrait est constaté
+- [x] Invitation refusée comme un lien invalide
+- [x] Affichage « (retiré) » ; Nom de Membre réservé ; jamais proposé dans les Membres choisis ; sans effet quand il y est cité
+- [x] Réintégration à l'identique
+- [x] Tests de fuite étendus au cas « Membre retiré » sur les chemins de lecture existants

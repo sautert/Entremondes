@@ -6,13 +6,13 @@
 	import SaveActions from './SaveActions.svelte';
 	import type { Snippet } from 'svelte';
 	import { untrack } from 'svelte';
-	import type { WorldMember } from '#lib/server/world-gateway.ts';
+	import type { KnownMember } from '#lib/members.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { relationProblems } from '#lib/relation-problems.ts';
 	import VisibilityField from './VisibilityField.svelte';
 
 	interface Props {
-		members: WorldMember[];
+		members: KnownMember[];
 		/** L'Auteur de la Relation (pour une nouvelle Relation : soi). */
 		author: Author;
 		/** Les valeurs de départ : la Relation ouverte, ou ce qui a été envoyé puis refusé. */

@@ -89,6 +89,12 @@ export type JoinByInviteResult =
 
 export type RenameMemberResult = { ok: true } | { problem: 'not-found' | MemberNameProblem };
 
+/** Retirer un Membre : le MJ (le seul du Monde, son créateur) ne peut pas l'être. */
+export type RemoveMemberResult = { ok: true } | { problem: 'not-found' | 'cannot-remove-game-master' };
+
+/** Réintégrer un Membre retiré. */
+export type ReinstateMemberResult = { ok: true } | { problem: 'not-found' };
+
 export interface WorldMember {
 	id: string;
 	/** Le Nom de Membre. */
@@ -715,6 +721,25 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			.get();
 	}
 
+	/** Les Membres du Monde (`also` restreint), le MJ d'abord, puis par Nom de Membre. */
+	function membersWhere(account: Account, worldId: string, also: SQL): WorldMember[] {
+		return db
+			.select({
+				id: member.id,
+				name: member.name,
+				accountName: user.name,
+				accountImage: user.image,
+				isGameMaster: member.isGameMaster,
+				userId: member.userId
+			})
+			.from(member)
+			.innerJoin(user, eq(user.id, member.userId))
+			.where(and(eq(member.worldId, worldId), also))
+			.orderBy(desc(member.isGameMaster), asc(member.nameKey))
+			.all()
+			.map(({ userId, ...m }) => ({ ...m, isMe: userId === account.id }));
+	}
+
 	/** Le lecteur, pour la règle de Visibilité : le Membre actif du compte dans ce Monde. */
 	function readerOf(account: Account, worldId: string): Reader | undefined {
 		const found = activeMemberOf(account, worldId);
@@ -1196,15 +1221,18 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		};
 	}
 
-	/** Les Noms de Membre du Monde, par Membre (retirés compris). */
+	/**
+	 * Les Membres du Monde tels qu'on les nomme, par Membre : retirés compris, leur Nom de
+	 * Membre suivi de « (retiré) », partout où il reste affiché.
+	 */
 	function memberNames(worldId: string) {
 		return new Map(
 			db
-				.select({ id: member.id, name: member.name })
+				.select({ id: member.id, name: member.name, isGameMaster: member.isGameMaster, removedAt: member.removedAt })
 				.from(member)
 				.where(eq(member.worldId, worldId))
 				.all()
-				.map((m) => [m.id, m])
+				.map(({ removedAt, ...m }) => [m.id, { ...m, name: removedAt ? `${m.name} (retiré)` : m.name }])
 		);
 	}
 
@@ -1318,14 +1346,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/** L'Auteur et la Visibilité d'un élément, tels que le lecteur les voit : par Nom de Membre. */
 	function shownVisibility(worldId: string, authorId: string, visibility: Visibility) {
-		const worldMembers = new Map(
-			db
-				.select({ id: member.id, name: member.name, isGameMaster: member.isGameMaster })
-				.from(member)
-				.where(eq(member.worldId, worldId))
-				.all()
-				.map((m) => [m.id, m])
-		);
+		const worldMembers = memberNames(worldId);
 		const named = (memberId: string) => ({ id: memberId, name: worldMembers.get(memberId)!.name });
 		return {
 			author: worldMembers.get(authorId)!,
@@ -2696,24 +2717,47 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			return { ok: true };
 		},
 
+		/**
+		 * Le MJ retire un Membre : il n'a plus aucun accès au Monde, mais il reste dans la
+		 * base, Auteur de ce qu'il a créé, son Nom de Membre réservé. Le MJ ne se retire pas lui-même.
+		 */
+		removeMember(account: Account, worldId: string, memberId: string): RemoveMemberResult {
+			if (!isGameMasterOf(account, worldId)) return { problem: 'not-found' };
+			const found = db
+				.select({ id: member.id, isGameMaster: member.isGameMaster })
+				.from(member)
+				.where(and(eq(member.worldId, worldId), eq(member.id, memberId), isNull(member.removedAt)))
+				.get();
+			if (!found) return { problem: 'not-found' };
+			if (found.isGameMaster) return { problem: 'cannot-remove-game-master' };
+			db.update(member).set({ removedAt: new Date() }).where(eq(member.id, found.id)).run();
+			return { ok: true };
+		},
+
+		/**
+		 * Le MJ réintègre un Membre retiré : même identité, même Nom de Membre, et il
+		 * retrouve exactement ce qu'il voyait.
+		 */
+		reinstateMember(account: Account, worldId: string, memberId: string): ReinstateMemberResult {
+			if (!isGameMasterOf(account, worldId)) return { problem: 'not-found' };
+			const reinstated = db
+				.update(member)
+				.set({ removedAt: null })
+				.where(and(eq(member.worldId, worldId), eq(member.id, memberId), isNotNull(member.removedAt)))
+				.run();
+			return reinstated.changes ? { ok: true } : { problem: 'not-found' };
+		},
+
 		/** Les Membres du Monde (non retirés), le MJ d'abord ; `null` pour qui n'en est pas Membre. */
 		listMembers(account: Account, worldId: string): WorldMember[] | null {
 			if (!worldsOf(account, eq(world.id, worldId)).get()) return null;
-			return db
-				.select({
-					id: member.id,
-					name: member.name,
-					accountName: user.name,
-					accountImage: user.image,
-					isGameMaster: member.isGameMaster,
-					userId: member.userId
-				})
-				.from(member)
-				.innerJoin(user, eq(user.id, member.userId))
-				.where(and(eq(member.worldId, worldId), isNull(member.removedAt)))
-				.orderBy(desc(member.isGameMaster), asc(member.nameKey))
-				.all()
-				.map(({ userId, ...m }) => ({ ...m, isMe: userId === account.id }));
+			return membersWhere(account, worldId, isNull(member.removedAt));
+		},
+
+		/** Les Membres retirés du Monde, pour son MJ seulement ; `null` pour tout autre. */
+		listRemovedMembers(account: Account, worldId: string): WorldMember[] | null {
+			if (!isGameMasterOf(account, worldId)) return null;
+			return membersWhere(account, worldId, isNotNull(member.removedAt));
 		}
 	};
 }

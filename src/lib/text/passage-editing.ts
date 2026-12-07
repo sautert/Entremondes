@@ -8,10 +8,11 @@ import { visibilityLabel, type Author, type MemberRef, type Visibility, type Vis
 
 // Restreindre dans l'éditeur (navigateur) : la bulle, l'étiquette et le choix de Visibilité.
 
-/** Un Membre du Monde, tel que l'éditeur le connaît. */
+/** Un Membre du Monde, tel que l'éditeur le connaît ; retiré, il n'y est que cité, jamais proposé. */
 interface EditorMember extends MemberRef {
 	isGameMaster: boolean;
 	isMe: boolean;
+	removed?: boolean;
 }
 
 /** Les attributs d'un nœud « Passage restreint ». */
@@ -38,8 +39,8 @@ export function passageLabel(members: EditorMember[], attrs: PassageAttrs, meId:
 
 /**
  * Les Membres qu'un passage d'Auteur `authorId` peut citer : ni son Auteur, ni le MJ
- * (qui voit tout), et seulement ceux qui voient le texte, pour qu'un passage ne soit
- * jamais plus large que lui.
+ * (qui voit tout), ni un Membre retiré, et seulement ceux qui voient le texte, pour qu'un
+ * passage ne soit jamais plus large que lui.
  */
 export function allowedPassageMembers<M extends EditorMember>(
 	members: M[],
@@ -49,7 +50,7 @@ export function allowedPassageMembers<M extends EditorMember>(
 ): M[] {
 	const seesText = (id: string) =>
 		canSee({ memberId: id, isGameMaster: false, removed: false }, { authorId: textAuthorId, visibility: textVisibility });
-	return members.filter((m) => m.id !== authorId && !m.isGameMaster && seesText(m.id));
+	return members.filter((m) => m.id !== authorId && !m.isGameMaster && !m.removed && seesText(m.id));
 }
 
 /**

@@ -498,7 +498,7 @@ describe("l'écran de Conflit, pour chacun", () => {
 			expect(conflict.theirs.textChanges, who).toContainEqual({ change: 'added', text: 'Secret-7Q2X' });
 		}
 	});
-	// Le Membre retiré viendra avec le ticket 17 : il n'enregistre rien (« introuvable »).
+	// Le Membre retiré, lui, n'enregistre rien (« introuvable ») : voir world-gateway.members.spec.ts.
 });
 
 describe('une Version de départ qui ne convient pas', () => {

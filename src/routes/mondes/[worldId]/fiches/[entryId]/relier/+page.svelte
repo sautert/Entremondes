@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { knownMembers } from '#lib/members.ts';
 	import { untrack } from 'svelte';
 	import RelationForm from '#lib/components/RelationForm.svelte';
 	import { defaultVisibility } from '#lib/visibility.ts';
@@ -24,7 +25,7 @@
 <main>
 	<h1>Relier {data.entry.name}</h1>
 	<RelationForm
-		members={data.members}
+		members={knownMembers(data.members)}
 		author={me}
 		{initial}
 		fromName={data.entry.name}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { knownMembers } from '#lib/members.ts';
 	import { editableVisibility, visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import NoteForm from '#lib/components/NoteForm.svelte';
@@ -39,7 +40,7 @@
 				{#snippet children(restored)}
 					{#key form}
 						<NoteForm
-							members={data.members}
+							members={knownMembers(data.members, data.note)}
 							author={data.note.author}
 							initial={initialFrom(restored)}
 							problem={form?.problem}

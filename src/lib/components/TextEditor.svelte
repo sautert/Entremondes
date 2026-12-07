@@ -3,7 +3,8 @@
 	import type { Node as PmNode } from '@tiptap/pm/model';
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
-	import type { MentionSuggestion, WorldMember } from '#lib/server/world-gateway.ts';
+	import type { MentionSuggestion } from '#lib/server/world-gateway.ts';
+	import type { KnownMember } from '#lib/members.ts';
 	import type { SuggestionProps } from '@tiptap/suggestion';
 	import { typingPause } from '#lib/search.ts';
 	import {
@@ -39,8 +40,8 @@
 		name: string;
 		label: string;
 		content: JSONContent;
-		/** Les Membres du Monde, pour nommer et choisir qui voit un passage. */
-		members: WorldMember[];
+		/** Les Membres du Monde, pour nommer et choisir qui voit un passage, et les Membres retirés que cite le texte. */
+		members: KnownMember[];
 		/** L'Auteur et la Visibilité du texte : aucun passage n'est proposé plus large. */
 		textAuthor: Author;
 		textVisibility: Visibility;
@@ -68,7 +69,7 @@
 	/** Le choix de Visibilité ouvert : pour restreindre la sélection, ou pour un passage. */
 	type Chooser =
 		| { mode: 'new'; from: number; to: number; fromSlash: boolean; top: number; left: number }
-		| { mode: 'edit'; pos: number; authorId: string; top: number; left: number };
+		| { mode: 'edit'; pos: number; authorId: string; removedChosen: string[]; top: number; left: number };
 	let chooser = $state<Chooser | null>(null);
 	let chosenIds = $state<string[]>([]);
 	let confirmSelfExclusion = $state(false);
@@ -263,7 +264,9 @@
 	async function openEdit(pos: number, node: PmNode) {
 		chosenIds = node.attrs.visibility === 'chosen_members' ? [...node.attrs.memberIds] : [];
 		confirmSelfExclusion = false;
-		chooser = { mode: 'edit', pos, authorId: node.attrs.authorId, ...placeAt(pos + 1) };
+		// Un Membre retiré que le passage cite y reste affiché, et gardé tant qu'on ne l'enlève pas.
+		const removedChosen = chosenIds.filter((id) => !members.some((m) => m.id === id && !m.removed));
+		chooser = { mode: 'edit', pos, authorId: node.attrs.authorId, removedChosen, ...placeAt(pos + 1) };
 		await tick();
 		chooserElement?.querySelector<HTMLElement>('input:not([disabled]), button')?.focus();
 	}
@@ -499,7 +502,10 @@
 
 	{#if chooser}
 		{@const author = chooser.mode === 'new' ? me : passageAuthor(members, chooser.authorId)}
-		{@const allowed = allowedFor(author.id)}
+		{@const allowed = [
+			...allowedFor(author.id),
+			...(chooser.mode === 'edit' ? chooser.removedChosen.map((id) => ({ ...passageAuthor(members, id), isMe: false })) : [])
+		]}
 		<div
 			class="chooser"
 			role="dialog"

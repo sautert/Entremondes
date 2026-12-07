@@ -6,7 +6,11 @@ declare global {
 	namespace App {
 		interface Locals { user?: User; session?: Session }
 
-		// interface Error {}
+		interface Error {
+			message: string;
+			/** Le Monde est fermé au compte (ou n'existe pas) : voir `world-closed.ts`. */
+			worldClosed?: boolean;
+		}
 		// interface PageData {}
 		// interface PageState {}
 		// interface Platform {}

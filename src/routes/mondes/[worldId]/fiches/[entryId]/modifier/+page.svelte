@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { knownMembers } from '#lib/members.ts';
 	import { editableVisibility, visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import EntryForm from '#lib/components/EntryForm.svelte';
@@ -47,7 +48,7 @@
 					{#key form}
 						<EntryForm
 							kinds={data.world.kinds}
-							members={data.members}
+							members={knownMembers(data.members, data.entry)}
 							author={data.entry.author}
 							initial={initialFrom(restored)}
 							problem={form?.problem}

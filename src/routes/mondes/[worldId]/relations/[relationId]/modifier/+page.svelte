@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { knownMembers } from '#lib/members.ts';
 	import { editableVisibility, visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import RelationForm from '#lib/components/RelationForm.svelte';
@@ -52,7 +53,7 @@
 					{#snippet children(restored)}
 						{#key form}
 							<RelationForm
-								members={data.members}
+								members={knownMembers(data.members, data.relation)}
 								author={data.relation.author}
 								initial={initialFrom(restored)}
 								fromName={data.relation.from.name}

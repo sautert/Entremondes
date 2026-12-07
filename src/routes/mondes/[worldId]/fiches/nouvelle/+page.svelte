@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { knownMembers } from '#lib/members.ts';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
 	import { readEntryForm, shownValues } from '#lib/form-values.ts';
@@ -27,7 +28,7 @@
 		{#snippet children(restored)}
 			<EntryForm
 				kinds={data.world.kinds}
-				members={data.members}
+				members={knownMembers(data.members)}
 				author={me}
 				initial={initialFrom(restored)}
 				problem={form?.problem}

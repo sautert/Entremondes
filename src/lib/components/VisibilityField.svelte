@@ -1,12 +1,12 @@
 <script lang="ts">
-	import type { WorldMember } from '#lib/server/world-gateway.ts';
+	import type { KnownMember } from '#lib/members.ts';
 	import { nameFor, visibilityLabel, type Author, type Visibility } from '#lib/visibility.ts';
 	import { canSee } from '#lib/visibility-rule.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
-		/** Les Membres du Monde, parmi lesquels choisir. */
-		members: WorldMember[];
+		/** Les Membres du Monde, parmi lesquels choisir, et les Membres retirés que cite l'élément. */
+		members: KnownMember[];
 		/** L'Auteur, à qui les niveaux sont relatifs (pour un nouvel élément : soi). */
 		author: Author;
 		initial: Visibility;
@@ -28,8 +28,13 @@
 
 	const me = $derived(members.find((m) => m.isMe));
 	const meId = $derived(me?.id ?? '');
-	/** On peut choisir tout Membre, sauf l'Auteur (toujours inclus) et le MJ (qui voit tout). */
-	const choosable = $derived(members.filter((m) => m.id !== author.id && !m.isGameMaster));
+	/**
+	 * On peut choisir tout Membre, sauf l'Auteur (toujours inclus) et le MJ (qui voit tout).
+	 * Un Membre retiré n'est jamais proposé ; déjà choisi, il reste affiché, et on peut l'enlever.
+	 */
+	const choosable = $derived(
+		members.filter((m) => m.id !== author.id && !m.isGameMaster && (!m.removed || start.memberIds.includes(m.id)))
+	);
 	/** Avec ce choix, le Membre qui écrit ne verrait plus l'élément. */
 	const excludesMe = $derived(
 		!!me &&

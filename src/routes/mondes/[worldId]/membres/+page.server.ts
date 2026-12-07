@@ -4,10 +4,16 @@ import { requireAccount } from '#lib/server/session.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params }) => {
-	const members = gateway.listMembers(requireAccount(locals), params.worldId);
+	const account = requireAccount(locals);
+	const members = gateway.listMembers(account, params.worldId);
 	if (!members) error(404, 'Introuvable');
-	return { members };
+	return { members, removedMembers: gateway.listRemovedMembers(account, params.worldId) };
 };
+
+/** Le Membre visé par le formulaire. */
+async function memberIdOf(request: Request) {
+	return String((await request.formData()).get('memberId') ?? '');
+}
 
 export const actions: Actions = {
 	rename: async ({ request, locals, params }) => {
@@ -18,5 +24,18 @@ export const actions: Actions = {
 			if (result.problem === 'not-found') error(404, 'Introuvable');
 			return fail(400, { problem: result.problem, memberName });
 		}
+	},
+
+	remove: async ({ request, locals, params }) => {
+		const result = gateway.removeMember(requireAccount(locals), params.worldId, await memberIdOf(request));
+		if ('problem' in result) {
+			if (result.problem === 'not-found') error(404, 'Introuvable');
+			return fail(400, { removeProblem: result.problem });
+		}
+	},
+
+	reinstate: async ({ request, locals, params }) => {
+		const result = gateway.reinstateMember(requireAccount(locals), params.worldId, await memberIdOf(request));
+		if ('problem' in result) error(404, 'Introuvable');
 	}
 };

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { knownMembers } from '#lib/members.ts';
 	import NoteForm from '#lib/components/NoteForm.svelte';
 	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
 	import { readNoteForm, shownValues } from '#lib/form-values.ts';
@@ -26,7 +27,7 @@
 	<LocalDraftGate {draftKey} sent={!!form}>
 		{#snippet children(restored)}
 			<NoteForm
-				members={data.members}
+				members={knownMembers(data.members)}
 				author={me}
 				initial={initialFrom(restored)}
 				problem={form?.problem}
