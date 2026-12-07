@@ -32,7 +32,7 @@
 		<noscript><button>Filtrer</button></noscript>
 	</form>
 
-	<p>
+	<p class="desktop-only">
 		<a href="{base}/nouvelle{data.kindId ? `?type=${encodeURIComponent(data.kindId)}` : ''}">Nouvelle Fiche</a>
 	</p>
 

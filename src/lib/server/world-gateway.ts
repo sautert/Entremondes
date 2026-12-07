@@ -527,6 +527,13 @@ export interface MentionSuggestion {
 	alias: string | null;
 }
 
+/** Une Fiche qu'un `@Nom` écrit en texte simple peut viser : par son nom ou l'un de ses Alias. */
+export interface MentionTarget {
+	id: string;
+	name: string;
+	aliases: string[];
+}
+
 /** Combien de Fiches proposent les suggestions `@`. */
 const mentionSuggestionCount = 8;
 
@@ -2602,6 +2609,19 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				.sort((a, b) => a.tier - b.tier || a.order - b.order)
 				.slice(0, mentionSuggestionCount)
 				.map((f) => f.suggestion);
+		},
+
+		/**
+		 * Les Fiches qu'un `@Nom` écrit en texte simple (la correction sur téléphone) peut
+		 * viser : celles que le lecteur voit, hors Corbeille ; `null` pour qui n'est pas
+		 * Membre du Monde.
+		 */
+		mentionTargets(account: Account, worldId: string): MentionTarget[] | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			return visibleEntries(reader, worldId)
+				.map(({ id, name, aliases }) => ({ id, name, aliases }))
+				.sort((a, b) => byName.compare(a.name, b.name));
 		},
 
 		/** Ajoute un Type à la fin de la liste du Monde ; tout Membre le peut. */

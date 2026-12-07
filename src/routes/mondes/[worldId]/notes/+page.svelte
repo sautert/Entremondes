@@ -12,7 +12,7 @@
 <main>
 	<h1>Notes ({data.counts.total})</h1>
 
-	<p><a href="{base}/nouvelle">Nouvelle Note</a></p>
+	<p class="desktop-only"><a href="{base}/nouvelle">Nouvelle Note</a></p>
 
 	{#if data.notes.length}
 		<ul aria-label="Notes">

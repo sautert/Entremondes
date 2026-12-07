@@ -78,3 +78,28 @@ export function readRelationForm(form: FormData) {
 export function shownValues<V extends { confirmSelfExclusion: boolean }>({ confirmSelfExclusion: _, ...values }: V) {
 	return values;
 }
+
+/** Le préfixe des champs d'une ligne corrigée (`CorrectionForm`) : `ligne:` suivi de son identifiant. */
+export const correctionLinePrefix = 'ligne:';
+
+/**
+ * Ce qu'envoie le formulaire « Corriger » (téléphone) : le texte tel qu'ouvert, avec les
+ * passages ajoutés (`text`), et chaque ligne corrigée en texte simple, par identifiant.
+ * Pour une Note, son titre ; pour une Fiche, ses nom, Type et Alias tels qu'ouverts.
+ * Jamais de Visibilité : elle ne change pas sur téléphone.
+ */
+export function readCorrectionForm(form: FormData) {
+	const lines: Record<string, string> = {};
+	for (const [key, value] of form) {
+		if (key.startsWith(correctionLinePrefix)) lines[key.slice(correctionLinePrefix.length)] = String(value);
+	}
+	return {
+		text: parseText(field(form, 'text')),
+		lines,
+		title: field(form, 'title'),
+		name: field(form, 'name'),
+		kindId: field(form, 'kindId'),
+		aliases: form.getAll('alias').map(String),
+		...readSavedFrom(form)
+	};
+}

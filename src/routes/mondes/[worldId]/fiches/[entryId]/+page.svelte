@@ -54,12 +54,19 @@
 			</div>
 		{/if}
 		<p class="actions">
-			<a href="/mondes/{data.world.id}/fiches/{data.entry.id}/modifier">Modifier</a>
-			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/illustration"
-				>{data.entry.illustration ? "Changer l'Illustration" : 'Ajouter une Illustration'}</a
+			<!-- Sur téléphone, la correction seulement ; le reste de l'écriture reste sur ordinateur. -->
+			<span class="phone-only"><a href="{entryHref}/corriger">Corriger</a> ·</span>
+			<span class="desktop-only">
+				<a href="{entryHref}/modifier">Modifier</a>
+				· <a href="{entryHref}/illustration"
+					>{data.entry.illustration ? "Changer l'Illustration" : 'Ajouter une Illustration'}</a
+				>
+				·</span
 			>
-			· <a href="{entryHref}/historique">Historique</a>
-			· <DeleteForm action="?/supprimer" label="Supprimer" question="Supprimer la Fiche « {data.entry.name} » ?" />
+			<a href="{entryHref}/historique">Historique</a>
+			<span class="desktop-only">
+				· <DeleteForm action="?/supprimer" label="Supprimer" question="Supprimer la Fiche « {data.entry.name} » ?" />
+			</span>
 		</p>
 		<p class="visibility">
 			Visible par&nbsp;: {visibilityLabel(data.entry.visibility, data.entry.author, data.world.myMemberId)}
@@ -90,11 +97,13 @@
 									🔒 {visibilityLabel(relation.visibility, relation.author, data.world.myMemberId)}
 								</span>
 							{/if}
-							·
-							<a
-								href="/mondes/{data.world.id}/relations/{relation.id}/modifier?fiche={data.entry.id}"
-								aria-label="Modifier la Relation avec {relation.other.name}">Modifier</a
-							>
+							<span class="desktop-only">
+								·
+								<a
+									href="/mondes/{data.world.id}/relations/{relation.id}/modifier?fiche={data.entry.id}"
+									aria-label="Modifier la Relation avec {relation.other.name}">Modifier</a
+								>
+							</span>
 							·
 							<a
 								href="{entryHref}?historique={relation.id}#relation-{relation.id}"
@@ -109,7 +118,7 @@
 			{:else}
 				<p>Aucune Relation.</p>
 			{/if}
-			<p><a href="/mondes/{data.world.id}/fiches/{data.entry.id}/relier">Relier à une autre Fiche</a></p>
+			<p class="desktop-only"><a href="{entryHref}/relier">Relier à une autre Fiche</a></p>
 		</details>
 
 		<details class="block" bind:open={mentionedInOpen}>

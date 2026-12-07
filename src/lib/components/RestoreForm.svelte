@@ -28,7 +28,9 @@
 	const overRevisionId = $derived(refused?.conflict?.revisionId ?? refused?.overRevisionId);
 </script>
 
-<form method="POST" {action} class="restore">
+<!-- Sur téléphone, l’historique se consulte seulement : la restauration reste sur ordinateur. -->
+<p class="phone-only">La restauration se fait sur ordinateur.</p>
+<form method="POST" {action} class="restore desktop-only">
 	<input type="hidden" name="revisionId" value={revisionId} />
 	<input type="hidden" name="baseRevisionId" value={baseRevisionId} />
 	{#if overRevisionId}<input type="hidden" name="overRevisionId" value={overRevisionId} />{/if}

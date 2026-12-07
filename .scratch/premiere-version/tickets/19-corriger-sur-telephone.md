@@ -6,12 +6,12 @@ Source : spec, stories 94 à 98 ; module 8 ; ticket wayfinder 14.
 
 **Blocked by:** 15, 18
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] « Corriger » en texte simple, paragraphes et identifiants conservés
-- [ ] `@Nom` résolu vers une Fiche visible, jamais vers une Fiche invisible
-- [ ] Passage restreint visible corrigé avec son étiquette ; passages invisibles réinjectés comme sur ordinateur
-- [ ] « Restreindre » des paragraphes consécutifs, annulable avant enregistrement
-- [ ] Même enregistrement et même Conflit que sur ordinateur
-- [ ] Actions réservées à l'ordinateur absentes ; historique en consultation seule
-- [ ] Parcours Playwright en fenêtre étroite : corriger et restreindre
+- [x] « Corriger » en texte simple, paragraphes et identifiants conservés
+- [x] `@Nom` résolu vers une Fiche visible, jamais vers une Fiche invisible
+- [x] Passage restreint visible corrigé avec son étiquette ; passages invisibles réinjectés comme sur ordinateur
+- [x] « Restreindre » des paragraphes consécutifs, annulable avant enregistrement
+- [x] Même enregistrement et même Conflit que sur ordinateur
+- [x] Actions réservées à l'ordinateur absentes ; historique en consultation seule
+- [x] Parcours Playwright en fenêtre étroite : corriger et restreindre

@@ -121,6 +121,28 @@ describe('rien n’est révélé par les suggestions `@` (test de fuite)', () =>
 	});
 });
 
+describe('les Fiches qu’un `@Nom` peut viser (correction sur téléphone)', () => {
+	it("celles que le lecteur voit, avec nom et Alias ; jamais une Fiche invisible, ni une Fiche de la Corbeille", () => {
+		const { gateway, accounts, worldId, members, entry, leaAndGm } = givenWorldWithMembers();
+		const bren = entry('lea', 'Bren', { aliases: ['Le Forgeron'] });
+		const secret = entry('sam', 'Secret-7Q2X', { aliases: ['Masque-7Q2X'], visibility: leaAndGm });
+		const trashed = entry('lea', 'Jetée');
+		expect(gateway.deleteEntry(accounts.lea, worldId, trashed)).toEqual({ ok: true });
+
+		const forTom = gateway.mentionTargets(accounts.tom, worldId);
+		expect(forTom).toEqual([{ id: bren, name: 'Bren', aliases: ['Le Forgeron'] }]);
+		expectNoLeak(forTom, '7Q2X');
+		expectNoLeak(forTom, secret);
+		for (const who of ['lea', 'sam', 'camille'] as const) {
+			expect(gateway.mentionTargets(accounts[who], worldId)?.map((t) => t.name), who).toEqual(['Bren', 'Secret-7Q2X']);
+		}
+
+		expect(gateway.mentionTargets(accounts.tom, 'un-autre-monde')).toBeNull();
+		expect(gateway.removeMember(accounts.camille, worldId, members.tom)).toEqual({ ok: true });
+		expect(gateway.mentionTargets(accounts.tom, worldId)).toBeNull();
+	});
+});
+
 describe('une Mention à la lecture', () => {
 	it('vers une Fiche visible : son identifiant et son nom actuel, même renommée depuis', () => {
 		const { gateway, accounts, worldId, personnage, entry, note, openNote } = givenWorldWithMembers();

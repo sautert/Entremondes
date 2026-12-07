@@ -14,9 +14,13 @@
 		<h1>{data.note.title}</h1>
 		<p>
 			<time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time>
-			· <a href="/mondes/{data.world.id}/notes/{data.note.id}/modifier">Modifier</a>
+			<!-- Sur téléphone, la correction seulement ; le reste de l’écriture reste sur ordinateur. -->
+			<span class="phone-only">· <a href="/mondes/{data.world.id}/notes/{data.note.id}/corriger">Corriger</a></span>
+			<span class="desktop-only">· <a href="/mondes/{data.world.id}/notes/{data.note.id}/modifier">Modifier</a></span>
 			· <a href="/mondes/{data.world.id}/notes/{data.note.id}/historique">Historique</a>
-			· <DeleteForm action="?/supprimer" label="Supprimer" question="Supprimer la Note « {data.note.title} » ?" />
+			<span class="desktop-only">
+				· <DeleteForm action="?/supprimer" label="Supprimer" question="Supprimer la Note « {data.note.title} » ?" />
+			</span>
 		</p>
 		<p class="visibility">
 			Visible par&nbsp;: {visibilityLabel(data.note.visibility, data.note.author, data.world.myMemberId)}
