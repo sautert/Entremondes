@@ -22,7 +22,10 @@ export default defineConfig({
 			ORIGIN: origin,
 			DATABASE_URL: 'test-results/e2e.db',
 			BETTER_AUTH_SECRET: 'secret-des-parcours-playwright-qui-ne-sert-qu-en-local',
-			TEST_LOGIN: 'true'
+			TEST_LOGIN: 'true',
+			// Une application Discord fictive : les parcours interceptent discord.com.
+			DISCORD_CLIENT_ID: 'application-discord-des-parcours',
+			DISCORD_CLIENT_SECRET: 'secret-discord-des-parcours'
 		}
 	}
 });

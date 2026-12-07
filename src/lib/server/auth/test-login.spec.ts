@@ -17,7 +17,13 @@ interface IncomingRequest {
 
 /** Ce que fait l'action de la page de connexion : appeler la connexion de test côté serveur. */
 async function signInAs({ origin, testLoginEnabled }: Setup, request: IncomingRequest) {
-	const auth = createAuth({ db: openDatabase(':memory:'), origin, secret, testLoginEnabled });
+	const auth = createAuth({
+		db: openDatabase(':memory:'),
+		origin,
+		secret,
+		testLoginEnabled,
+		isValidInvite: () => false
+	});
 	return auth.api.signInTestPersona({
 		body: { persona: 'lea', clientAddress: request.clientAddress },
 		headers: new Headers({ host: request.host, ...request.headers }),
@@ -88,7 +94,7 @@ describe('la connexion de test', () => {
 	});
 
 	it("n'a aucune adresse HTTP : seul le serveur peut l'appeler", async () => {
-		const auth = createAuth({ db: openDatabase(':memory:'), secret, ...local });
+		const auth = createAuth({ db: openDatabase(':memory:'), secret, ...local, isValidInvite: () => false });
 
 		const response = await auth.handler(
 			new Request(`${local.origin}/api/auth/test-login/sign-in`, {

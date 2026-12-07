@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AccountBar from '#lib/components/AccountBar.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -22,6 +23,7 @@
 		<a href="/mondes/{data.world.id}">Accueil</a>
 		<a href="/mondes/{data.world.id}/membres">Membres</a>
 	</nav>
+	{#if data.account}<AccountBar account={data.account} />{/if}
 </header>
 
 {@render children()}

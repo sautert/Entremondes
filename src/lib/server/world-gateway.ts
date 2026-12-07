@@ -172,6 +172,14 @@ export function createWorldGateway(db: Db) {
 		},
 
 		/**
+		 * L'Invitation mène à un Monde : de quoi ouvrir un compte à qui n'en a pas encore.
+		 * Rien n'est dit du Monde.
+		 */
+		isValidInvite(inviteToken: string): boolean {
+			return !!worldOfInvite(inviteToken);
+		},
+
+		/**
 		 * Le Monde où mène une Invitation ; `null` si elle n'est pas (ou plus) valide.
 		 * Pour un Membre retiré, elle est invalide comme un lien inconnu.
 		 */

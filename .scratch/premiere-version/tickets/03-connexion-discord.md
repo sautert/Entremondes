@@ -10,10 +10,17 @@ Source : spec, stories 1 à 3, 9 à 11, 128 ; module 5 ; ticket wayfinder 04.
 
 **Status:** ready-for-human
 
-- [ ] Le premier compte s'ouvre sans Invitation
-- [ ] Sans Invitation valide en attente, l'ouverture d'un compte est refusée (testé au niveau du hook)
-- [ ] Une personne invitée passe par Discord et arrive dans le Monde pour choisir son Nom de Membre
-- [ ] Le nom et l'avatar Discord sont mis à jour à chaque connexion
-- [ ] La session persiste ; la déconnexion fonctionne
-- [ ] Aucune adresse publique n'est écrite dans le code (`ORIGIN` et l'URL de redirection viennent de la configuration)
+- [x] Le premier compte s'ouvre sans Invitation
+- [x] Sans Invitation valide en attente, l'ouverture d'un compte est refusée (testé au niveau du hook)
+- [x] Une personne invitée passe par Discord et arrive dans le Monde pour choisir son Nom de Membre
+- [x] Le nom et l'avatar Discord sont mis à jour à chaque connexion
+- [x] La session persiste ; la déconnexion fonctionne
+- [x] Aucune adresse publique n'est écrite dans le code (`ORIGIN` et l'URL de redirection viennent de la configuration)
 - [ ] Connexion vérifiée à la main avec un vrai compte Discord
+
+## Comments
+
+- 2026-12-07 : implémenté. Reste la partie humaine :
+  1. Créer l'application sur https://discord.com/developers/applications, rubrique OAuth2 : déclarer l'URL de redirection `<ORIGIN>/api/auth/callback/discord` (en local `http://localhost:5173/api/auth/callback/discord`), puis copier l'identifiant et le secret dans `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET` (voir `.env.example`).
+  2. Se connecter en premier avec son propre compte (premier compte, sans Invitation), créer un Monde, puis faire entrer un second vrai compte par l'Invitation ; vérifier qu'un troisième compte sans Invitation est refusé.
+  - Choix faits : seule la portée `identify` est demandée (pas d'e-mail ; une adresse `<id Discord>@discord.invalid` en tient lieu pour Better Auth). Les personnes fictives de la connexion de test ne comptent pas comme « premier compte ». La session dure 30 jours, prolongée chaque jour d'usage.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AccountBar from '#lib/components/AccountBar.svelte';
 	import { memberNameProblems } from '#lib/member-name-problems.ts';
 	import type { PageProps } from './$types';
 
@@ -13,6 +14,7 @@
 <svelte:head><title>Mes Mondes · Entremondes</title></svelte:head>
 
 <main>
+	{#if data.account}<AccountBar account={data.account} />{/if}
 	<h1>Mes Mondes</h1>
 
 	{#if data.worlds.length > 0}
