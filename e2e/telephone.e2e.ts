@@ -134,6 +134,9 @@ test('consulter sur téléphone : accueil de recherche, page de Fiche à blocs, 
 	const options = search.getByRole('listbox', { name: 'Résultats' }).getByRole('option');
 	await expect(options).toHaveCount(1);
 	await expect(search.getByRole('list', { name: 'Fiches vues récemment' })).toBeHidden();
+	// Ranger le clavier ne retire pas les résultats.
+	await search.getByRole('combobox', { name: 'Rechercher' }).blur();
+	await expect(options).toHaveCount(1);
 	await options.first().click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Alia' })).toBeVisible();
 	await expect(search).toBeHidden();
@@ -145,8 +148,9 @@ test('consulter sur téléphone : accueil de recherche, page de Fiche à blocs, 
 	await search.getByRole('button', { name: 'Fermer la recherche' }).click();
 	await expect(search).toBeHidden();
 
-	// À l'accueil, les Fiches vues récemment, la dernière d'abord, gardées par Monde.
-	await page.goto(worldUrl);
+	// À l'accueil (bouton en haut), les Fiches vues récemment, la dernière d'abord, gardées par Monde.
+	await page.getByRole('link', { name: 'Accueil du Monde' }).click();
+	await expect(page).toHaveURL(worldUrl);
 	await expect(page.getByRole('list', { name: 'Fiches vues récemment' }).getByRole('link')).toHaveText([/Alia/, /Bren/]);
 
 	// Changer de Monde en touchant son nom en haut.

@@ -5,6 +5,7 @@
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import RestoreForm from '#lib/components/RestoreForm.svelte';
 	import DeleteForm from '#lib/components/DeleteForm.svelte';
+	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { phoneMedia } from '#lib/phone.ts';
 	import { recentEntriesKey, rememberRecentEntry } from '#lib/recent-entries.ts';
@@ -16,11 +17,12 @@
 	const meId = $derived(data.world.myMemberId);
 
 	// Sur téléphone, les Notes qui la mentionnent s'ouvrent repliées ; sur ordinateur, ouvertes.
+	// Le serveur ne connaît pas la largeur : il les envoie ouvertes, et le téléphone les replie.
 	const phone = new MediaQuery(phoneMedia, false);
-	let mentionedInOpen = $state(true);
-	$effect(() => {
+	/** Les blocs de chaque Fiche ouverte repartent de leur état de départ (`{#key}`), puis le lecteur décide. */
+	let mentionedInOpen = $derived.by(() => {
 		void data.entry.id;
-		mentionedInOpen = !phone.current;
+		return untrack(() => !phone.current);
 	});
 
 	$effect(() => rememberRecentEntry(localStorage, recentEntriesKey(data.world.id, meId), data.entry.id));
@@ -64,68 +66,70 @@
 		</p>
 	</header>
 
-	<details class="block text" open>
-		<summary><h2>Texte</h2></summary>
-		<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
-		<article>{@html data.html}</article>
-	</details>
+	{#key data.entry.id}
+		<details class="block text" open>
+			<summary><h2>Texte</h2></summary>
+			<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
+			<article>{@html data.html}</article>
+		</details>
 
-	<details class="block" open>
-		<summary><h2>Relations <span class="count">({data.entry.relations.length})</span></h2></summary>
-		{#if data.entry.relations.length}
-			<ul aria-label="Relations">
-				{#each data.entry.relations as relation (relation.id)}
-					{@const other = `/mondes/${data.world.id}/fiches/${relation.other.id}`}
-					<li>
-						{#if relation.reversed}
-							<a href={other}>{relation.other.name}</a> {relation.label} {data.entry.name}
-						{:else}
-							{relation.label} <a href={other}>{relation.other.name}</a>
-						{/if}
-						{#if relation.visibility.level !== 'world'}
-							<span class="restricted">
-								🔒 {visibilityLabel(relation.visibility, relation.author, data.world.myMemberId)}
-							</span>
-						{/if}
-						·
-						<a
-							href="/mondes/{data.world.id}/relations/{relation.id}/modifier?fiche={data.entry.id}"
-							aria-label="Modifier la Relation avec {relation.other.name}">Modifier</a
-						>
-						·
-						<a
-							href="{entryHref}?historique={relation.id}#relation-{relation.id}"
-							aria-label="Historique de la Relation avec {relation.other.name}">Historique</a
-						>
-						{#if data.relationHistory?.relationId === relation.id}
-							{@render relationHistory(data.relationHistory.versions, relation.other.name)}
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p>Aucune Relation.</p>
-		{/if}
-		<p><a href="/mondes/{data.world.id}/fiches/{data.entry.id}/relier">Relier à une autre Fiche</a></p>
-	</details>
+		<details class="block" open>
+			<summary><h2>Relations <span class="count">({data.entry.relations.length})</span></h2></summary>
+			{#if data.entry.relations.length}
+				<ul aria-label="Relations">
+					{#each data.entry.relations as relation (relation.id)}
+						{@const other = `/mondes/${data.world.id}/fiches/${relation.other.id}`}
+						<li>
+							{#if relation.reversed}
+								<a href={other}>{relation.other.name}</a> {relation.label} {data.entry.name}
+							{:else}
+								{relation.label} <a href={other}>{relation.other.name}</a>
+							{/if}
+							{#if relation.visibility.level !== 'world'}
+								<span class="restricted">
+									🔒 {visibilityLabel(relation.visibility, relation.author, data.world.myMemberId)}
+								</span>
+							{/if}
+							·
+							<a
+								href="/mondes/{data.world.id}/relations/{relation.id}/modifier?fiche={data.entry.id}"
+								aria-label="Modifier la Relation avec {relation.other.name}">Modifier</a
+							>
+							·
+							<a
+								href="{entryHref}?historique={relation.id}#relation-{relation.id}"
+								aria-label="Historique de la Relation avec {relation.other.name}">Historique</a
+							>
+							{#if data.relationHistory?.relationId === relation.id}
+								{@render relationHistory(data.relationHistory.versions, relation.other.name)}
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p>Aucune Relation.</p>
+			{/if}
+			<p><a href="/mondes/{data.world.id}/fiches/{data.entry.id}/relier">Relier à une autre Fiche</a></p>
+		</details>
 
-	<details class="block" bind:open={mentionedInOpen}>
-		<summary>
-			<h2>Notes qui la mentionnent <span class="count">({data.entry.mentionedIn.length})</span></h2>
-		</summary>
-		{#if data.entry.mentionedIn.length}
-			<ul aria-label="Notes qui la mentionnent">
-				{#each data.entry.mentionedIn as note (note.id)}
-					<li>
-						<a href="/mondes/{data.world.id}/notes/{note.id}">{note.title}</a>
-						· <time datetime={note.createdAt.toISOString()}>{formatDate(note.createdAt)}</time>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p>Aucune Note ne la mentionne.</p>
-		{/if}
-	</details>
+		<details class="block" bind:open={mentionedInOpen}>
+			<summary>
+				<h2>Notes qui la mentionnent <span class="count">({data.entry.mentionedIn.length})</span></h2>
+			</summary>
+			{#if data.entry.mentionedIn.length}
+				<ul aria-label="Notes qui la mentionnent">
+					{#each data.entry.mentionedIn as note (note.id)}
+						<li>
+							<a href="/mondes/{data.world.id}/notes/{note.id}">{note.title}</a>
+							· <time datetime={note.createdAt.toISOString()}>{formatDate(note.createdAt)}</time>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p>Aucune Note ne la mentionne.</p>
+			{/if}
+		</details>
+	{/key}
 </main>
 
 {#snippet relationHistory(versions: NonNullable<typeof data.relationHistory>['versions'], otherName: string)}

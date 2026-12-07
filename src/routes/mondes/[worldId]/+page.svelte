@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import RecentEntries from '#lib/components/RecentEntries.svelte';
-	import { openPhoneSearch } from '#lib/phone.ts';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { openPhoneSearch, phoneMedia } from '#lib/phone.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const home = $derived(`/mondes/${data.world.id}`);
+	const phone = new MediaQuery(phoneMedia, false);
 
 	let copied = $state(false);
 
@@ -32,7 +34,7 @@
 		</a>
 		<section aria-labelledby="recent">
 			<h2 id="recent">Vues récemment</h2>
-			<RecentEntries worldId={data.world.id} memberId={data.world.myMemberId} />
+			{#if phone.current}<RecentEntries worldId={data.world.id} memberId={data.world.myMemberId} />{/if}
 		</section>
 		<section aria-labelledby="browse">
 			<h2 id="browse">Parcourir</h2>

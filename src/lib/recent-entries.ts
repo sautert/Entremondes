@@ -2,6 +2,15 @@
 // Membre, pour les retrouver sur téléphone. Le navigateur ne garde que leurs identifiants ;
 // nom et Type sont relus par la porte (`findEntries`), qui omet ce que le lecteur ne voit plus.
 
+import { removeKeysStartingWith } from './local-storage.ts';
+
+/** Une Fiche vue récemment, telle que la porte la relit : nom et Type actuels. */
+export interface RecentEntry {
+	id: string;
+	name: string;
+	kind: { id: string; name: string };
+}
+
 /** Combien de Fiches vues récemment le navigateur garde. */
 export const recentEntriesKept = 8;
 
@@ -34,11 +43,7 @@ export function rememberRecentEntry(storage: Storage, key: string, entryId: stri
 
 /** Efface les Fiches vues récemment d'un Monde, quel que soit le Membre (Monde fermé). */
 export function clearWorldRecentEntries(storage: Storage, worldId: string) {
-	const worldPrefix = `${prefix}${worldId}:`;
-	const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
-		(key): key is string => key?.startsWith(worldPrefix) ?? false
-	);
-	for (const key of keys) storage.removeItem(key);
+	removeKeysStartingWith(storage, `${prefix}${worldId}:`);
 }
 
 /** L'adresse qui relit ces Fiches pour le lecteur, dans le Monde `worldId`. */

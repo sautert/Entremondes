@@ -49,6 +49,11 @@
 			</ul>
 		</nav>
 	</details>
+	{#if !onHome}
+		<a class="home" href={home} aria-label="Accueil du Monde">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5" /></svg>
+		</a>
+	{/if}
 	<nav class="desktop" aria-label="Ce Monde">
 		<a href={home}>Accueil</a>
 		<a href="{home}/fiches">Fiches</a>
@@ -105,11 +110,12 @@
 		stroke-linejoin: round;
 	}
 	.back,
+	.home,
 	.fab {
 		display: none;
 	}
 
-	/* Téléphone (`phoneMedia`) : flèche de retour, nom du Monde, et le bouton rond de recherche. */
+	/* Téléphone (`phoneMedia`) : flèche de retour, nom du Monde, accueil, et le bouton rond de recherche. */
 	@media (max-width: 40rem) {
 		header {
 			position: sticky;
@@ -124,14 +130,16 @@
 		.desktop {
 			display: none;
 		}
-		.back {
+		.back,
+		.home {
 			display: grid;
 			place-items: center;
 			width: 2.75rem;
 			height: 2.75rem;
 			color: inherit;
 		}
-		.back svg {
+		.back svg,
+		.home svg {
 			width: 1.4rem;
 			height: 1.4rem;
 		}

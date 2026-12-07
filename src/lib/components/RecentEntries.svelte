@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { readRecentEntries, recentEntriesHref, recentEntriesKey } from '#lib/recent-entries.ts';
+	import { readRecentEntries, recentEntriesHref, recentEntriesKey, type RecentEntry } from '#lib/recent-entries.ts';
 
 	interface Props {
 		worldId: string;
@@ -9,7 +9,6 @@
 
 	let { worldId, memberId }: Props = $props();
 
-	type RecentEntry = { id: string; name: string; kind: { id: string; name: string } };
 	/** `null` tant que la porte n'a pas répondu. */
 	let entries = $state<RecentEntry[] | null>(null);
 

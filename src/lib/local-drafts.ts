@@ -2,6 +2,8 @@
 // (stockage local) pour le retrouver après un plantage ou une coupure. Rien n'en part
 // vers le serveur tant que le Membre n'a pas enregistré.
 
+import { removeKeysStartingWith } from './local-storage.ts';
+
 /** Un brouillon : les champs du formulaire tels qu'ils seraient envoyés, Version de départ comprise. */
 export interface LocalDraft {
 	/** Quand le brouillon a été gardé pour la dernière fois (ISO 8601). */
@@ -43,11 +45,7 @@ export function removeDraft(storage: Storage, key: string) {
 
 /** Efface tous les brouillons d'un Monde gardés dans ce navigateur, quel que soit le Membre. */
 export function clearWorldDrafts(storage: Storage, worldId: string) {
-	const worldPrefix = `${prefix}${worldId}:`;
-	const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
-		(key): key is string => key?.startsWith(worldPrefix) ?? false
-	);
-	for (const key of keys) storage.removeItem(key);
+	removeKeysStartingWith(storage, `${prefix}${worldId}:`);
 }
 
 /** Le brouillon relu comme le formulaire qui l'a produit. */

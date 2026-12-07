@@ -122,6 +122,8 @@
 	}
 
 	function onfocusout(event: FocusEvent) {
+		// En plein écran, les résultats sont l'écran lui-même : ranger le clavier ne les retire pas.
+		if (fullScreen) return;
 		const form = event.currentTarget as HTMLElement;
 		if (!form.contains(event.relatedTarget as Node | null)) close();
 	}
