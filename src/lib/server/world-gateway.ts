@@ -309,6 +309,23 @@ export function createWorldGateway(db: Db) {
 	}
 
 	/**
+	 * Vérifie le texte et la Visibilité envoyés pour une Fiche ou une Note d'Auteur
+	 * `authorId` ; sans Visibilité envoyée, l'élément garde `visibility`.
+	 */
+	function checkTextAndVisibility(
+		worldId: string,
+		authorId: string,
+		visibility: Visibility,
+		input: { text: unknown; visibility?: Visibility }
+	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' } {
+		const text = normalizeText(input.text);
+		if (!text) return { problem: 'invalid-text' };
+		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
+		if (!checkedVisibility) return { problem: 'invalid-visibility' };
+		return { text, visibility: checkedVisibility };
+	}
+
+	/**
 	 * Vérifie ce qu'un Membre envoie pour une Fiche d'Auteur `authorId`, et le rend prêt à
 	 * enregistrer ; sans Visibilité envoyée, la Fiche garde `visibility`.
 	 */
@@ -326,18 +343,16 @@ export function createWorldGateway(db: Db) {
 			.where(and(eq(kind.worldId, worldId), eq(kind.id, input.kindId)))
 			.get();
 		if (!kindFound) return { problem: 'kind-required' };
-		const text = normalizeText(input.text);
-		if (!text) return { problem: 'invalid-text' };
-		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
-		if (!checkedVisibility) return { problem: 'invalid-visibility' };
-		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), text, visibility: checkedVisibility };
+		const checked = checkTextAndVisibility(worldId, authorId, visibility, input);
+		if ('problem' in checked) return checked;
+		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), ...checked };
 	}
 
 	type CheckedEntry = Exclude<ReturnType<typeof checkEntryInput>, { problem: EntryProblem }>;
 	type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-	/** Fixe une nouvelle Version de la Fiche, enregistrée par ce Membre ; rend son identifiant. */
-	function insertRevision(tx: Tx, entryId: string, memberId: string, { visibility, ...checked }: CheckedEntry) {
+	/** Fixe une nouvelle Version de la Fiche, enregistrée par ce Membre, qui devient sa Version courante. */
+	function insertEntryRevision(tx: Tx, entryId: string, memberId: string, { visibility, ...checked }: CheckedEntry) {
 		const id = randomId();
 		tx.insert(entryRevision)
 			.values({
@@ -350,6 +365,7 @@ export function createWorldGateway(db: Db) {
 				chosenMemberIds: visibility.memberIds
 			})
 			.run();
+		tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
 		return id;
 	}
 
@@ -418,11 +434,9 @@ export function createWorldGateway(db: Db) {
 	): { title: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem } {
 		const title = input.title.trim();
 		if (!title) return { problem: 'note-title-required' };
-		const text = normalizeText(input.text);
-		if (!text) return { problem: 'invalid-text' };
-		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
-		if (!checkedVisibility) return { problem: 'invalid-visibility' };
-		return { title, text, visibility: checkedVisibility };
+		const checked = checkTextAndVisibility(worldId, authorId, visibility, input);
+		if ('problem' in checked) return checked;
+		return { title, ...checked };
 	}
 
 	type CheckedNote = Exclude<ReturnType<typeof checkNoteInput>, { problem: NoteProblem }>;
@@ -520,9 +534,7 @@ export function createWorldGateway(db: Db) {
 			// Version exige la Fiche d'abord, avec une Version courante provisoire.
 			const revisionId = db.transaction((tx) => {
 				tx.insert(entry).values({ id: entryId, worldId, authorId: author.id, currentRevisionId: '' }).run();
-				const id = insertRevision(tx, entryId, author.id, checked);
-				tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
-				return id;
+				return insertEntryRevision(tx, entryId, author.id, checked);
 			});
 			return { entryId, revisionId };
 		},
@@ -540,11 +552,7 @@ export function createWorldGateway(db: Db) {
 			if ('problem' in checked) return checked;
 			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: checked.visibility });
 			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
-			const revisionId = db.transaction((tx) => {
-				const id = insertRevision(tx, entryId, saver.memberId, checked);
-				tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
-				return id;
-			});
+			const revisionId = db.transaction((tx) => insertEntryRevision(tx, entryId, saver.memberId, checked));
 			return { entryId, revisionId };
 		},
 
