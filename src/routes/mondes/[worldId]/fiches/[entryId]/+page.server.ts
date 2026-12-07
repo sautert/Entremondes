@@ -33,9 +33,16 @@ export const actions: Actions = {
 	restaurerRelation: ({ request, locals, params, url }) => {
 		const account = requireAccount(locals);
 		const relationId = relationInHistory(url) ?? '';
+		// Une Relation de cette Fiche seulement, comme son historique sur la page.
+		const ofThisEntry = !!gateway
+			.openEntry(account, params.worldId, params.entryId)
+			?.relations.some((r) => r.id === relationId);
 		return submitRestoreForm(
 			request,
-			(input) => gateway.restoreRelationRevision(account, params.worldId, relationId, input),
+			(input) =>
+				ofThisEntry
+					? gateway.restoreRelationRevision(account, params.worldId, relationId, input)
+					: { problem: 'not-found' as const },
 			() => `/mondes/${params.worldId}/fiches/${params.entryId}?historique=${encodeURIComponent(relationId)}`
 		);
 	}

@@ -56,7 +56,7 @@
 			item="la Fiche"
 			action="?/restaurer"
 			revisionId={revision.revisionId}
-			baseRevisionId={revision.currentRevisionId}
+			baseRevisionId={revision.latestRevisionId}
 			refused={form}
 		>
 			{#snippet conflictView()}

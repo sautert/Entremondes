@@ -201,7 +201,7 @@ describe("ouvrir une Version d'une Fiche", () => {
 		expect(opened.passages).toEqual([]);
 		expectNoLeak(opened, 'SECRET4');
 		expectNoLeak(opened, 'SECRET5');
-		expect(opened.currentRevisionId).toBe(gateway.openEntry(accounts.sam, worldId, entryId)!.revisionId);
+		expect(opened.latestRevisionId).toBe(gateway.listEntryHistory(accounts.sam, worldId, entryId)![0].revisionId);
 
 		// Le passage de Tom a été retiré depuis : sa dernière Visibilité connue l'inclut toujours.
 		const forTom = gateway.openEntryRevision(accounts.tom, worldId, entryId, first.revisionId)!;
@@ -254,7 +254,7 @@ describe("restaurer une Version d'une Fiche", () => {
 
 		const restored = gateway.restoreEntryRevision(accounts.tom, worldId, entryId, {
 			revisionId: created.revisionId,
-			baseRevisionId: base.currentRevisionId
+			baseRevisionId: base.latestRevisionId
 		});
 
 		expect(restored).toHaveProperty('revisionId');
@@ -307,12 +307,12 @@ describe("restaurer une Version d'une Fiche", () => {
 		const entryId = givenEntry(accounts.lea);
 		saveEntry(accounts.lea, entryId, { name: 'Bren le Forgeron' });
 		const [, created] = gateway.listEntryHistory(accounts.tom, worldId, entryId)!;
-		const { currentRevisionId } = gateway.openEntryRevision(accounts.tom, worldId, entryId, created.revisionId)!;
+		const { latestRevisionId } = gateway.openEntryRevision(accounts.tom, worldId, entryId, created.revisionId)!;
 		saveEntry(accounts.sam, entryId, { name: 'Bren le Grand' });
 
 		const refused = gateway.restoreEntryRevision(accounts.tom, worldId, entryId, {
 			revisionId: created.revisionId,
-			baseRevisionId: currentRevisionId
+			baseRevisionId: latestRevisionId
 		});
 
 		expect(refused).toMatchObject({ conflict: { elements: ['name'], theirs: { name: 'Bren le Grand' } } });
@@ -320,7 +320,7 @@ describe("restaurer une Version d'une Fiche", () => {
 
 		const forced = gateway.restoreEntryRevision(accounts.tom, worldId, entryId, {
 			revisionId: created.revisionId,
-			baseRevisionId: currentRevisionId,
+			baseRevisionId: latestRevisionId,
 			overRevisionId: 'conflict' in refused ? refused.conflict.revisionId : ''
 		});
 		expect(forced).toHaveProperty('revisionId');
@@ -481,7 +481,7 @@ describe("l'historique d'une Note", () => {
 
 		const restored = gateway.restoreNoteRevision(accounts.tom, worldId, noteId, {
 			revisionId: created.revisionId,
-			baseRevisionId: opened.currentRevisionId
+			baseRevisionId: opened.latestRevisionId
 		});
 
 		expect(restored).toHaveProperty('revisionId');
@@ -498,12 +498,12 @@ describe("l'historique d'une Note", () => {
 	it('la restauration passe par la détection de Conflit', () => {
 		const { gateway, accounts, worldId, noteId } = givenEditedNote();
 		const [, created] = gateway.listNoteHistory(accounts.tom, worldId, noteId)!;
-		const { currentRevisionId } = gateway.openNoteRevision(accounts.tom, worldId, noteId, created.revisionId)!;
+		const { latestRevisionId } = gateway.openNoteRevision(accounts.tom, worldId, noteId, created.revisionId)!;
 		const opened = gateway.openNote(accounts.lea, worldId, noteId)!;
 		gateway.saveNote(accounts.lea, worldId, noteId, { title: 'Séance 1 bis', text: opened.text, baseRevisionId: opened.revisionId });
 
 		expect(
-			gateway.restoreNoteRevision(accounts.tom, worldId, noteId, { revisionId: created.revisionId, baseRevisionId: currentRevisionId })
+			gateway.restoreNoteRevision(accounts.tom, worldId, noteId, { revisionId: created.revisionId, baseRevisionId: latestRevisionId })
 		).toMatchObject({ conflict: { elements: ['title'], theirs: { title: 'Séance 1 bis' } } });
 	});
 });
@@ -602,5 +602,103 @@ describe("un passage invisible à l'époque", () => {
 		const created = gateway.openEntryRevision(accounts.sam, worldId, entryId, history[1].revisionId)!;
 		expect(outline(created.text)).toEqual(['Forgeron du village.']);
 		expectNoLeak(created, 'SECRET9');
+	});
+});
+
+describe('revue : ce que la restauration et la Version ouverte ne doivent pas faire', () => {
+	it("restaurer ne retire pas un passage de la Version que le lecteur ne voyait pas à l'époque mais voit aujourd'hui", () => {
+		const { gateway, accounts, worldId, members, givenEntry, saveEntry } = givenWorldWithMembers();
+		const entryId = givenEntry(accounts.lea, {
+			text: doc(p('Forgeron du village.'), passage('author_and_gm', [], p('Ancien espion.')))
+		});
+		const [first, hidden] = gateway.openEntry(accounts.lea, worldId, entryId)!.text.content! as Block[];
+		saveEntry(accounts.lea, entryId, {
+			name: 'Bren le Forgeron',
+			text: doc(first, { ...hidden, attrs: { ...hidden.attrs, visibility: 'chosen_members', memberIds: [members.sam] } } as Block)
+		});
+		const [latest, created] = gateway.listEntryHistory(accounts.sam, worldId, entryId)!;
+
+		expect(
+			gateway.restoreEntryRevision(accounts.sam, worldId, entryId, {
+				revisionId: created.revisionId,
+				baseRevisionId: latest.revisionId
+			})
+		).toHaveProperty('revisionId');
+
+		const opened = gateway.openEntry(accounts.camille, worldId, entryId)!;
+		expect(opened.name).toBe('Bren');
+		expect(outline(opened.text)).toEqual(['Forgeron du village.', '[Ancien espion.]']);
+		expect(opened.passages).toMatchObject([{ visibility: { level: 'chosen_members' } }]);
+	});
+
+	it("une Version ouverte ne dit rien d'une Version plus récente que le lecteur ne voit pas", () => {
+		const { gateway, accounts, worldId, givenEntry, saveEntry } = givenWorldWithMembers();
+		const entryId = givenEntry(accounts.lea, {
+			text: doc(p('Forgeron du village.'), passage('author_and_gm', [], p('Ancien espion.')))
+		});
+		const [first, hidden] = gateway.openEntry(accounts.lea, worldId, entryId)!.text.content! as Block[];
+		const hiddenRevision = saveEntry(accounts.lea, entryId, {
+			text: doc(first, { ...hidden, content: [p('Ancien espion du roi.')] } as Block)
+		});
+		const [created] = gateway.listEntryHistory(accounts.sam, worldId, entryId)!;
+
+		const opened = gateway.openEntryRevision(accounts.sam, worldId, entryId, created.revisionId)!;
+
+		expect(opened.latest).toBe(true);
+		expectNoLeak(opened, hiddenRevision);
+	});
+
+	it('le Conflit rendu par une restauration ne montre rien de ce que le lecteur ne voit pas', () => {
+		const { gateway, accounts, worldId, givenEntry, saveEntry } = givenWorldWithMembers();
+		const entryId = givenEntry(accounts.lea, {
+			text: doc(p('Forgeron du village.'), passage('author_and_gm', [], p('Ancien espion-SECRET10.')))
+		});
+		saveEntry(accounts.lea, entryId, { name: 'Bren le Forgeron' });
+		const [latest, created] = gateway.listEntryHistory(accounts.sam, worldId, entryId)!;
+		saveEntry(accounts.lea, entryId, { name: 'Bren le Grand' });
+
+		const refused = gateway.restoreEntryRevision(accounts.sam, worldId, entryId, {
+			revisionId: created.revisionId,
+			baseRevisionId: latest.revisionId
+		});
+
+		expect(refused).toHaveProperty('conflict');
+		expectNoLeak(refused, 'SECRET10');
+	});
+
+	it("l'Auteur voit tout l'historique de sa Fiche, ses passages réservés compris", () => {
+		const { gateway, accounts, worldId, givenEntry } = givenWorldWithMembers();
+		const entryId = givenEntry(accounts.lea, {
+			text: doc(p('Forgeron du village.'), passage('author_and_gm', [], p('Ancien espion.')))
+		});
+		const [created] = gateway.listEntryHistory(accounts.lea, worldId, entryId)!;
+
+		expect(outline(gateway.openEntryRevision(accounts.lea, worldId, entryId, created.revisionId)!.text)).toEqual([
+			'Forgeron du village.',
+			'[Ancien espion.]'
+		]);
+	});
+
+	it("l'historique d'une Relation ne montre pas ses Versions d'un temps où le lecteur ne voyait pas une de ses Fiches", () => {
+		const { gateway, accounts, worldId, givenEntry, saveEntry } = givenWorldWithMembers();
+		const bren = givenEntry(accounts.lea);
+		const alia = givenEntry(accounts.lea, { name: 'Alia', visibility: { level: 'author_and_gm', memberIds: [] } });
+		const created = gateway.createRelation(accounts.lea, worldId, { fromEntryId: alia, toEntryId: bren, label: 'complice-SECRET11 de' });
+		if ('problem' in created) throw new Error(created.problem);
+		const opened = gateway.openRelation(accounts.lea, worldId, created.relationId)!;
+		gateway.saveRelation(accounts.lea, worldId, created.relationId, { label: 'sœur de', baseRevisionId: opened.revisionId });
+		saveEntry(accounts.lea, alia, { visibility: { level: 'world', memberIds: [] } });
+		const relabeled = gateway.openRelation(accounts.lea, worldId, created.relationId)!;
+		gateway.saveRelation(accounts.lea, worldId, created.relationId, {
+			label: 'sœur de',
+			inverseLabel: 'frère de',
+			baseRevisionId: relabeled.revisionId
+		});
+
+		const history = gateway.listRelationHistory(accounts.sam, worldId, created.relationId)!;
+
+		expect(history.map((v) => v.changed)).toEqual([null]);
+		expectNoLeak(history, 'SECRET11');
+		expect(gateway.listRelationHistory(accounts.lea, worldId, created.relationId)).toHaveLength(3);
 	});
 });

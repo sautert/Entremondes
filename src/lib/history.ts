@@ -1,4 +1,4 @@
-import type { RevisionNature } from './server/db/schema.ts';
+import type { RevisionNature } from './server/world-gateway.ts';
 
 // Ce que l'historique affiche d'une Version : sa nature, ses éléments changés, et les
 // refus d'une restauration. Partagé par les pages de Fiche, de Note et de Relation.

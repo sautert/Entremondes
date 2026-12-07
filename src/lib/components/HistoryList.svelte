@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { formatDateTime } from '#lib/dates.ts';
 	import { changedLabel, natureLabel } from '#lib/history.ts';
-	import type { HistoryVersion } from '#lib/server/world-gateway.ts';
+	import type { HistoryRevision } from '#lib/server/world-gateway.ts';
 
 	interface Props {
-		versions: HistoryVersion<string>[];
+		versions: HistoryRevision<string>[];
 		/** L'adresse où ouvrir une Version. */
-		hrefOf: (version: HistoryVersion<string>) => string;
+		hrefOf: (version: HistoryRevision<string>) => string;
 	}
 
 	let { versions, hrefOf }: Props = $props();
