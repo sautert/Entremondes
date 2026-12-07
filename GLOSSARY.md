@@ -16,6 +16,10 @@ _À éviter_ : campagne, univers, projet
 Une personne qui a accès à un **Monde**, où elle est connue sous un **Nom de Membre**.
 _À éviter_ : joueur, utilisateur, compte
 
+**Membre retiré** (_Removed member_) :
+Un ancien **Membre** qu'un **MJ** a retiré de son **Monde** : il n'y a plus aucun accès, mais il reste l'**Auteur** de ce qu'il a créé et son nom demeure dans l'historique.
+_À éviter_ : membre supprimé, banni, exclu
+
 **Nom de Membre** (_Member name_) :
 Le nom, propre à un **Monde** et unique dans ce **Monde**, qu'un **Membre** choisit en le rejoignant et peut changer à tout moment ; ce n'est pas une **Fiche**.
 _À éviter_ : pseudo, nom de personnage

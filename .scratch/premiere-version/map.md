@@ -43,10 +43,11 @@ Une spec de la **première version utilisable** d'Entremondes, prête pour `/to-
 - [Ce que trouve la recherche](issues/13-ce-que-trouve-la-recherche.md) : noms, Alias, textes des Fiches et des Notes (ni Relations, ni supprimés, ni anciennes versions) ; préfixe, sans casse ni accents, tous les mots, pas de tolérance aux fautes ; Fiches (nom > Alias > texte) puis Notes, extrait tiré du seul segment trouvé ; champ d'en-tête et raccourci, liste déroulante puis page de résultats, même correspondance que `@` ; Monde courant ; Mentions sous leur nom figé.
 - [Consulter Entremondes sur téléphone](issues/14-consulter-sur-telephone.md) : accueil = grand champ de recherche avec les récents, bouton de recherche flottant partout, changement de Monde par l’en-tête (variante B) ; page d’une Fiche avec l’Illustration en tête puis Texte, Relations, Notes en blocs repliables (variante A) ; sur téléphone, seule la correction du texte d’une Fiche ou d’une Note, Passages restreints visibles compris, et ajout d’un nouveau Passage restreint ; lever ou changer une restriction existante, la Visibilité et la création restent sur ordinateur.
 - [Historique des modifications et corbeille du MJ](issues/15-historique-et-corbeille.md) : toutes les Versions gardées sans regroupement (anciennes Illustrations comprises ; extrémités d'une Relation fixes) ; historique par bouton (menu pour une Relation) : qui, quand, éléments changés, consultation puis restauration de la Version entière, sur ordinateur seulement ; suppression par quiconque voit, « Annuler » quelques secondes, puis Corbeille réservée au MJ, sans trace pour les Membres ; une Fiche restaurée revient intacte avec ses Relations, et ses Mentions redeviennent des liens.
+- [Retirer un Membre d'un Monde](issues/16-depart-d-un-membre.md) : mise à l'écart, pas effacement (**Membre retiré**) ; ses contenus et Visibilités restent tels quels (« Léa (retirée) et le MJ », sans effet dans les « Membres choisis ») ; effet immédiat, brouillons effacés ; Nom de Membre affiché « (retiré) » et réservé ; l'Invitation lui est refusée, seul le MJ le réintègre et il retrouve tout.
 
 ## Not yet specified
 
-<!-- vide : le flou restant est devenu les tickets 12 à 16 (le 2026-12-07) -->
+<!-- vide : tout le flou a été traité ; la carte est terminée (le 2026-12-07) -->
 
 ## Out of scope
 
