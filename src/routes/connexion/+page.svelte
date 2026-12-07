@@ -18,6 +18,7 @@
 			<h2>Connexion de test</h2>
 			<p>Se connecter sous une personne fictive :</p>
 			<form method="post" action="?/test">
+				<input type="hidden" name="suite" value={data.returnTo} />
 				{#each data.testPersonas as persona (persona.key)}
 					<button name="persona" value={persona.key}>{persona.name}</button>
 				{/each}

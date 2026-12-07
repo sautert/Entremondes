@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { memberNameProblems } from '#lib/member-name-problems.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const problems = {
 		'world-name-required': 'Donne un nom au Monde.',
-		'member-name-required': 'Choisis ton Nom de Membre dans ce Monde.'
+		...memberNameProblems
 	};
 </script>
 

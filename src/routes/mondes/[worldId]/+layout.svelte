@@ -18,18 +18,29 @@
 			</ul>
 		</nav>
 	</details>
+	<nav aria-label="Ce Monde">
+		<a href="/mondes/{data.world.id}">Accueil</a>
+		<a href="/mondes/{data.world.id}/membres">Membres</a>
+	</nav>
 </header>
 
 {@render children()}
 
 <style>
 	header {
+		display: flex;
+		gap: 1.5rem;
+		align-items: start;
 		padding: 0.5rem 1rem;
 		border-bottom: 1px solid #ddd;
 	}
 	summary {
 		cursor: pointer;
 		font-weight: bold;
+	}
+	header > nav {
+		display: flex;
+		gap: 1rem;
 	}
 	nav ul {
 		margin: 0.5rem 0 0;

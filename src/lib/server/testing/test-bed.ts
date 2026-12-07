@@ -13,7 +13,9 @@ export function createTestBed() {
 	const accounts = Object.fromEntries(
 		Object.entries(testPersonas).map(([key, { name, email }]) => {
 			const id = `compte-${key}`;
-			db.insert(user).values({ id, name, email, emailVerified: true }).run();
+			db.insert(user)
+				.values({ id, name, email, emailVerified: true, image: `https://avatars.test/${key}.png` })
+				.run();
 			return [key, { id }];
 		})
 	) as Record<TestPersona, Account>;

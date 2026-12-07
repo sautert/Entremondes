@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { user } from './auth.schema.ts';
 
 const createdAt = () =>
@@ -10,6 +10,8 @@ const createdAt = () =>
 export const world = sqliteTable('world', {
 	id: text('id').primaryKey(),
 	name: text('name').notNull(),
+	/** Le jeton de l'Invitation actuelle ; le remplacer rend l'ancien lien invalide. */
+	inviteToken: text('invite_token').notNull().unique(),
 	createdBy: text('created_by')
 		.notNull()
 		.references(() => user.id),
@@ -27,11 +29,17 @@ export const member = sqliteTable(
 			.notNull()
 			.references(() => user.id),
 		name: text('name').notNull(),
+		/** Le Nom de Membre sans majuscules : unique dans le Monde, Membres retirés compris. */
+		nameKey: text('name_key').notNull(),
 		isGameMaster: integer('is_game_master', { mode: 'boolean' }).notNull().default(false),
 		removedAt: integer('removed_at', { mode: 'timestamp_ms' }),
 		createdAt: createdAt()
 	},
-	(t) => [unique().on(t.worldId, t.userId), index('member_user_id_idx').on(t.userId)]
+	(t) => [
+		unique().on(t.worldId, t.userId),
+		uniqueIndex('member_world_id_name_key_unique').on(t.worldId, t.nameKey),
+		index('member_user_id_idx').on(t.userId)
+	]
 );
 
 export const kind = sqliteTable(

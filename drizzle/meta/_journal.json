@@ -8,6 +8,13 @@
       "when": 1796632333986,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796633656928,
+      "tag": "0001_invitation-et-nom-de-membre",
+      "breakpoints": true
     }
   ]
 }

@@ -95,3 +95,186 @@ describe('mes Mondes', () => {
 		expectNoLeak(seenByTom, secret);
 	});
 });
+
+describe("l'Invitation", () => {
+	it('le MJ remplace l’Invitation : l’ancien lien cesse de fonctionner, le nouveau fait entrer', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const old = gateway.viewInvite(accounts.camille, id)!;
+
+		const replaced = gateway.replaceInvite(accounts.camille, id);
+
+		expect(replaced).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect(replaced).not.toBe(old);
+		expect(gateway.viewInvite(accounts.camille, id)).toBe(replaced);
+		expect(gateway.openInvite(accounts.tom, old)).toBeNull();
+		expect(gateway.joinByInvite(accounts.tom, old, { memberName: 'Tom' })).toEqual({
+			problem: 'invalid-invite'
+		});
+		expect(gateway.joinByInvite(accounts.tom, replaced!, { memberName: 'Tom' })).toEqual({ worldId: id });
+	});
+
+	it('un Membre qui n’est pas MJ ne peut ni voir ni remplacer l’Invitation', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const invite = gateway.viewInvite(accounts.camille, id)!;
+		gateway.joinByInvite(accounts.lea, invite, { memberName: 'Léa' });
+
+		expect(gateway.viewInvite(accounts.lea, id)).toBeNull();
+		expect(gateway.replaceInvite(accounts.lea, id)).toBeNull();
+		expect(gateway.replaceInvite(accounts.tom, id)).toBeNull();
+		expect(gateway.viewInvite(accounts.camille, id)).toBe(invite);
+	});
+
+	it('un Membre qui n’est pas MJ ne reçoit l’Invitation dans aucune donnée', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const invite = gateway.viewInvite(accounts.camille, id)!;
+		gateway.joinByInvite(accounts.lea, invite, { memberName: 'Léa' });
+
+		const seenByLea = {
+			worlds: gateway.listMyWorlds(accounts.lea),
+			opened: gateway.openWorld(accounts.lea, id),
+			members: gateway.listMembers(accounts.lea, id),
+			invite: gateway.viewInvite(accounts.lea, id),
+			rename: gateway.renameMember(accounts.lea, id, { memberName: 'Lili' })
+		};
+
+		expect(seenByLea.members).toHaveLength(2);
+		expectNoLeak(seenByLea, invite);
+	});
+
+	it('une Invitation inconnue est invalide', () => {
+		const { gateway, accounts } = createTestBed();
+
+		expect(gateway.openInvite(accounts.tom, 'invitation-inconnue')).toBeNull();
+	});
+
+	it('le MJ voit l’Invitation de son Monde ; qui n’en est pas Membre ne la voit pas', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+
+		const invite = gateway.viewInvite(accounts.camille, id);
+
+		expect(invite).toMatch(/^[A-Za-z0-9_-]{22}$/);
+		expect(gateway.viewInvite(accounts.tom, id)).toBeNull();
+	});
+});
+
+describe("rejoindre par l'Invitation", () => {
+	it('ouvrir l’Invitation montre le Monde à rejoindre ; choisir son Nom de Membre y fait entrer, sans être MJ', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const invite = gateway.viewInvite(accounts.camille, id)!;
+
+		expect(gateway.openInvite(accounts.tom, invite)).toEqual({
+			worldId: id,
+			worldName: 'Les Terres Brisées',
+			alreadyMember: false
+		});
+
+		expect(gateway.joinByInvite(accounts.tom, invite, { memberName: ' Tom ' })).toEqual({
+			worldId: id
+		});
+		expect(gateway.listMyWorlds(accounts.tom)).toEqual([
+			{ id, name: 'Les Terres Brisées', isGameMaster: false }
+		]);
+		expect(gateway.openInvite(accounts.tom, invite)).toMatchObject({ alreadyMember: true });
+	});
+	it('un Membre déjà présent qui rouvre l’Invitation arrive sur le Monde, sans doublon ni changement de nom', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const invite = gateway.viewInvite(accounts.camille, id)!;
+		gateway.joinByInvite(accounts.tom, invite, { memberName: 'Tom' });
+
+		expect(gateway.joinByInvite(accounts.tom, invite, { memberName: 'Autre nom' })).toEqual({
+			worldId: id
+		});
+		expect(gateway.joinByInvite(accounts.camille, invite, { memberName: 'Camille' })).toEqual({
+			worldId: id
+		});
+
+		expect(gateway.listMembers(accounts.tom, id)?.map((m) => m.name)).toEqual(['Camille', 'Tom']);
+		expect(gateway.listMyWorlds(accounts.tom)).toHaveLength(1);
+	});
+});
+
+
+describe('la liste des Membres', () => {
+	it('tout Membre voit chaque Membre avec son Nom de Membre, son nom et son avatar de compte', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'La Conteuse');
+		const invite = gateway.viewInvite(accounts.camille, id)!;
+		gateway.joinByInvite(accounts.lea, invite, { memberName: 'Lili' });
+
+		const expected = [
+			{ name: 'La Conteuse', accountName: 'Camille', accountImage: 'https://avatars.test/camille.png', isGameMaster: true },
+			{ name: 'Lili', accountName: 'Léa', accountImage: 'https://avatars.test/lea.png', isGameMaster: false }
+		];
+		expect(gateway.listMembers(accounts.lea, id)).toMatchObject(expected);
+		expect(gateway.listMembers(accounts.camille, id)).toMatchObject(expected);
+	});
+
+	it("est introuvable pour qui n'est pas Membre", () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Monde-secret-7Q2X', 'Camille-7Q2X');
+
+		expect(gateway.listMembers(accounts.tom, id)).toBeNull();
+	});
+});
+
+describe('le Nom de Membre', () => {
+	it('à l’entrée, refuse un Nom de Membre vide ou déjà pris dans le Monde, sans tenir compte des majuscules', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const invite = gateway.viewInvite(accounts.camille, id)!;
+		gateway.joinByInvite(accounts.lea, invite, { memberName: 'Léa' });
+
+		expect(gateway.joinByInvite(accounts.tom, invite, { memberName: ' LÉA ' })).toEqual({
+			problem: 'member-name-taken'
+		});
+		expect(gateway.joinByInvite(accounts.tom, invite, { memberName: '  ' })).toEqual({
+			problem: 'member-name-required'
+		});
+		expect(gateway.listMyWorlds(accounts.tom)).toEqual([]);
+	});
+
+	it('le même Nom de Membre reste libre dans un autre Monde', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		givenWorld(accounts.camille, 'Aube', 'Camille');
+		const brume = givenWorld(accounts.lea, 'Brume', 'Léa');
+
+		const invite = gateway.viewInvite(accounts.lea, brume)!;
+		expect(gateway.joinByInvite(accounts.camille, invite, { memberName: 'camille' })).toEqual({
+			worldId: brume
+		});
+	});
+	it('un Membre change son Nom de Membre, y compris sa seule casse ; un nom pris ou vide est refusé', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const invite = gateway.viewInvite(accounts.camille, id)!;
+		gateway.joinByInvite(accounts.lea, invite, { memberName: 'Léa' });
+
+		expect(gateway.renameMember(accounts.lea, id, { memberName: 'CAMILLE' })).toEqual({
+			problem: 'member-name-taken'
+		});
+		expect(gateway.renameMember(accounts.lea, id, { memberName: '' })).toEqual({
+			problem: 'member-name-required'
+		});
+		expect(gateway.renameMember(accounts.lea, id, { memberName: ' Lili ' })).toEqual({ ok: true });
+		expect(gateway.renameMember(accounts.camille, id, { memberName: 'CAMILLE' })).toEqual({ ok: true });
+
+		expect(gateway.listMembers(accounts.tom, id)).toBeNull();
+		expect(gateway.listMembers(accounts.lea, id)?.map((m) => m.name)).toEqual(['CAMILLE', 'Lili']);
+		expect(gateway.joinByInvite(accounts.tom, invite, { memberName: 'Léa' })).toEqual({ worldId: id });
+	});
+
+	it("on ne change pas de Nom de Membre dans un Monde dont on n'est pas Membre", () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+
+		expect(gateway.renameMember(accounts.tom, id, { memberName: 'Tom' })).toEqual({
+			problem: 'not-found'
+		});
+	});
+});

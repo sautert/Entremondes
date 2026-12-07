@@ -10,10 +10,10 @@ Source : spec, stories 4 à 8, 16 à 19 ; ticket wayfinder 04.
 
 **Status:** ready-for-agent
 
-- [ ] Le MJ voit, copie et remplace l'Invitation ; l'ancien lien donne la page « Invitation invalide »
-- [ ] Un Membre non MJ ne reçoit l'Invitation dans aucune donnée (test de fuite)
-- [ ] Ouvrir l'Invitation puis choisir son Nom de Membre fait entrer dans le Monde
-- [ ] Rouvrir l'Invitation quand on est déjà Membre mène au Monde, sans erreur ni doublon
-- [ ] Un Nom de Membre déjà pris (casse ignorée) est refusé, à l'entrée comme au changement
-- [ ] Un Membre change son Nom de Membre
-- [ ] La liste des Membres affiche Nom de Membre, nom et avatar
+- [x] Le MJ voit, copie et remplace l'Invitation ; l'ancien lien donne la page « Invitation invalide »
+- [x] Un Membre non MJ ne reçoit l'Invitation dans aucune donnée (test de fuite)
+- [x] Ouvrir l'Invitation puis choisir son Nom de Membre fait entrer dans le Monde
+- [x] Rouvrir l'Invitation quand on est déjà Membre mène au Monde, sans erreur ni doublon
+- [x] Un Nom de Membre déjà pris (casse ignorée) est refusé, à l'entrée comme au changement
+- [x] Un Membre change son Nom de Membre
+- [x] La liste des Membres affiche Nom de Membre, nom et avatar
