@@ -2,6 +2,10 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 
 export const variables = defineEnvVars({
 	DATABASE_URL: { description: 'Chemin du fichier SQLite, par exemple `local.db`.' },
+	ILLUSTRATIONS_DIR: {
+		description:
+			"Dossier des Illustrations, par exemple `illustrations` : hors de `static`, puisqu'elles ne sont servies qu'après le contrôle de Visibilité. Il est créé au besoin et se sauvegarde avec la base."
+	},
 	ORIGIN: {
 		description:
 			"L'adresse de l'application, par exemple `http://localhost:5173`. L'adresse publique ne vit qu'ici (ADR 0003)."

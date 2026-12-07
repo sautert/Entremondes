@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../db/open-database.ts';
+import { temporaryIllustrationFolder } from '../testing/test-bed.ts';
 import { createWorldGateway } from '../world-gateway.ts';
 import { createAuth } from './create-auth.ts';
 
@@ -60,7 +61,7 @@ function cookiesOf(response: Response) {
 
 function setUp() {
 	const db = openDatabase(':memory:');
-	const gateway = createWorldGateway(db);
+	const gateway = createWorldGateway(db, temporaryIllustrationFolder());
 	const auth = createAuth({
 		db,
 		origin,

@@ -109,6 +109,8 @@ export const entryRevision = sqliteTable(
 		chosenMemberIds: text('chosen_member_ids', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
 		/** Le texte : le JSON ProseMirror complet. */
 		text: text('text', { mode: 'json' }).$type<TextDocument>().notNull(),
+		/** Le fichier de l'Illustration (nom aléatoire, dans le dossier des Illustrations) ; `null` sans Illustration. */
+		illustrationFile: text('illustration_file'),
 		createdAt: createdAt()
 	},
 	(t) => [index('entry_revision_entry_id_idx').on(t.entryId)]

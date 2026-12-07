@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
 import {
@@ -14,6 +15,7 @@ import {
 	user,
 	world
 } from './db/schema.ts';
+import { reduceIllustration, type IllustrationFiles } from './illustrations.ts';
 import { randomId } from './random-id.ts';
 import {
 	filterText,
@@ -114,6 +116,11 @@ export type EntryProblem = 'entry-name-required' | 'kind-required' | 'invalid-te
  * Un enregistrement réussi rend la nouvelle Version. Un Membre qui s'exclurait de la
  * Visibilité sans l'avoir confirmé reçoit `self-exclusion-unconfirmed`, et rien ne change.
  */
+/** Une image illisible, vide ou trop grosse est refusée (`invalid-illustration`), et rien ne change. */
+export type SetIllustrationResult =
+	| { entryId: string; revisionId: string }
+	| { problem: 'not-found' | 'invalid-illustration' };
+
 export type SaveEntryResult =
 	| { entryId: string; revisionId: string }
 	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | EntryProblem };
@@ -140,6 +147,11 @@ export interface OpenedEntry {
 	/** L'Auteur, à qui la Visibilité est relative. */
 	author: Author;
 	visibility: ShownVisibility;
+	/**
+	 * L'adresse de son Illustration (`openIllustration`), qui change à chaque nouvelle
+	 * Illustration et à chaque changement de Visibilité de la Fiche ; `null` sans Illustration.
+	 */
+	illustration: string | null;
 	/** Les Notes qui la mentionnent, comptées par segment que le lecteur voit ; la plus récente d'abord. */
 	mentionedIn: ListedNote[];
 	/** Ses Relations dans les deux sens, que le lecteur voit, et dont il voit l'autre extrémité. */
@@ -371,7 +383,22 @@ function byDate(notes: ListedNote[]): ListedNote[] {
  * La porte (ADR 0004) : seul module qui lit et écrit le contenu d'un Monde.
  * Chaque opération reçoit le compte connecté et ne rend que ce qu'il peut voir.
  */
-export function createWorldGateway(db: Db) {
+/**
+ * L'adresse d'une Illustration : tirée de son fichier (aléatoire, donc rien à deviner) et de
+ * la Visibilité de la Fiche, elle change avec l'une comme avec l'autre.
+ */
+function illustrationAddress(file: string, { level, memberIds }: Visibility) {
+	return createHash('sha256')
+		.update(JSON.stringify([file, level, [...memberIds].sort()]))
+		.digest('base64url')
+		.slice(0, 22);
+}
+
+/**
+ * La porte (ADR 0004). `illustrations` : le dossier où elle range les Illustrations, qu'elle
+ * seule lit et écrit.
+ */
+export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/** Les Mondes où le compte est Membre, sans être retiré (`also` restreint encore). */
 	function worldsOf(account: Account, also?: SQL) {
 		return db
@@ -448,6 +475,7 @@ export function createWorldGateway(db: Db) {
 				kind: { id: kind.id, name: kind.name },
 				aliases: entryRevision.aliases,
 				text: entryRevision.text,
+				illustrationFile: entryRevision.illustrationFile,
 				revisionId: entryRevision.id,
 				visibilityLevel: entryRevision.visibility,
 				chosenMemberIds: entryRevision.chosenMemberIds
@@ -722,7 +750,7 @@ export function createWorldGateway(db: Db) {
 		entryId: string,
 		entryAuthorId: string,
 		memberId: string,
-		{ visibility, text, ...checked }: CheckedEntry
+		{ visibility, text, ...checked }: CheckedEntry & { illustrationFile: string | null }
 	) {
 		let id = '';
 		let current = text;
@@ -752,6 +780,26 @@ export function createWorldGateway(db: Db) {
 			visibility
 		);
 		return id;
+	}
+
+	type CurrentEntry = ReturnType<typeof currentEntries>[number];
+
+	/**
+	 * Fixe une nouvelle Version de la Fiche, enregistrée par ce Membre, qui ne change que
+	 * son Illustration ; le reste est repris de la Version courante `found`.
+	 */
+	function saveIllustrationFile(saver: Reader, worldId: string, found: CurrentEntry, illustrationFile: string | null) {
+		const { name, kind, aliases, text, visibility } = found;
+		return db.transaction((tx) =>
+			insertEntryRevision(tx, worldId, found.id, found.authorId, saver.memberId, {
+				name,
+				kindId: kind.id,
+				aliases,
+				text,
+				visibility,
+				illustrationFile
+			})
+		);
 	}
 
 	/** L'Auteur et la Visibilité d'un élément, tels que le lecteur les voit : par Nom de Membre. */
@@ -1065,7 +1113,10 @@ export function createWorldGateway(db: Db) {
 			// Version exige la Fiche d'abord, avec une Version courante provisoire.
 			const revisionId = db.transaction((tx) => {
 				tx.insert(entry).values({ id: entryId, worldId, authorId: author.memberId, currentRevisionId: '' }).run();
-				return insertEntryRevision(tx, worldId, entryId, author.memberId, author.memberId, checked);
+				return insertEntryRevision(tx, worldId, entryId, author.memberId, author.memberId, {
+					...checked,
+					illustrationFile: null
+				});
 			});
 			return { entryId, revisionId };
 		},
@@ -1084,9 +1135,58 @@ export function createWorldGateway(db: Db) {
 			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: checked.visibility });
 			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
 			const revisionId = db.transaction((tx) =>
-				insertEntryRevision(tx, worldId, entryId, found.authorId, saver.memberId, checked)
+				insertEntryRevision(tx, worldId, entryId, found.authorId, saver.memberId, {
+					...checked,
+					illustrationFile: found.illustrationFile
+				})
 			);
 			return { entryId, revisionId };
+		},
+
+		/**
+		 * Donne à une Fiche que le Membre voit une Illustration (ou la remplace) : l'image
+		 * envoyée est réduite, rangée sous un nom aléatoire, et une nouvelle Version de la Fiche
+		 * la cite. L'ancienne Illustration reste sur le disque, citée par les Versions d'avant.
+		 */
+		async setIllustration(
+			account: Account,
+			worldId: string,
+			entryId: string,
+			upload: Uint8Array
+		): Promise<SetIllustrationResult> {
+			// « Introuvable » d'abord : une image refusée ne doit rien dire d'une Fiche invisible.
+			const before = readerOf(account, worldId);
+			if (!before || !visibleEntry(before, worldId, entryId)) return { problem: 'not-found' };
+			const reduced = await reduceIllustration(upload);
+			// Pendant la réduction, la Fiche a pu changer : on la relit.
+			const saver = readerOf(account, worldId);
+			const found = saver && visibleEntry(saver, worldId, entryId);
+			if (!saver || !found) return { problem: 'not-found' };
+			if (!reduced) return { problem: 'invalid-illustration' };
+			const illustrationFile = randomId();
+			illustrations.write(illustrationFile, reduced);
+			return { entryId, revisionId: saveIllustrationFile(saver, worldId, found, illustrationFile) };
+		},
+
+		/** Retire l'Illustration d'une Fiche que le Membre voit, par une nouvelle Version qui n'en cite plus. */
+		removeIllustration(account: Account, worldId: string, entryId: string): SetIllustrationResult {
+			const saver = readerOf(account, worldId);
+			const found = saver && visibleEntry(saver, worldId, entryId);
+			if (!saver || !found) return { problem: 'not-found' };
+			return { entryId, revisionId: saveIllustrationFile(saver, worldId, found, null) };
+		},
+
+		/**
+		 * Le fichier WebP de l'Illustration d'une Fiche que le lecteur voit, à son adresse
+		 * actuelle ; `null` (introuvable) pour une Fiche invisible ou inexistante, une Fiche
+		 * sans Illustration et une adresse périmée, sans distinction.
+		 */
+		openIllustration(account: Account, worldId: string, entryId: string, address: string): Uint8Array<ArrayBuffer> | null {
+			const reader = readerOf(account, worldId);
+			const found = reader && visibleEntry(reader, worldId, entryId);
+			if (!found?.illustrationFile) return null;
+			if (illustrationAddress(found.illustrationFile, found.visibility) !== address) return null;
+			return illustrations.read(found.illustrationFile);
 		},
 
 		/** Ouvre une Fiche du Monde dans sa Version courante ; `null` (introuvable) sinon. */
@@ -1095,13 +1195,14 @@ export function createWorldGateway(db: Db) {
 			if (!reader) return null;
 			const found = visibleEntry(reader, worldId, entryId);
 			if (!found) return null;
-			const { id, name, kind, aliases, text, revisionId, authorId, visibility } = found;
+			const { id, name, kind, aliases, text, illustrationFile, revisionId, authorId, visibility } = found;
 			return {
 				id,
 				name,
 				kind,
 				aliases,
 				...shownText(reader, worldId, text),
+				illustration: illustrationFile && illustrationAddress(illustrationFile, visibility),
 				revisionId,
 				...shownVisibility(worldId, authorId, visibility),
 				mentionedIn: notesMentioning(reader, worldId, id),

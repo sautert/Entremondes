@@ -9,11 +9,21 @@
 <svelte:head><title>{data.entry.name} · {data.world.name} · Entremondes</title></svelte:head>
 
 <main>
+	{#if data.entry.illustration}
+		<img
+			class="illustration"
+			src="/mondes/{data.world.id}/fiches/{data.entry.id}/illustration/{data.entry.illustration}"
+			alt="Illustration de {data.entry.name}"
+		/>
+	{/if}
 	<header>
 		<h1>{data.entry.name}</h1>
 		<p>
 			<a href="/mondes/{data.world.id}/fiches?type={encodeURIComponent(data.entry.kind.id)}">{data.entry.kind.name}</a>
 			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/modifier">Modifier</a>
+			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/illustration"
+				>{data.entry.illustration ? "Changer l'Illustration" : 'Ajouter une Illustration'}</a
+			>
 		</p>
 		<p class="visibility">
 			Visible par&nbsp;: {visibilityLabel(data.entry.visibility, data.entry.author, data.world.myMemberId)}
@@ -87,6 +97,13 @@
 		max-width: 48rem;
 		margin: 2rem auto;
 		padding: 0 1rem;
+	}
+	.illustration {
+		display: block;
+		max-width: 100%;
+		max-height: 24rem;
+		margin-bottom: 1rem;
+		border-radius: 4px;
 	}
 	header p {
 		margin-top: -0.5rem;

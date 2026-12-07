@@ -14,13 +14,15 @@ export default defineConfig({
 	},
 	webServer: {
 		// Une base neuve à chaque lancement, migrée au démarrage, avec la connexion de test.
-		command: 'rm -f test-results/e2e.db* && mkdir -p test-results && npm run build && node build',
+		command: 'rm -rf test-results/e2e.db* test-results/e2e-illustrations && mkdir -p test-results && npm run build && node build',
 		url: `${origin}/connexion`,
 		reuseExistingServer: false,
 		env: {
 			PORT: String(port),
 			ORIGIN: origin,
 			DATABASE_URL: 'test-results/e2e.db',
+			ILLUSTRATIONS_DIR: 'test-results/e2e-illustrations',
+			BODY_SIZE_LIMIT: '20M',
 			BETTER_AUTH_SECRET: 'secret-des-parcours-playwright-qui-ne-sert-qu-en-local',
 			TEST_LOGIN: 'true',
 			// Une application Discord fictive : les parcours interceptent discord.com.

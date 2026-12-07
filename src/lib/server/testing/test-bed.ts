@@ -1,4 +1,8 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openDatabase } from '../db/open-database.ts';
+import { illustrationFolder } from '../illustrations.ts';
 import { user } from '../db/schema.ts';
 import { testPersonas, type TestPersona } from '../auth/test-login.ts';
 import { createWorldGateway } from '../world-gateway.ts';
@@ -6,7 +10,8 @@ import type { Account } from '../world-gateway.ts';
 
 /**
  * Une base SQLite en mémoire, migrée par les vraies migrations, avec un compte
- * pour chaque personne fictive (Léa, Tom, Sam, Camille) et la porte branchée dessus.
+ * pour chaque personne fictive (Léa, Tom, Sam, Camille) et la porte branchée dessus,
+ * avec un dossier d'Illustrations neuf.
  */
 export function createTestBed() {
 	const db = openDatabase(':memory:');
@@ -19,7 +24,7 @@ export function createTestBed() {
 			return [key, { id }];
 		})
 	) as Record<TestPersona, Account>;
-	const gateway = createWorldGateway(db);
+	const gateway = createWorldGateway(db, temporaryIllustrationFolder());
 
 	/** Le MJ de chaque Monde créé ici, qui seul voit l'Invitation. */
 	const gameMasters = new Map<string, Account>();
@@ -44,4 +49,9 @@ export function createTestBed() {
 	}
 
 	return { gateway, accounts, givenWorld, givenMember };
+}
+
+/** Un dossier d'Illustrations neuf, dans le dossier temporaire du système. */
+export function temporaryIllustrationFolder() {
+	return illustrationFolder(mkdtempSync(join(tmpdir(), 'entremondes-illustrations-')));
 }
