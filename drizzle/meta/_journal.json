@@ -71,6 +71,13 @@
       "when": 1796654648269,
       "tag": "0009_illustrations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796663004779,
+      "tag": "0010_corbeille",
+      "breakpoints": true
     }
   ]
 }

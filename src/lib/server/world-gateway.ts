@@ -43,6 +43,7 @@ import {
 	type Visibility
 } from '../visibility.ts';
 import { canSee, type Reader, type Visible } from '../visibility-rule.ts';
+import { undoDelay, type TrashRef, type TrashSort } from '../trash.ts';
 
 /** Un compte connecté, résolu depuis la session. */
 export interface Account {
@@ -148,7 +149,64 @@ interface Restoring {
 }
 
 /** Ce qui crée une Version : un enregistrement ou une restauration (un resserrement suit l'un ou l'autre). */
-type SavedNature = Exclude<RevisionNature, 'narrowing'>;
+type SavedNature = Extract<RevisionNature, 'save' | 'restore'>;
+
+/** Ce qui crée une Version qui reprend la précédente telle quelle : une suppression, un retour de la Corbeille. */
+type TrashNature = Extract<RevisionNature, 'deletion' | 'recovery'>;
+
+/** Une suppression ne rend rien d'autre que son succès ; un élément que le Membre ne voit pas est introuvable. */
+export type DeleteResult = { ok: true } | { problem: 'not-found' };
+
+/**
+ * Sortir un élément de la Corbeille : `entry-in-trash` pour une Relation dont une extrémité y
+ * est encore, qui attend d'abord cette Fiche.
+ */
+export type RecoverResult = { ok: true } | { problem: 'not-found' | 'entry-in-trash' };
+
+/** Annuler une suppression : `too-late` passé le délai, pour qui l'a faite. */
+export type UndoDeletionResult = RecoverResult | { problem: 'too-late' };
+
+export type { TrashRef, TrashSort } from '../trash.ts';
+
+/** Qui a supprimé un élément de la Corbeille, et quand. */
+export interface Deletion {
+	deletedBy: MemberRef;
+	deletedAt: Date;
+}
+
+/**
+ * Un élément de la Corbeille, tel que le MJ le voit dans sa liste. Une Relation y dit les
+ * Fiches de la Corbeille qu'elle attend (`waitingFor`) : elle ne se restaure qu'après elles.
+ */
+export type TrashedItem = Deletion &
+	(
+		| { sort: 'entry'; id: string; name: string; kind: Kind }
+		| { sort: 'note'; id: string; title: string }
+		| { sort: 'relation'; id: string; label: string; from: ListedEntry; to: ListedEntry; waitingFor: ListedEntry[] }
+	);
+
+/** Une Fiche de la Corbeille, ouverte en lecture seule par le MJ. */
+export interface TrashedEntry extends Deletion {
+	id: string;
+	name: string;
+	kind: Kind;
+	aliases: string[];
+	text: TextDocument;
+	passages: ShownPassage[];
+	author: Author;
+	visibility: ShownVisibility;
+}
+
+/** Une Note de la Corbeille, ouverte en lecture seule par le MJ. */
+export interface TrashedNote extends Deletion {
+	id: string;
+	title: string;
+	createdAt: Date;
+	text: TextDocument;
+	passages: ShownPassage[];
+	author: Author;
+	visibility: ShownVisibility;
+}
 
 /** Les éléments d'une Fiche qui comptent chacun à part pour le Conflit ; le texte n'en est qu'un. */
 export const entryElements = ['name', 'kind', 'aliases', 'illustration', 'visibility', 'text'] as const;
@@ -652,8 +710,20 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return found && { memberId: found.id, isGameMaster: found.isGameMaster, removed: false };
 	}
 
-	/** Les Fiches du Monde dans leur Version courante, avec ce qu'il faut pour la règle de Visibilité. */
+	/**
+	 * Les Fiches du Monde dans leur Version courante, avec ce qu'il faut pour la règle de
+	 * Visibilité ; sauf celles qui sont dans la Corbeille (`trashedEntries`).
+	 */
 	function currentEntries(worldId: string, also?: SQL) {
+		return entriesWhere(worldId, and(isNull(entry.deletedAt), also));
+	}
+
+	/** Les Fiches du Monde qui sont dans la Corbeille (`also` restreint encore). */
+	function trashedEntries(worldId: string, also?: SQL) {
+		return entriesWhere(worldId, and(isNotNull(entry.deletedAt), also));
+	}
+
+	function entriesWhere(worldId: string, also?: SQL) {
 		return db
 			.select({
 				id: entry.id,
@@ -666,7 +736,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				illustrationAddress: entryRevision.illustrationAddress,
 				revisionId: entryRevision.id,
 				visibilityLevel: entryRevision.visibility,
-				chosenMemberIds: entryRevision.chosenMemberIds
+				chosenMemberIds: entryRevision.chosenMemberIds,
+				deletedAt: entry.deletedAt,
+				deletedById: entry.deletedById
 			})
 			.from(entry)
 			.innerJoin(entryRevision, eq(entryRevision.id, entry.currentRevisionId))
@@ -1115,7 +1187,8 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/**
 	 * L'historique d'un élément, la Version la plus récente d'abord : chaque Version dont
 	 * `keysOf` rend une vue (`null` : invisible pour le lecteur à l'époque), sauf celles
-	 * qui ne diffèrent en rien, pour lui, de la précédente qu'il voit.
+	 * qui ne diffèrent en rien, pour lui, de la précédente qu'il voit (sauf une suppression
+	 * ou un retour de la Corbeille, qui comptent toujours).
 	 */
 	function historyOf<E extends string, R extends { id: string; authorId: string; createdAt: Date; nature: RevisionNature }>(
 		worldId: string,
@@ -1131,7 +1204,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!keys) continue;
 			const changed: E[] | null = previous ? elements.filter((e) => keys[e] !== previous![e]) : null;
 			previous = keys;
-			if (changed && !changed.length) continue;
+			// Une suppression et un retour de la Corbeille ne changent rien, mais comptent toujours.
+			const movedTrash = revision.nature === 'deletion' || revision.nature === 'recovery';
+			if (changed && !changed.length && !movedTrash) continue;
 			const { id, name } = names.get(revision.authorId)!;
 			listed.push({
 				revisionId: revision.id,
@@ -1225,8 +1300,20 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		};
 	}
 
-	/** Les Notes du Monde dans leur Version courante, avec ce qu'il faut pour la règle de Visibilité. */
+	/**
+	 * Les Notes du Monde dans leur Version courante, avec ce qu'il faut pour la règle de
+	 * Visibilité ; sauf celles qui sont dans la Corbeille (`trashedNotes`).
+	 */
 	function currentNotes(worldId: string, also?: SQL) {
+		return notesWhere(worldId, and(isNull(note.deletedAt), also));
+	}
+
+	/** Les Notes du Monde qui sont dans la Corbeille (`also` restreint encore). */
+	function trashedNotes(worldId: string, also?: SQL) {
+		return notesWhere(worldId, and(isNotNull(note.deletedAt), also));
+	}
+
+	function notesWhere(worldId: string, also?: SQL) {
 		return db
 			.select({
 				id: note.id,
@@ -1236,7 +1323,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				text: noteRevision.text,
 				revisionId: noteRevision.id,
 				visibilityLevel: noteRevision.visibility,
-				chosenMemberIds: noteRevision.chosenMemberIds
+				chosenMemberIds: noteRevision.chosenMemberIds,
+				deletedAt: note.deletedAt,
+				deletedById: note.deletedById
 			})
 			.from(note)
 			.innerJoin(noteRevision, eq(noteRevision.id, note.currentRevisionId))
@@ -1357,8 +1446,21 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return id;
 	}
 
-	/** Les Relations non supprimées du Monde dans leur Version courante (`also` restreint encore). */
+	/**
+	 * Les Relations du Monde dans leur Version courante, sauf celles supprimées pour elles-mêmes
+	 * (`also` restreint encore). Celles d'une Fiche de la Corbeille en font partie : elles
+	 * disparaissent avec elle (`visibleRelations`), et reviennent avec elle.
+	 */
 	function currentRelations(worldId: string, also?: SQL) {
+		return relationsWhere(worldId, and(isNull(relation.deletedAt), also));
+	}
+
+	/** Les Relations du Monde supprimées pour elles-mêmes, qui sont dans la Corbeille. */
+	function trashedRelations(worldId: string, also?: SQL) {
+		return relationsWhere(worldId, and(isNotNull(relation.deletedAt), also));
+	}
+
+	function relationsWhere(worldId: string, also?: SQL) {
 		return db
 			.select({
 				id: relation.id,
@@ -1369,11 +1471,13 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				inverseLabel: relationRevision.inverseLabel,
 				revisionId: relationRevision.id,
 				visibilityLevel: relationRevision.visibility,
-				chosenMemberIds: relationRevision.chosenMemberIds
+				chosenMemberIds: relationRevision.chosenMemberIds,
+				deletedAt: relation.deletedAt,
+				deletedById: relation.deletedById
 			})
 			.from(relation)
 			.innerJoin(relationRevision, eq(relationRevision.id, relation.currentRevisionId))
-			.where(and(eq(relation.worldId, worldId), isNull(relation.deletedAt), also))
+			.where(and(eq(relation.worldId, worldId), also))
 			.all()
 			.map(({ visibilityLevel, chosenMemberIds, ...r }) => ({
 				...r,
@@ -1658,7 +1762,232 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return { relationId, revisionId };
 	}
 
+	/**
+	 * Fixe une Version de la Fiche qui reprend telle quelle sa Version courante, faite par ce
+	 * Membre : une suppression ou un retour de la Corbeille. Rend son identifiant.
+	 */
+	function repeatEntryRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
+		const { id: _, createdAt: __, ...current } = tx.select().from(entryRevision).where(eq(entryRevision.id, currentRevisionId)).get()!;
+		const id = randomId();
+		tx.insert(entryRevision).values({ ...current, id, authorId: memberId, nature }).run();
+		return id;
+	}
+
+	/** Comme `repeatEntryRevision`, pour une Note. */
+	function repeatNoteRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
+		const { id: _, createdAt: __, ...current } = tx.select().from(noteRevision).where(eq(noteRevision.id, currentRevisionId)).get()!;
+		const id = randomId();
+		tx.insert(noteRevision).values({ ...current, id, authorId: memberId, nature }).run();
+		return id;
+	}
+
+	/** Comme `repeatEntryRevision`, pour une Relation. */
+	function repeatRelationRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
+		const { id: _, createdAt: __, ...current } = tx
+			.select()
+			.from(relationRevision)
+			.where(eq(relationRevision.id, currentRevisionId))
+			.get()!;
+		const id = randomId();
+		tx.insert(relationRevision).values({ ...current, id, authorId: memberId, nature }).run();
+		return id;
+	}
+
+	/**
+	 * Met dans la Corbeille (`deletion`) ou en sort (`recovery`) un élément `found` du Monde,
+	 * par une Version qui reprend telle quelle sa Version courante, faite par ce Membre.
+	 */
+	function moveTrash(sort: TrashSort, found: { id: string; revisionId: string }, memberId: string, nature: TrashNature) {
+		const deleted =
+			nature === 'deletion' ? { deletedAt: new Date(), deletedById: memberId } : { deletedAt: null, deletedById: null };
+		db.transaction((tx) => {
+			switch (sort) {
+				case 'entry': {
+					const currentRevisionId = repeatEntryRevision(tx, found.revisionId, memberId, nature);
+					tx.update(entry).set({ currentRevisionId, ...deleted }).where(eq(entry.id, found.id)).run();
+					break;
+				}
+				case 'note': {
+					const currentRevisionId = repeatNoteRevision(tx, found.revisionId, memberId, nature);
+					tx.update(note).set({ currentRevisionId, ...deleted }).where(eq(note.id, found.id)).run();
+					break;
+				}
+				case 'relation': {
+					const currentRevisionId = repeatRelationRevision(tx, found.revisionId, memberId, nature);
+					tx.update(relation).set({ currentRevisionId, ...deleted }).where(eq(relation.id, found.id)).run();
+					break;
+				}
+			}
+		});
+	}
+
+	/** Un élément de la Corbeille du Monde, avec qui l'a supprimé et quand ; `undefined` s'il n'y est pas. */
+	function trashedItem(worldId: string, { sort, id }: TrashRef) {
+		const found =
+			sort === 'entry'
+				? trashedEntries(worldId, eq(entry.id, id))[0]
+				: sort === 'note'
+					? trashedNotes(worldId, eq(note.id, id))[0]
+					: trashedRelations(worldId, eq(relation.id, id))[0];
+		return found && { id: found.id, revisionId: found.revisionId, deletedAt: found.deletedAt!, deletedById: found.deletedById! };
+	}
+
+	/**
+	 * Les Fiches de la Corbeille que la Relation attend pour se restaurer : ses extrémités
+	 * qui y sont encore. Vide pour une Fiche ou une Note.
+	 */
+	function waitingFor(worldId: string, { sort, id }: TrashRef): ListedEntry[] {
+		if (sort !== 'relation') return [];
+		const found = trashedRelations(worldId, eq(relation.id, id))[0];
+		if (!found) return [];
+		return trashedEntries(worldId, inArray(entry.id, [found.fromEntryId, found.toEntryId]))
+			.map(listedEntry)
+			.sort((a, b) => byName.compare(a.name, b.name));
+	}
+
+	/**
+	 * Sort un élément de la Corbeille, au nom de ce Membre ; une Relation dont une extrémité y
+	 * est encore attend d'abord cette Fiche (`entry-in-trash`).
+	 */
+	function recover(worldId: string, ref: TrashRef, found: { id: string; revisionId: string }, memberId: string) {
+		if (waitingFor(worldId, ref).length) return { problem: 'entry-in-trash' as const };
+		moveTrash(ref.sort, found, memberId, 'recovery');
+		return { ok: true as const };
+	}
+
+	/** Le lecteur, s'il est MJ du Monde ; `undefined` sinon. La Corbeille n'est qu'à lui. */
+	function gameMasterReader(account: Account, worldId: string) {
+		const reader = readerOf(account, worldId);
+		return reader?.isGameMaster ? reader : undefined;
+	}
+
+	/** Qui a supprimé l'élément, et quand, par Nom de Membre. */
+	function deletionOf(
+		names: ReturnType<typeof memberNames>,
+		found: { deletedAt: Date | null; deletedById: string | null }
+	): Deletion {
+		const { id, name } = names.get(found.deletedById!)!;
+		return { deletedBy: { id, name }, deletedAt: found.deletedAt! };
+	}
+
 	return {
+		/**
+		 * La Corbeille du Monde, pour son MJ seulement (`null` pour tout autre) : les Fiches,
+		 * Notes et Relations supprimées, la suppression la plus récente d'abord, éventuellement
+		 * d'une seule sorte. Les Relations d'une Fiche supprimée n'y sont pas à part : elles
+		 * reviendront avec elle.
+		 */
+		listTrash(account: Account, worldId: string, filter: { sort?: TrashSort } = {}): TrashedItem[] | null {
+			if (!gameMasterReader(account, worldId)) return null;
+			const names = memberNames(worldId);
+			const wanted = (sort: TrashSort) => !filter.sort || filter.sort === sort;
+			const listedEntries = new Map(entriesWhere(worldId).map((e) => [e.id, listedEntry(e)]));
+			const items: TrashedItem[] = [
+				...(wanted('entry') ? trashedEntries(worldId) : []).map(
+					(e): TrashedItem => ({ sort: 'entry', id: e.id, name: e.name, kind: e.kind, ...deletionOf(names, e) })
+				),
+				...(wanted('note') ? trashedNotes(worldId) : []).map(
+					(n): TrashedItem => ({ sort: 'note', id: n.id, title: n.title, ...deletionOf(names, n) })
+				),
+				...(wanted('relation') ? trashedRelations(worldId) : []).map(
+					(r): TrashedItem => ({
+						sort: 'relation',
+						id: r.id,
+						label: r.label,
+						from: listedEntries.get(r.fromEntryId)!,
+						to: listedEntries.get(r.toEntryId)!,
+						waitingFor: waitingFor(worldId, { sort: 'relation', id: r.id }),
+						...deletionOf(names, r)
+					})
+				)
+			];
+			return items.sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime() || a.id.localeCompare(b.id));
+		},
+
+		/** Ouvre une Fiche de la Corbeille en lecture seule, pour le MJ ; `null` (introuvable) sinon. */
+		openTrashedEntry(account: Account, worldId: string, entryId: string): TrashedEntry | null {
+			const reader = gameMasterReader(account, worldId);
+			const found = reader && trashedEntries(worldId, eq(entry.id, entryId))[0];
+			if (!reader || !found) return null;
+			const { id, name, kind, aliases, text, authorId, visibility } = found;
+			return {
+				id,
+				name,
+				kind,
+				aliases,
+				...shownText(reader, worldId, text),
+				...shownVisibility(worldId, authorId, visibility),
+				...deletionOf(memberNames(worldId), found)
+			};
+		},
+
+		/** Ouvre une Note de la Corbeille en lecture seule, pour le MJ ; `null` (introuvable) sinon. */
+		openTrashedNote(account: Account, worldId: string, noteId: string): TrashedNote | null {
+			const reader = gameMasterReader(account, worldId);
+			const found = reader && trashedNotes(worldId, eq(note.id, noteId))[0];
+			if (!reader || !found) return null;
+			const { id, title, createdAt, text, authorId, visibility } = found;
+			return {
+				id,
+				title,
+				createdAt,
+				...shownText(reader, worldId, text),
+				...shownVisibility(worldId, authorId, visibility),
+				...deletionOf(memberNames(worldId), found)
+			};
+		},
+
+		/**
+		 * Restaure un élément de la Corbeille (MJ seulement) : il revient intact, à la même
+		 * adresse, avec la même Visibilité et tout son historique, par une Version « retour de
+		 * la Corbeille ». Une Fiche revient avec ses Relations (sauf celles supprimées pour
+		 * elles-mêmes), et ses Mentions redeviennent des liens. Une Relation dont une extrémité
+		 * est encore dans la Corbeille attend cette Fiche (`entry-in-trash`).
+		 */
+		restoreFromTrash(account: Account, worldId: string, ref: TrashRef): RecoverResult {
+			const reader = gameMasterReader(account, worldId);
+			const found = reader && trashedItem(worldId, ref);
+			if (!reader || !found) return { problem: 'not-found' };
+			return recover(worldId, ref, found, reader.memberId);
+		},
+
+		/**
+		 * Annule une suppression, pendant quelques secondes (`undoDelay`), pour le Membre qui
+		 * l'a faite : l'élément revient intact, avec une Version « retour de la Corbeille ».
+		 * Passé ce délai, seul le MJ le restaure (`too-late`) ; pour tout autre Membre, il est
+		 * introuvable.
+		 */
+		undoDeletion(account: Account, worldId: string, ref: TrashRef): UndoDeletionResult {
+			const undoer = readerOf(account, worldId);
+			const found = undoer && trashedItem(worldId, ref);
+			if (!undoer || !found || found.deletedById !== undoer.memberId) return { problem: 'not-found' };
+			if (Date.now() - found.deletedAt.getTime() > undoDelay) return { problem: 'too-late' };
+			return recover(worldId, ref, found, undoer.memberId);
+		},
+
+		/**
+		 * Supprime une Fiche que le Membre voit (suppression douce) : elle va dans la Corbeille,
+		 * avec une Version « suppression » qui garde sa dernière Visibilité connue. Ses Relations
+		 * partent avec elle, sans entrer à part dans la Corbeille ; ses Mentions ne sont plus que
+		 * des noms, sans lien.
+		 */
+		deleteEntry(account: Account, worldId: string, entryId: string): DeleteResult {
+			const deleter = readerOf(account, worldId);
+			const found = deleter && visibleEntry(deleter, worldId, entryId);
+			if (!deleter || !found) return { problem: 'not-found' };
+			moveTrash('entry', found, deleter.memberId, 'deletion');
+			return { ok: true };
+		},
+
+		/** Supprime une Note que le Membre voit, comme une Fiche (`deleteEntry`). */
+		deleteNote(account: Account, worldId: string, noteId: string): DeleteResult {
+			const deleter = readerOf(account, worldId);
+			const found = deleter && visibleNote(deleter, worldId, noteId);
+			if (!deleter || !found) return { problem: 'not-found' };
+			moveTrash('note', found, deleter.memberId, 'deletion');
+			return { ok: true };
+		},
+
 		/** Écrit une Note dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
 		createNote(account: Account, worldId: string, input: NoteInput): CreateNoteResult {
 			const author = readerOf(account, worldId);
@@ -1991,16 +2320,14 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		},
 
 		/**
-		 * Supprime une Relation que le Membre voit avec ses deux extrémités : elle disparaît
-		 * de l'affichage pour tous (suppression douce, gardée pour la Corbeille).
+		 * Supprime une Relation que le Membre voit avec ses deux extrémités, pour elle-même,
+		 * comme une Fiche (`deleteEntry`) : elle va dans la Corbeille, à part de ses Fiches.
 		 */
-		deleteRelation(account: Account, worldId: string, relationId: string): { ok: true } | { problem: 'not-found' } {
+		deleteRelation(account: Account, worldId: string, relationId: string): DeleteResult {
 			const deleter = readerOf(account, worldId);
-			if (!deleter || !visibleRelation(deleter, worldId, relationId)) return { problem: 'not-found' };
-			db.update(relation)
-				.set({ deletedAt: new Date(), deletedById: deleter.memberId })
-				.where(eq(relation.id, relationId))
-				.run();
+			const found = deleter && visibleRelation(deleter, worldId, relationId);
+			if (!deleter || !found) return { problem: 'not-found' };
+			moveTrash('relation', found, deleter.memberId, 'deletion');
 			return { ok: true };
 		},
 

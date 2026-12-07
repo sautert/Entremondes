@@ -8,12 +8,12 @@ Source : spec, stories 114 à 120 ; ticket wayfinder 15.
 
 **Blocked by:** 10, 15
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Supprimer après confirmation ; « Annuler » pendant quelques secondes
-- [ ] Tests de fuite pour un Membre non MJ : page, listes, compteurs, recherche, suggestions `@`, Mentions, Notes qui la mentionnent
-- [ ] Une Fiche supprimée emporte ses Relations et les ramène à sa restauration
-- [ ] Corbeille réservée au MJ (404 pour les autres), filtrable par sorte, consultation en lecture seule
-- [ ] Restauration intacte avec les deux Versions « supprimé par » et « restauré par »
-- [ ] Avertissement pour une Relation dont l'autre extrémité est dans la Corbeille
-- [ ] Les Mentions d'une Fiche restaurée redeviennent des liens
+- [x] Supprimer après confirmation ; « Annuler » pendant quelques secondes
+- [x] Tests de fuite pour un Membre non MJ : page, listes, compteurs, recherche, suggestions `@`, Mentions, Notes qui la mentionnent
+- [x] Une Fiche supprimée emporte ses Relations et les ramène à sa restauration
+- [x] Corbeille réservée au MJ (404 pour les autres), filtrable par sorte, consultation en lecture seule
+- [x] Restauration intacte avec les deux Versions « supprimé par » et « restauré par »
+- [x] Avertissement pour une Relation dont l'autre extrémité est dans la Corbeille
+- [x] Les Mentions d'une Fiche restaurée redeviennent des liens

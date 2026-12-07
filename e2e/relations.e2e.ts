@@ -64,7 +64,9 @@ test('relier deux Fiches, lire la Relation dans les deux sens, la restreindre, l
 	await page.goto(aliaUrl);
 	await expect(relations.getByRole('listitem')).toContainText(['jumelle-K4P1 de Bren 🔒 Léa et le MJ']);
 	await page.getByRole('link', { name: 'Modifier la Relation avec Bren' }).click();
+	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Supprimer la Relation' }).click();
-	await expect(page).toHaveURL(aliaUrl);
+	await expect(page.getByRole('status')).toContainText('Supprimé');
+	expect(page.url().split('?')[0]).toBe(aliaUrl);
 	await expect(page.getByText('Aucune Relation.')).toBeVisible();
 });

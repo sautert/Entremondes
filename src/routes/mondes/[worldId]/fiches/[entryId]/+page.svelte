@@ -4,6 +4,7 @@
 	import { visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import RestoreForm from '#lib/components/RestoreForm.svelte';
+	import DeleteForm from '#lib/components/DeleteForm.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -31,6 +32,7 @@
 				>{data.entry.illustration ? "Changer l'Illustration" : 'Ajouter une Illustration'}</a
 			>
 			· <a href="{entryHref}/historique">Historique</a>
+			· <DeleteForm action="?/supprimer" label="Supprimer" question="Supprimer la Fiche « {data.entry.name} » ?" />
 		</p>
 		<p class="visibility">
 			Visible par&nbsp;: {visibilityLabel(data.entry.visibility, data.entry.author, data.world.myMemberId)}

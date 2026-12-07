@@ -74,6 +74,9 @@ export const entry = sqliteTable(
 			.notNull()
 			.references(() => member.id),
 		currentRevisionId: text('current_revision_id').notNull(),
+		/** La suppression douce : quand, et par quel Membre ; `null` tant qu'elle est là. */
+		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+		deletedById: text('deleted_by_id').references(() => member.id),
 		createdAt: createdAt()
 	},
 	(t) => [index('entry_world_id_idx').on(t.worldId)]
@@ -83,8 +86,10 @@ export const entry = sqliteTable(
  * La nature d'une Version : ce qui l'a créée. `restore` : la restauration d'une Version
  * ancienne, telle que la voyait qui l'a restaurée. `narrowing` : les passages plus larges que
  * le texte, resserrés par intersection juste après l'enregistrement qui l'a restreint.
+ * `deletion` : la suppression (douce) de l'élément ; `recovery` : son retour de la Corbeille.
+ * L'une et l'autre reprennent telle quelle la Version d'avant.
  */
-export type RevisionNature = 'save' | 'restore' | 'narrowing';
+export type RevisionNature = 'save' | 'restore' | 'narrowing' | 'deletion' | 'recovery';
 
 /** Une Version de Fiche : un état complet et immuable, fixé par un enregistrement. */
 export const entryRevision = sqliteTable(
@@ -138,6 +143,9 @@ export const note = sqliteTable(
 			.notNull()
 			.references(() => member.id),
 		currentRevisionId: text('current_revision_id').notNull(),
+		/** La suppression douce : quand, et par quel Membre ; `null` tant qu'elle est là. */
+		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+		deletedById: text('deleted_by_id').references(() => member.id),
 		/** La date de la Note, qui ordonne la liste des Notes. */
 		createdAt: createdAt()
 	},

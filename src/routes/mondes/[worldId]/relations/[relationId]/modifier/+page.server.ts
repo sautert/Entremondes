@@ -2,6 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { gateway } from '#lib/server/app.ts';
 import { submitRelationForm } from '#lib/server/relation-form.ts';
 import { requireAccount } from '#lib/server/session.ts';
+import { withDeletedNotice } from '#lib/trash.ts';
 import type { Account } from '#lib/server/world-gateway.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -43,6 +44,6 @@ export const actions: Actions = {
 		const account = requireAccount(locals);
 		const { backHref } = openWithReturn(account, params.worldId, params.relationId, url);
 		if ('problem' in gateway.deleteRelation(account, params.worldId, params.relationId)) error(404, 'Introuvable');
-		redirect(303, backHref);
+		redirect(303, withDeletedNotice(backHref, { sort: 'relation', id: params.relationId }));
 	}
 };

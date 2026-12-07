@@ -2,6 +2,7 @@
 	import { editableVisibility, visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import RelationForm from '#lib/components/RelationForm.svelte';
+	import DeleteForm from '#lib/components/DeleteForm.svelte';
 	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
 	import { readRelationForm, shownValues } from '#lib/form-values.ts';
 	import { draftKey as keyFor } from '#lib/local-drafts.ts';
@@ -68,9 +69,13 @@
 					{/snippet}
 				</LocalDraftGate>
 			{/key}
-			<form method="post" action="?/delete&fiche={data.returnEntryId}" class="delete">
-				<button>Supprimer la Relation</button>
-			</form>
+			<p class="delete">
+				<DeleteForm
+					action="?/delete&fiche={data.returnEntryId}"
+					label="Supprimer la Relation"
+					question="Supprimer la Relation « {data.relation.label} » entre {data.relation.from.name} et {data.relation.to.name} ?"
+				/>
+			</p>
 		</div>
 		{#if conflict}
 			{@const theirs = conflict.theirs}

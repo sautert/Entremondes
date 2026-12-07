@@ -1,8 +1,9 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { gateway } from '#lib/server/app.ts';
 import { submitRestoreForm } from '#lib/server/restore-form.ts';
 import { requireAccount } from '#lib/server/session.ts';
 import { renderShownText } from '#lib/server/shown-text.ts';
+import { withDeletedNotice } from '#lib/trash.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** La Relation dont l'historique est ouvert sur la page (`?historique=`), s'il y en a une. */
@@ -30,6 +31,11 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
 };
 
 export const actions: Actions = {
+	supprimer: ({ locals, params }) => {
+		const account = requireAccount(locals);
+		if ('problem' in gateway.deleteEntry(account, params.worldId, params.entryId)) error(404, 'Introuvable');
+		redirect(303, withDeletedNotice(`/mondes/${params.worldId}/fiches`, { sort: 'entry', id: params.entryId }));
+	},
 	restaurerRelation: ({ request, locals, params, url }) => {
 		const account = requireAccount(locals);
 		const relationId = relationInHistory(url) ?? '';

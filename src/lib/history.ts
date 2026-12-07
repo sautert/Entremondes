@@ -30,6 +30,10 @@ export function natureLabel(nature: RevisionNature): string | null {
 			return 'restauration';
 		case 'narrowing':
 			return 'passages resserrés';
+		case 'deletion':
+			return 'suppression';
+		case 'recovery':
+			return 'retour de la Corbeille';
 	}
 }
 

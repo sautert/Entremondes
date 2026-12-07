@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AccountBar from '#lib/components/AccountBar.svelte';
 	import SearchBox from '#lib/components/SearchBox.svelte';
+	import DeletedNotice from '#lib/components/DeletedNotice.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -25,12 +26,15 @@
 		<a href="/mondes/{data.world.id}/fiches">Fiches</a>
 		<a href="/mondes/{data.world.id}/notes">Notes</a>
 		<a href="/mondes/{data.world.id}/membres">Membres</a>
+		{#if data.world.isGameMaster}<a href="/mondes/{data.world.id}/corbeille">Corbeille</a>{/if}
 	</nav>
 	<SearchBox worldId={data.world.id} />
 	{#if data.account}<AccountBar account={data.account} />{/if}
 </header>
 
 {@render children()}
+
+<DeletedNotice worldId={data.world.id} />
 
 <style>
 	header {

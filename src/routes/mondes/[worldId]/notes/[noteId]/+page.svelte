@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDate } from '#lib/dates.ts';
 	import { visibilityLabel } from '#lib/visibility.ts';
+	import DeleteForm from '#lib/components/DeleteForm.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -15,6 +16,7 @@
 			<time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time>
 			· <a href="/mondes/{data.world.id}/notes/{data.note.id}/modifier">Modifier</a>
 			· <a href="/mondes/{data.world.id}/notes/{data.note.id}/historique">Historique</a>
+			· <DeleteForm action="?/supprimer" label="Supprimer" question="Supprimer la Note « {data.note.title} » ?" />
 		</p>
 		<p class="visibility">
 			Visible par&nbsp;: {visibilityLabel(data.note.visibility, data.note.author, data.world.myMemberId)}
