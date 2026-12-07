@@ -13,7 +13,7 @@
 		<p>Connecté sous le nom de {data.currentName}. <a href="/">Mes Mondes</a></p>
 	{/if}
 
-	{#if data.refusal === 'invitation'}
+	{#if data.refusal === 'invite-required'}
 		<p class="problem" role="alert">
 			Il faut une Invitation pour ouvrir un compte. Demande le lien au MJ de ton Monde, puis
 			ouvre-le avant de te connecter.

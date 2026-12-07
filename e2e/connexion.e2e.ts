@@ -21,7 +21,7 @@ test('on reste connecté en rouvrant le navigateur, puis on se déconnecte', asy
 test("la page de connexion explique le refus d'ouvrir un compte sans Invitation", async ({
 	page
 }) => {
-	await page.goto('/connexion?error=invitation_required');
+	await page.goto('/connexion?error=invite_required');
 
 	await expect(page.getByRole('alert')).toContainText(
 		'Il faut une Invitation pour ouvrir un compte'

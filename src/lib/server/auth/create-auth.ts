@@ -26,7 +26,7 @@ export interface AuthOptions {
 }
 
 /** Le refus d'ouvrir un compte sans Invitation, tel que la page de connexion le reçoit. */
-export const invitationRequired = 'invitation_required';
+export const inviteRequired = 'invite_required';
 
 export function createAuth({
 	db,
@@ -75,9 +75,9 @@ export function createAuth({
 					where: [{ field: 'providerId', value: 'discord' }]
 				});
 				if (discordAccounts === 0) return;
-				const invitation = (await getOAuthState())?.invitation;
-				if (typeof invitation === 'string' && isValidInvite(invitation)) return;
-				return { error: invitationRequired };
+				const invite = (await getOAuthState())?.invite;
+				if (typeof invite === 'string' && isValidInvite(invite)) return;
+				return { error: inviteRequired };
 			}
 		},
 		plugins: [testLogin({ enabled: testLoginEnabled, origin }), ...runtimePlugins]

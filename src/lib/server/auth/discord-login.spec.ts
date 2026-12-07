@@ -80,14 +80,14 @@ function setUp() {
 	 */
 	async function signInWithDiscord(
 		code: string,
-		options: { invitation?: string; returnTo?: string } = {}
+		options: { invite?: string; returnTo?: string } = {}
 	) {
 		const started = await auth.api.signInSocial({
 			body: {
 				provider: 'discord',
 				callbackURL: options.returnTo ?? '/',
 				errorCallbackURL: '/connexion',
-				additionalData: options.invitation ? { invitation: options.invitation } : undefined
+				additionalData: options.invite ? { invite: options.invite } : undefined
 			},
 			headers: new Headers({ host: 'localhost:5173' }),
 			asResponse: true
@@ -142,7 +142,7 @@ describe('la connexion Discord', () => {
 		expect(session).toBeNull();
 		const back = new URL(location!, origin);
 		expect(back.pathname).toBe('/connexion');
-		expect(back.searchParams.get('error')).toBe('invitation_required');
+		expect(back.searchParams.get('error')).toBe('invite_required');
 	});
 
 	it("l'Invitation déposée avant Discord survit à l'aller-retour : la personne invitée arrive dans le Monde pour choisir son Nom de Membre", async () => {
@@ -153,16 +153,16 @@ describe('la connexion Discord', () => {
 			memberName: 'Camille'
 		});
 		if ('problem' in created) throw new Error(created.problem);
-		const invitation = gateway.viewInvite(camille, created.id)!;
+		const invite = gateway.viewInvite(camille, created.id)!;
 
 		const { session, location } = await signInWithDiscord('lea', {
-			invitation,
-			returnTo: `/invitation/${invitation}`
+			invite,
+			returnTo: `/invitation/${invite}`
 		});
 
-		expect(location).toBe(`/invitation/${invitation}`);
+		expect(location).toBe(`/invitation/${invite}`);
 		expect(session?.user.name).toBe('Léa');
-		expect(gateway.openInvite(session!.user, invitation)).toEqual({
+		expect(gateway.openInvite(session!.user, invite)).toEqual({
 			worldId: created.id,
 			worldName: 'La Marche Grise',
 			alreadyMember: false
@@ -180,13 +180,13 @@ describe('la connexion Discord', () => {
 		const replaced = gateway.viewInvite(camille, created.id)!;
 		gateway.replaceInvite(camille, created.id);
 
-		for (const invitation of ['inconnue', replaced]) {
+		for (const invite of ['inconnue', replaced]) {
 			const { session, location } = await signInWithDiscord('lea', {
-				invitation
+				invite
 			});
 
 			expect(session).toBeNull();
-			expect(new URL(location!, origin).searchParams.get('error')).toBe('invitation_required');
+			expect(new URL(location!, origin).searchParams.get('error')).toBe('invite_required');
 		}
 	});
 

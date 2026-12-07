@@ -36,6 +36,6 @@ export const auth = createAuth({
 	secret: BETTER_AUTH_SECRET,
 	testLoginEnabled: testLoginConfig.enabled,
 	discord,
-	isValidInvite: (inviteToken) => gateway.isValidInvite(inviteToken),
+	isValidInvite: gateway.isValidInvite,
 	runtimePlugins: [sveltekitCookies(getRequestEvent)]
 });

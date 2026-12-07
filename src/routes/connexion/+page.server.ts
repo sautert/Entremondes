@@ -1,12 +1,12 @@
 import { error, redirect } from '@sveltejs/kit';
-import { invitationRequired } from '#lib/server/auth/create-auth.ts';
+import { inviteRequired } from '#lib/server/auth/create-auth.ts';
 import { isTestLoginAvailable, isTestPersona, testPersonas } from '#lib/server/auth/test-login.ts';
 import { auth, discordLoginEnabled, testLoginConfig } from '#lib/server/app.ts';
 import { safeReturnPath } from '#lib/server/session.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Le jeton de l'Invitation vers laquelle la connexion ramène, s'il y en a une. */
-function invitationIn(returnTo: string) {
+function inviteTokenIn(returnTo: string) {
 	return /^\/invitation\/([^/?#]+)$/.exec(returnTo)?.[1];
 }
 
@@ -20,7 +20,7 @@ export const load: PageServerLoad = ({ request, locals, url, getClientAddress })
 		currentName: locals.user?.name ?? null,
 		returnTo: safeReturnPath(url.searchParams.get('suite')),
 		discord: discordLoginEnabled,
-		refusal: refusal === null ? null : refusal === invitationRequired ? 'invitation' : 'other',
+		refusal: refusal === null ? null : refusal === inviteRequired ? 'invite-required' : 'other',
 		testPersonas: available
 			? Object.entries(testPersonas).map(([key, { name }]) => ({ key, name }))
 			: []
@@ -35,13 +35,13 @@ export const actions: Actions = {
 	discord: async ({ request }) => {
 		if (!discordLoginEnabled) error(404);
 		const returnTo = safeReturnPath((await request.formData()).get('suite'));
-		const invitation = invitationIn(returnTo);
+		const invite = inviteTokenIn(returnTo);
 		const { url } = await auth.api.signInSocial({
 			body: {
 				provider: 'discord',
 				callbackURL: returnTo,
 				errorCallbackURL: `/connexion?suite=${encodeURIComponent(returnTo)}`,
-				additionalData: invitation ? { invitation } : undefined
+				additionalData: invite ? { invite } : undefined
 			},
 			headers: request.headers
 		});
