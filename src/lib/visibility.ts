@@ -32,7 +32,7 @@ export interface ShownVisibility {
 }
 
 /** « moi » pour le lecteur lui-même, son Nom de Membre pour un autre. */
-function nameFor(member: MemberRef, meId: string) {
+export function nameFor(member: MemberRef, meId: string) {
 	return member.id === meId ? 'moi' : member.name;
 }
 

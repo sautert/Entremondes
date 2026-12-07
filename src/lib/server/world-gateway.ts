@@ -11,7 +11,7 @@ import {
 	type ShownVisibility,
 	type Visibility
 } from '../visibility.ts';
-import { canSee, type Reader } from './visibility-rule.ts';
+import { canSee, type Reader } from '../visibility-rule.ts';
 
 /** Un compte connecté, résolu depuis la session. */
 export interface Account {

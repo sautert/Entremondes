@@ -1,6 +1,7 @@
-import type { Visibility } from '../visibility.ts';
+import type { Visibility } from './visibility.ts';
 
-// La règle de Visibilité (spec, module 3) : pure, sans base, utilisée par la porte.
+// La règle de Visibilité (spec, module 3) : pure, sans base. La porte l'applique ; le
+// navigateur s'en sert seulement pour avertir avant qu'un Membre ne s'exclue.
 
 /** Le lecteur, tel que la règle le voit. */
 export interface Reader {

@@ -92,3 +92,24 @@ test("s'exclure d'une Fiche demande de confirmer l'avertissement, puis mène à 
 	await expect(page.getByRole('list', { name: 'Fiches' })).toHaveCount(0);
 	expect((await page.goto(entryUrl))?.status()).toBe(404);
 });
+
+test("modifier une Fiche invisible avec un nouveau Type donne une 404 et n'ajoute aucun Type", async ({ page }) => {
+	await signInAs(page, 'Camille');
+	await page.getByLabel('Nom du Monde').fill('Le Gué Sombre');
+	await page.getByRole('button', { name: 'Créer le Monde' }).click();
+	const worldUrl = page.url();
+	const invite = await page.getByLabel('Invitation').inputValue();
+	await join(page, invite, 'Tom');
+	await join(page, invite, 'Léa');
+	const secretUrl = await createEntry(page, worldUrl, 'Secret-7Q2X', 'moi et le MJ');
+
+	await signInAs(page, 'Tom');
+	await page.goto(`${worldUrl}/fiches`);
+	const response = await page.request.post(`${secretUrl}/modifier`, {
+		form: { name: 'x', kindId: 'nouveau', newKind: 'Type-9K4P', text: '{"type":"doc"}' },
+		headers: { origin: new URL(worldUrl).origin }
+	});
+	expect(response.status()).toBe(404);
+	await page.goto(`${worldUrl}/fiches`);
+	await expect(page.getByLabel('Type').locator('option', { hasText: 'Type-9K4P' })).toHaveCount(0);
+});

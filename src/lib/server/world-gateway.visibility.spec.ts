@@ -262,8 +262,9 @@ describe('tests de fuite : page de Fiche, liste et compteurs', () => {
 		expect(seen.counts).toEqual({ total: 1, byKind: { [world.personnage.id]: 1 } });
 	});
 
+	const allowed = { tom: 'le Membre choisi', lea: "l'Auteure", camille: 'la MJ' } as const;
 	for (const who of ['tom', 'lea', 'camille'] as const) {
-		it(`${who === 'tom' ? 'le Membre choisi' : who === 'lea' ? "l'Auteure" : 'la MJ'} voit la Fiche, dans la liste et les compteurs`, () => {
+		it(`${allowed[who]} voit la Fiche, dans la liste et les compteurs`, () => {
 			const world = givenSecretForTom();
 			const seen = everythingSeenBy(world, who);
 

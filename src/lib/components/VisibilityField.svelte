@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { WorldMember } from '#lib/server/world-gateway.ts';
-	import type { MemberRef, Visibility } from '#lib/visibility.ts';
+	import { nameFor, type MemberRef, type Visibility } from '#lib/visibility.ts';
+	import { canSee } from '#lib/visibility-rule.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {
@@ -20,15 +21,16 @@
 	let chosen = $state(start.memberIds);
 
 	const me = $derived(members.find((m) => m.isMe));
-	const authorName = $derived(author.id === me?.id ? 'moi' : author.name);
+	const authorName = $derived(nameFor(author, me?.id ?? ''));
 	/** On peut choisir tout Membre, sauf l'Auteur (toujours inclus) et le MJ (qui voit tout). */
 	const choosable = $derived(members.filter((m) => m.id !== author.id && !m.isGameMaster));
 	/** Avec ce choix, le Membre qui écrit ne verrait plus l'élément. */
 	const excludesMe = $derived(
 		!!me &&
-			!me.isGameMaster &&
-			me.id !== author.id &&
-			(level === 'author_and_gm' || (level === 'chosen_members' && !chosen.includes(me.id)))
+			!canSee(
+				{ memberId: me.id, isGameMaster: me.isGameMaster, removed: false },
+				{ authorId: author.id, visibility: { level, memberIds: level === 'chosen_members' ? chosen : [] } }
+			)
 	);
 </script>
 
