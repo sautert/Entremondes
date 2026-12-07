@@ -1,27 +1,204 @@
 <script lang="ts">
 	import { Editor, type JSONContent } from '@tiptap/core';
-	import { onMount } from 'svelte';
-	import { textExtensions } from '#lib/text/extensions.ts';
+	import type { Node as PmNode } from '@tiptap/pm/model';
+	import { onMount, tick } from 'svelte';
+	import type { WorldMember } from '#lib/server/world-gateway.ts';
+	import { RestrictedPassage, restrictedPassageType, textExtensions } from '#lib/text/extensions.ts';
+	import {
+		allowedPassageMembers,
+		passageAuthor,
+		passageLabel,
+		type PassageAttrs,
+		wrapInPassage,
+		liftPassage,
+		restrictableRange
+	} from '#lib/text/passage-editing.ts';
+	import { canSee } from '#lib/visibility-rule.ts';
+	import type { Author, Visibility } from '#lib/visibility.ts';
 
 	/**
 	 * L'éditeur du texte (Tiptap 3). Le texte, en JSON ProseMirror, part dans le champ
-	 * caché `name` du formulaire qui l'entoure.
+	 * caché `name` du formulaire qui l'entoure. Une sélection se restreint par la bulle
+	 * « Restreindre » ; l'étiquette d'un passage en modifie ou en lève la restriction.
 	 */
-	let { name, label, content }: { name: string; label: string; content: JSONContent } = $props();
+	interface Props {
+		name: string;
+		label: string;
+		content: JSONContent;
+		/** Les Membres du Monde, pour nommer et choisir qui voit un passage. */
+		members: WorldMember[];
+		/** L'Auteur et la Visibilité du texte : aucun passage n'est proposé plus large. */
+		textAuthor: Author;
+		textVisibility: Visibility;
+	}
+
+	let { name, label, content, members, textAuthor, textVisibility }: Props = $props();
 
 	let element: HTMLDivElement;
+	let container: HTMLDivElement;
 	let editor = $state<Editor>();
 	let value = $state('');
 	/** Change à chaque transaction, pour que la barre d'outils suive la sélection. */
 	let transactionCount = $state(0);
+	let focused = $state(false);
+
+	const me = $derived(members.find((m) => m.isMe)!);
+
+	/** Le choix de Visibilité ouvert : pour restreindre la sélection, ou pour un passage. */
+	type Chooser =
+		| { mode: 'new'; from: number; to: number; top: number; left: number }
+		| { mode: 'edit'; pos: number; authorId: string; top: number; left: number };
+	let chooser = $state<Chooser | null>(null);
+	let chosenIds = $state<string[]>([]);
+	let confirmSelfExclusion = $state(false);
+	let chooserElement = $state<HTMLDivElement>();
+
+	/** Les Membres qu'un passage de cet Auteur peut citer : jamais plus large que le texte. */
+	function allowedFor(authorId: string) {
+		return allowedPassageMembers(members, authorId, textAuthor.id, textVisibility);
+	}
+
+	/** Où placer, sous un point de l'éditeur, la bulle ou le choix. */
+	function placeAt(pos: number) {
+		const coords = editor!.view.coordsAtPos(pos);
+		const box = container.getBoundingClientRect();
+		return { top: coords.bottom - box.top + 4, left: Math.max(0, coords.left - box.left) };
+	}
+
+	/** La bulle « Restreindre » : sur une sélection de blocs hors de tout passage. */
+	const bubble = $derived.by(() => {
+		void transactionCount;
+		if (!editor || !focused || chooser) return null;
+		const range = restrictableRange(editor.state);
+		return range && placeAt(editor.state.selection.from);
+	});
+
+	async function openNew() {
+		if (!editor) return;
+		const range = restrictableRange(editor.state);
+		if (!range) return;
+		chosenIds = [];
+		chooser = { mode: 'new', ...range, ...placeAt(editor.state.selection.from) };
+		await tick();
+		chooserElement?.querySelector<HTMLElement>('button')?.focus();
+	}
+
+	async function openEdit(pos: number, node: PmNode) {
+		chosenIds = node.attrs.visibility === 'chosen_members' ? [...node.attrs.memberIds] : [];
+		confirmSelfExclusion = false;
+		chooser = { mode: 'edit', pos, authorId: node.attrs.authorId, ...placeAt(pos + 1) };
+		await tick();
+		chooserElement?.querySelector<HTMLElement>('input:not([disabled]), button')?.focus();
+	}
+
+	function close() {
+		chooser = null;
+		editor?.commands.focus();
+	}
+
+	function restrict(visibility: Visibility) {
+		if (!editor || chooser?.mode !== 'new') return;
+		wrapInPassage(editor, chooser, { authorId: me.id, visibility });
+		close();
+	}
+
+	/** Les Membres choisis, ou « l'Auteur et le MJ » sans personne de plus. */
+	function chosenVisibility(): Visibility {
+		return chosenIds.length
+			? { level: 'chosen_members', memberIds: chosenIds }
+			: { level: 'author_and_gm', memberIds: [] };
+	}
+
+	/** Avec ce choix, le Membre qui écrit ne verrait plus le passage qu'il modifie. */
+	const excludesMe = $derived(
+		chooser?.mode === 'edit' &&
+			!canSee(
+				{ memberId: me.id, isGameMaster: me.isGameMaster, removed: false },
+				{ authorId: chooser.authorId, visibility: chosenVisibility() }
+			)
+	);
+
+	function apply() {
+		if (!editor || chooser?.mode !== 'edit') return;
+		const { pos } = chooser;
+		const { level, memberIds } = chosenVisibility();
+		editor
+			.chain()
+			.command(({ tr }) => {
+				tr.setNodeMarkup(pos, undefined, { ...tr.doc.nodeAt(pos)!.attrs, visibility: level, memberIds });
+				return true;
+			})
+			.run();
+		close();
+	}
+
+	function lift() {
+		if (!editor || chooser?.mode !== 'edit') return;
+		liftPassage(editor, chooser.pos);
+		close();
+	}
+
+	function onChooserKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			close();
+		}
+	}
+
+	function onWindowPointerDown(event: PointerEvent) {
+		if (chooser && chooserElement && !chooserElement.contains(event.target as Node)) chooser = null;
+	}
+
+	/** Le nœud « Passage restreint » de l'éditeur : son étiquette ouvre le choix de Visibilité. */
+	const EditablePassage = RestrictedPassage.extend({
+		addNodeView() {
+			return ({ node, getPos }) => {
+				let current = node;
+				const dom = document.createElement('section');
+				dom.className = 'restricted-passage';
+				const tag = document.createElement('button');
+				tag.type = 'button';
+				tag.className = 'passage-label';
+				tag.contentEditable = 'false';
+				const contentDOM = document.createElement('div');
+				contentDOM.className = 'passage-content';
+				dom.append(tag, contentDOM);
+				const paint = () => {
+					const text = passageLabel(members, current.attrs as PassageAttrs, me.id);
+					tag.textContent = `🔒 ${text}`;
+					tag.setAttribute('aria-label', `Passage restreint : ${text}. Modifier la restriction`);
+				};
+				paint();
+				tag.addEventListener('mousedown', (event) => event.preventDefault());
+				tag.addEventListener('click', () => {
+					const pos = getPos();
+					if (typeof pos === 'number') openEdit(pos, current);
+				});
+				return {
+					dom,
+					contentDOM,
+					update(updated) {
+						if (updated.type.name !== restrictedPassageType) return false;
+						current = updated;
+						paint();
+						return true;
+					},
+					stopEvent: (event) => tag.contains(event.target as Node),
+					ignoreMutation: (mutation) => tag.contains(mutation.target)
+				};
+			};
+		}
+	});
 
 	onMount(() => {
 		const created = new Editor({
 			element,
-			extensions: textExtensions,
+			extensions: textExtensions.map((e) => (e === RestrictedPassage ? EditablePassage : e)),
 			content,
 			editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
 			onTransaction: () => transactionCount++,
+			onFocus: () => (focused = true),
+			onBlur: () => (focused = false),
 			onUpdate: ({ editor }) => (value = JSON.stringify(editor.getJSON()))
 		});
 		value = JSON.stringify(created.getJSON());
@@ -44,9 +221,12 @@
 		void transactionCount;
 		return editor?.isActive(mark) ?? false;
 	}
+
 </script>
 
-<div class="text-editor">
+<svelte:window onpointerdown={onWindowPointerDown} />
+
+<div class="text-editor" bind:this={container}>
 	<div role="toolbar" aria-label="Mise en forme">
 		{#each tools as tool (tool.mark)}
 			<button
@@ -59,10 +239,88 @@
 	</div>
 	<div class="content" bind:this={element}></div>
 	<input type="hidden" {name} {value} />
+
+	{#if bubble}
+		<button
+			type="button"
+			class="bubble"
+			style:top="{bubble.top}px"
+			style:left="{bubble.left}px"
+			onmousedown={(event) => event.preventDefault()}
+			onclick={openNew}>🔒 Restreindre</button
+		>
+	{/if}
+
+	{#if chooser}
+		{@const author = chooser.mode === 'new' ? me : passageAuthor(members, chooser.authorId)}
+		{@const allowed = allowedFor(author.id)}
+		<div
+			class="chooser"
+			role="dialog"
+			aria-label="Qui peut voir ce passage ?"
+			tabindex="-1"
+			style:top="{chooser.top}px"
+			style:left="{chooser.left}px"
+			bind:this={chooserElement}
+			onkeydown={onChooserKeydown}
+		>
+			<p class="title">Qui peut voir ce passage ?</p>
+			{#if chooser.mode === 'new'}
+				<ul class="quick">
+					<li>
+						<button type="button" onclick={() => restrict({ level: 'author_and_gm', memberIds: [] })}>
+							{passageLabel(members, { authorId: me.id, visibility: 'author_and_gm', memberIds: [] }, me.id)}
+						</button>
+					</li>
+					{#each allowed as member (member.id)}
+						<li>
+							<button type="button" onclick={() => restrict({ level: 'chosen_members', memberIds: [member.id] })}>
+								{passageLabel(members, { authorId: me.id, visibility: 'chosen_members', memberIds: [member.id] }, me.id)}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if allowed.length}
+				<fieldset>
+					<legend>{chooser.mode === 'new' ? 'Plusieurs Membres…' : 'Membres choisis et le MJ'}</legend>
+					{#if !author.isGameMaster}
+						<label><input type="checkbox" checked disabled /> {author.id === me.id ? 'moi' : author.name} (Auteur)</label>
+					{/if}
+					{#each allowed as member (member.id)}
+						<label>
+							<input type="checkbox" value={member.id} bind:group={chosenIds} />
+							{member.isMe ? `moi (${member.name})` : member.name}
+						</label>
+					{/each}
+				</fieldset>
+			{/if}
+			{#if chooser.mode === 'new'}
+				{#if allowed.length}
+					<button type="button" disabled={!chosenIds.length} onclick={() => restrict(chosenVisibility())}>
+						Restreindre à ces Membres
+					</button>
+				{/if}
+			{:else}
+				{#if excludesMe}
+					<div class="warning" role="alert">
+						<p>Attention : avec ce choix, tu ne verras plus ce passage.</p>
+						<label><input type="checkbox" bind:checked={confirmSelfExclusion} /> Je comprends, je confirme</label>
+					</div>
+				{/if}
+				<div class="actions">
+					<button type="button" disabled={excludesMe && !confirmSelfExclusion} onclick={apply}>Appliquer</button>
+					<button type="button" onclick={lift}>Lever la restriction</button>
+				</div>
+			{/if}
+			<button type="button" class="cancel" onclick={close}>Annuler</button>
+		</div>
+	{/if}
 </div>
 
 <style>
 	.text-editor {
+		position: relative;
 		border: 1px solid #bbb;
 		border-radius: 4px;
 	}
@@ -80,5 +338,59 @@
 		min-height: 12rem;
 		padding: 0.5rem 0.75rem;
 		outline: none;
+	}
+	.content :global(.restricted-passage) {
+		margin: 0.5rem 0;
+		padding: 0.25rem 0.5rem;
+		border-left: 3px solid #8a5cc2;
+		background: #f6f1fb;
+	}
+	.content :global(.passage-label) {
+		font-size: 0.85em;
+		border: none;
+		background: none;
+		padding: 0;
+		color: #5b3a85;
+		cursor: pointer;
+	}
+	.bubble,
+	.chooser {
+		position: absolute;
+		z-index: 1;
+		background: white;
+		border: 1px solid #bbb;
+		border-radius: 4px;
+		box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+	}
+	.chooser {
+		display: grid;
+		gap: 0.5rem;
+		padding: 0.5rem;
+		min-width: 14rem;
+	}
+	.chooser .title {
+		margin: 0;
+		font-weight: bold;
+	}
+	.quick {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.25rem;
+	}
+	fieldset {
+		display: grid;
+		gap: 0.25rem;
+		border: 1px solid #ddd;
+		border-radius: 4px;
+	}
+	.actions {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.warning p {
+		margin: 0 0 0.25rem;
+		color: #b00020;
 	}
 </style>

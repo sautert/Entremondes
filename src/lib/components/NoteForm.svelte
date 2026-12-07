@@ -32,7 +32,14 @@
 
 	<div class="field">
 		<span aria-hidden="true">Texte</span>
-		<TextEditor name="text" label="Texte" content={start.text} />
+		<TextEditor
+			name="text"
+			label="Texte"
+			content={start.text}
+			{members}
+			textAuthor={author}
+			textVisibility={start.visibility}
+		/>
 	</div>
 
 	<VisibilityField {members} {author} initial={start.visibility} item="la Note" />

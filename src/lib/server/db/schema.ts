@@ -79,8 +79,11 @@ export const entry = sqliteTable(
 	(t) => [index('entry_world_id_idx').on(t.worldId)]
 );
 
-/** La nature d'une Version : ce qui l'a créée. */
-export type RevisionNature = 'save';
+/**
+ * La nature d'une Version : ce qui l'a créée. `narrowing` : les passages plus larges que
+ * le texte, resserrés par intersection juste après l'enregistrement qui l'a restreint.
+ */
+export type RevisionNature = 'save' | 'narrowing';
 
 /** Une Version de Fiche : un état complet et immuable, fixé par un enregistrement. */
 export const entryRevision = sqliteTable(
@@ -156,6 +159,35 @@ export const noteRevision = sqliteTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('note_revision_note_id_idx').on(t.noteId)]
+);
+
+/**
+ * Un segment courant d'un texte (ADR 0004), dérivé de la Version courante d'une Fiche ou
+ * d'une Note : le texte hors passage, ou un Passage restreint, avec sa Visibilité. Les
+ * segments sont remplacés à chaque nouvelle Version ; la recherche et les Mentions s'en servent.
+ */
+export const textSegment = sqliteTable(
+	'text_segment',
+	{
+		id: text('id').primaryKey(),
+		worldId: text('world_id')
+			.notNull()
+			.references(() => world.id),
+		/** Le texte d'une Fiche, ou (`noteId`) d'une Note. */
+		entryId: text('entry_id').references(() => entry.id),
+		noteId: text('note_id').references(() => note.id),
+		/** Le passage, ou `null` pour le texte hors passage. */
+		passageId: text('passage_id'),
+		/** L'Auteur du segment : celui du texte, ou celui du passage. */
+		authorId: text('author_id')
+			.notNull()
+			.references(() => member.id),
+		visibility: text('visibility').$type<VisibilityLevel>().notNull(),
+		chosenMemberIds: text('chosen_member_ids', { mode: 'json' }).$type<string[]>().notNull(),
+		/** Le texte brut du segment. */
+		plainText: text('plain_text').notNull()
+	},
+	(t) => [index('text_segment_entry_id_idx').on(t.entryId), index('text_segment_note_id_idx').on(t.noteId)]
 );
 
 export * from './auth.schema.ts';

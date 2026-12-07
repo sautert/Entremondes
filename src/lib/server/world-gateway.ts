@@ -1,9 +1,18 @@
 import { and, asc, desc, eq, isNull, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
-import { entry, entryRevision, kind, member, note, noteRevision, user, world } from './db/schema.ts';
+import { entry, entryRevision, kind, member, note, noteRevision, textSegment, user, world } from './db/schema.ts';
 import { randomId } from './random-id.ts';
-import { normalizeText } from './text-model.ts';
-import type { TextDocument } from '../text/document.ts';
+import {
+	filterText,
+	mergeSubmittedText,
+	narrowPassages,
+	normalizeText,
+	passagesOf,
+	segmentsOf,
+	type Passage,
+	type SubmittedPassage
+} from './text-model.ts';
+import { emptyText, type TextDocument } from '../text/document.ts';
 import {
 	defaultVisibility,
 	isVisibilityLevel,
@@ -93,12 +102,23 @@ export type SaveEntryResult =
 	| { entryId: string; revisionId: string }
 	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | EntryProblem };
 
+/** Un Passage restreint que le lecteur voit, avec de quoi dire sa Visibilité (« Léa et le MJ »). */
+export interface ShownPassage {
+	id: string;
+	/** L'Auteur du passage : celui qui l'a créé. */
+	author: Author;
+	visibility: ShownVisibility;
+}
+
 export interface OpenedEntry {
 	id: string;
 	name: string;
 	kind: Kind;
 	aliases: string[];
+	/** Le texte tel que le lecteur le voit : sans aucune trace des passages qu'il ne voit pas. */
 	text: TextDocument;
+	/** Les passages du texte que le lecteur voit, dans l'ordre. */
+	passages: ShownPassage[];
 	/** La Version ouverte (la Version courante). */
 	revisionId: string;
 	/** L'Auteur, à qui la Visibilité est relative. */
@@ -127,7 +147,10 @@ export type SaveNoteResult =
 export interface OpenedNote {
 	id: string;
 	title: string;
+	/** Le texte tel que le lecteur le voit : sans aucune trace des passages qu'il ne voit pas. */
 	text: TextDocument;
+	/** Les passages du texte que le lecteur voit, dans l'ordre. */
+	passages: ShownPassage[];
 	/** La date de la Note : celle de sa création. */
 	createdAt: Date;
 	/** La Version ouverte (la Version courante). */
@@ -309,20 +332,90 @@ export function createWorldGateway(db: Db) {
 	}
 
 	/**
+	 * La Visibilité envoyée pour un passage : un niveau restreint (lever la restriction,
+	 * c'est retirer le passage), relatif à l'Auteur du passage.
+	 */
+	function checkPassageVisibility(worldId: string, { visibility }: SubmittedPassage, authorId: string) {
+		if (visibility.level === 'world' || !isVisibilityLevel(visibility.level)) return null;
+		const memberIds = Array.isArray(visibility.memberIds) ? visibility.memberIds.map(String) : [];
+		return checkVisibility(worldId, authorId, { level: visibility.level, memberIds });
+	}
+
+	/**
 	 * Vérifie le texte et la Visibilité envoyés pour une Fiche ou une Note d'Auteur
-	 * `authorId` ; sans Visibilité envoyée, l'élément garde `visibility`.
+	 * `authorId` ; sans Visibilité envoyée, l'élément garde `visibility`. Le texte envoyé
+	 * remplace `stored` tel que `saver` le voit : les passages qu'il ne voit pas sont
+	 * réinjectés, et un envoi qui toucherait à l'un d'eux est « introuvable » (ADR 0004).
 	 */
 	function checkTextAndVisibility(
 		worldId: string,
 		authorId: string,
 		visibility: Visibility,
-		input: { text: unknown; visibility?: Visibility }
-	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' } {
-		const text = normalizeText(input.text);
-		if (!text) return { problem: 'invalid-text' };
+		input: { text: unknown; visibility?: Visibility },
+		saver: Reader,
+		stored: TextDocument = emptyText()
+	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' | 'not-found' } {
+		const submitted = normalizeText(input.text);
+		if (!submitted) return { problem: 'invalid-text' };
+		const merged = mergeSubmittedText(
+			stored,
+			submitted,
+			(passage) => canSee(saver, passage),
+			saver.memberId,
+			(passage, passageAuthorId) => checkPassageVisibility(worldId, passage, passageAuthorId)
+		);
+		if ('problem' in merged) return { problem: merged.problem === 'hidden-passage' ? 'not-found' : 'invalid-text' };
 		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
 		if (!checkedVisibility) return { problem: 'invalid-visibility' };
-		return { text, visibility: checkedVisibility };
+		return { text: merged.text, visibility: checkedVisibility };
+	}
+
+	/**
+	 * Le texte de la nouvelle Version, et, si des passages sont plus larges que le texte, le
+	 * texte resserré de la Version « resserrement » qui la suit.
+	 */
+	function revisionTexts(text: TextDocument, authorId: string, visibility: Visibility) {
+		const narrowed = narrowPassages(text, authorId, visibility);
+		return narrowed ? [{ nature: 'save' as const, text }, { nature: 'narrowing' as const, text: narrowed }] : [{ nature: 'save' as const, text }];
+	}
+
+	/** Remplace les segments courants d'un texte par ceux de sa nouvelle Version courante. */
+	function replaceSegments(
+		tx: Tx,
+		worldId: string,
+		owner: { entryId: string } | { noteId: string },
+		text: TextDocument,
+		authorId: string,
+		visibility: Visibility
+	) {
+		tx.delete(textSegment)
+			.where('entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId))
+			.run();
+		tx.insert(textSegment)
+			.values(
+				segmentsOf(text, authorId, visibility).map((segment) => ({
+					id: randomId(),
+					worldId,
+					...owner,
+					passageId: segment.passageId,
+					authorId: segment.authorId,
+					visibility: segment.visibility.level,
+					chosenMemberIds: segment.visibility.memberIds,
+					plainText: segment.plainText
+				}))
+			)
+			.run();
+	}
+
+	/** Le texte tel que le lecteur le voit, et les passages qu'il y voit, nommés. */
+	function shownText(reader: Reader, worldId: string, text: TextDocument) {
+		const sees = (passage: Passage) => canSee(reader, passage);
+		return {
+			text: filterText(text, sees),
+			passages: passagesOf(text)
+				.filter(sees)
+				.map(({ id, authorId, visibility }) => ({ id, ...shownVisibility(worldId, authorId, visibility) }))
+		};
 	}
 
 	/**
@@ -333,8 +426,12 @@ export function createWorldGateway(db: Db) {
 		worldId: string,
 		authorId: string,
 		visibility: Visibility,
-		input: EntryInput
-	): (Omit<EntryInput, 'text'> & { text: TextDocument; visibility: Visibility }) | { problem: EntryProblem } {
+		input: EntryInput,
+		saver: Reader,
+		stored?: TextDocument
+	):
+		| (Omit<EntryInput, 'text'> & { text: TextDocument; visibility: Visibility })
+		| { problem: EntryProblem | 'not-found' } {
 		const name = input.name.trim();
 		if (!name) return { problem: 'entry-name-required' };
 		const kindFound = db
@@ -343,29 +440,46 @@ export function createWorldGateway(db: Db) {
 			.where(and(eq(kind.worldId, worldId), eq(kind.id, input.kindId)))
 			.get();
 		if (!kindFound) return { problem: 'kind-required' };
-		const checked = checkTextAndVisibility(worldId, authorId, visibility, input);
+		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored);
 		if ('problem' in checked) return checked;
 		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), ...checked };
 	}
 
-	type CheckedEntry = Exclude<ReturnType<typeof checkEntryInput>, { problem: EntryProblem }>;
+	type CheckedEntry = Exclude<ReturnType<typeof checkEntryInput>, { problem: unknown }>;
 	type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-	/** Fixe une nouvelle Version de la Fiche, enregistrée par ce Membre, qui devient sa Version courante. */
-	function insertEntryRevision(tx: Tx, entryId: string, memberId: string, { visibility, ...checked }: CheckedEntry) {
-		const id = randomId();
-		tx.insert(entryRevision)
-			.values({
-				id,
-				entryId,
-				authorId: memberId,
-				nature: 'save',
-				...checked,
-				visibility: visibility.level,
-				chosenMemberIds: visibility.memberIds
-			})
-			.run();
+	/**
+	 * Fixe une nouvelle Version de la Fiche d'Auteur `entryAuthorId`, enregistrée par ce
+	 * Membre, qui devient sa Version courante (suivie d'une Version « resserrement » si des
+	 * passages étaient plus larges que le texte) ; ses segments courants suivent.
+	 */
+	function insertEntryRevision(
+		tx: Tx,
+		worldId: string,
+		entryId: string,
+		entryAuthorId: string,
+		memberId: string,
+		{ visibility, text, ...checked }: CheckedEntry
+	) {
+		let id = '';
+		let current = text;
+		for (const revision of revisionTexts(text, entryAuthorId, visibility)) {
+			id = randomId();
+			current = revision.text;
+			tx.insert(entryRevision)
+				.values({
+					id,
+					entryId,
+					authorId: memberId,
+					...checked,
+					...revision,
+					visibility: visibility.level,
+					chosenMemberIds: visibility.memberIds
+				})
+				.run();
+		}
 		tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
+		replaceSegments(tx, worldId, { entryId }, current, entryAuthorId, visibility);
 		return id;
 	}
 
@@ -430,49 +544,64 @@ export function createWorldGateway(db: Db) {
 		worldId: string,
 		authorId: string,
 		visibility: Visibility,
-		input: NoteInput
-	): { title: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem } {
+		input: NoteInput,
+		saver: Reader,
+		stored?: TextDocument
+	): { title: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem | 'not-found' } {
 		const title = input.title.trim();
 		if (!title) return { problem: 'note-title-required' };
-		const checked = checkTextAndVisibility(worldId, authorId, visibility, input);
+		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored);
 		if ('problem' in checked) return checked;
 		return { title, ...checked };
 	}
 
-	type CheckedNote = Exclude<ReturnType<typeof checkNoteInput>, { problem: NoteProblem }>;
+	type CheckedNote = Exclude<ReturnType<typeof checkNoteInput>, { problem: unknown }>;
 
-	/** Fixe une nouvelle Version de la Note, enregistrée par ce Membre, qui devient sa Version courante. */
-	function insertNoteRevision(tx: Tx, noteId: string, memberId: string, { visibility, ...checked }: CheckedNote) {
-		const id = randomId();
-		tx.insert(noteRevision)
-			.values({
-				id,
-				noteId,
-				authorId: memberId,
-				nature: 'save',
-				...checked,
-				visibility: visibility.level,
-				chosenMemberIds: visibility.memberIds
-			})
-			.run();
+	/** Comme pour une Fiche : la nouvelle Version de la Note, un éventuel resserrement, ses segments. */
+	function insertNoteRevision(
+		tx: Tx,
+		worldId: string,
+		noteId: string,
+		noteAuthorId: string,
+		memberId: string,
+		{ visibility, text, ...checked }: CheckedNote
+	) {
+		let id = '';
+		let current = text;
+		for (const revision of revisionTexts(text, noteAuthorId, visibility)) {
+			id = randomId();
+			current = revision.text;
+			tx.insert(noteRevision)
+				.values({
+					id,
+					noteId,
+					authorId: memberId,
+					...checked,
+					...revision,
+					visibility: visibility.level,
+					chosenMemberIds: visibility.memberIds
+				})
+				.run();
+		}
 		tx.update(note).set({ currentRevisionId: id }).where(eq(note.id, noteId)).run();
+		replaceSegments(tx, worldId, { noteId }, current, noteAuthorId, visibility);
 		return id;
 	}
 
 	return {
 		/** Écrit une Note dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
 		createNote(account: Account, worldId: string, input: NoteInput): SaveNoteResult {
-			const author = activeMemberOf(account, worldId);
+			const author = readerOf(account, worldId);
 			if (!author) return { problem: 'not-found' };
-			const checked = checkNoteInput(worldId, author.id, defaultVisibility, input);
+			const checked = checkNoteInput(worldId, author.memberId, defaultVisibility, input, author);
 			if ('problem' in checked) return checked;
 			const noteId = randomId();
 			// Comme pour une Fiche : la Note d'abord, avec une Version courante provisoire.
 			const revisionId = db.transaction((tx) => {
 				tx.insert(note)
-					.values({ id: noteId, worldId, authorId: author.id, currentRevisionId: '', createdAt: new Date() })
+					.values({ id: noteId, worldId, authorId: author.memberId, currentRevisionId: '', createdAt: new Date() })
 					.run();
-				return insertNoteRevision(tx, noteId, author.id, checked);
+				return insertNoteRevision(tx, worldId, noteId, author.memberId, author.memberId, checked);
 			});
 			return { noteId, revisionId };
 		},
@@ -486,11 +615,13 @@ export function createWorldGateway(db: Db) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleNote(saver, worldId, noteId);
 			if (!found) return { problem: 'not-found' };
-			const checked = checkNoteInput(worldId, found.authorId, found.visibility, input);
+			const checked = checkNoteInput(worldId, found.authorId, found.visibility, input, saver, found.text);
 			if ('problem' in checked) return checked;
 			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: checked.visibility });
 			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
-			const revisionId = db.transaction((tx) => insertNoteRevision(tx, noteId, saver.memberId, checked));
+			const revisionId = db.transaction((tx) =>
+				insertNoteRevision(tx, worldId, noteId, found.authorId, saver.memberId, checked)
+			);
 			return { noteId, revisionId };
 		},
 
@@ -501,7 +632,14 @@ export function createWorldGateway(db: Db) {
 			const found = visibleNote(reader, worldId, noteId);
 			if (!found) return null;
 			const { id, title, text, createdAt, revisionId, authorId, visibility } = found;
-			return { id, title, text, createdAt, revisionId, ...shownVisibility(worldId, authorId, visibility) };
+			return {
+				id,
+				title,
+				...shownText(reader, worldId, text),
+				createdAt,
+				revisionId,
+				...shownVisibility(worldId, authorId, visibility)
+			};
 		},
 
 		/**
@@ -525,16 +663,16 @@ export function createWorldGateway(db: Db) {
 
 		/** Crée une Fiche dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
 		createEntry(account: Account, worldId: string, input: EntryInput): SaveEntryResult {
-			const author = activeMemberOf(account, worldId);
+			const author = readerOf(account, worldId);
 			if (!author) return { problem: 'not-found' };
-			const checked = checkEntryInput(worldId, author.id, defaultVisibility, input);
+			const checked = checkEntryInput(worldId, author.memberId, defaultVisibility, input, author);
 			if ('problem' in checked) return checked;
 			const entryId = randomId();
 			// La Fiche et sa première Version se citent l'une l'autre : la clé étrangère de la
 			// Version exige la Fiche d'abord, avec une Version courante provisoire.
 			const revisionId = db.transaction((tx) => {
-				tx.insert(entry).values({ id: entryId, worldId, authorId: author.id, currentRevisionId: '' }).run();
-				return insertEntryRevision(tx, entryId, author.id, checked);
+				tx.insert(entry).values({ id: entryId, worldId, authorId: author.memberId, currentRevisionId: '' }).run();
+				return insertEntryRevision(tx, worldId, entryId, author.memberId, author.memberId, checked);
 			});
 			return { entryId, revisionId };
 		},
@@ -548,11 +686,13 @@ export function createWorldGateway(db: Db) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleEntry(saver, worldId, entryId);
 			if (!found) return { problem: 'not-found' };
-			const checked = checkEntryInput(worldId, found.authorId, found.visibility, input);
+			const checked = checkEntryInput(worldId, found.authorId, found.visibility, input, saver, found.text);
 			if ('problem' in checked) return checked;
 			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: checked.visibility });
 			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
-			const revisionId = db.transaction((tx) => insertEntryRevision(tx, entryId, saver.memberId, checked));
+			const revisionId = db.transaction((tx) =>
+				insertEntryRevision(tx, worldId, entryId, found.authorId, saver.memberId, checked)
+			);
 			return { entryId, revisionId };
 		},
 
@@ -563,7 +703,15 @@ export function createWorldGateway(db: Db) {
 			const found = visibleEntry(reader, worldId, entryId);
 			if (!found) return null;
 			const { id, name, kind, aliases, text, revisionId, authorId, visibility } = found;
-			return { id, name, kind, aliases, text, revisionId, ...shownVisibility(worldId, authorId, visibility) };
+			return {
+				id,
+				name,
+				kind,
+				aliases,
+				...shownText(reader, worldId, text),
+				revisionId,
+				...shownVisibility(worldId, authorId, visibility)
+			};
 		},
 
 		/**

@@ -12,10 +12,18 @@ Source : spec, stories 70 (bulle), 72 à 78 ; module 2 ; ADR 0004 ; tickets wayf
 
 **Status:** ready-for-agent
 
-- [ ] La bulle « Restreindre » restreint des paragraphes entiers ; l'étiquette modifie ou lève la restriction
-- [ ] Tests de fuite : pages de Fiche et de Note, pour un exclu, un Membre choisi, l'Auteur du passage et le MJ
-- [ ] Ancrage : enregistrer sans voir, effacer le paragraphe d'ancrage, vider le texte, passages consécutifs
-- [ ] Jamais de passage plus large que le texte, jamais d'imbrication
-- [ ] Resserrement par intersection, tracé par une Version ; élargir le texte ne touche pas aux passages
-- [ ] Les segments courants (texte hors passage, chaque passage) sont tenus à jour à chaque enregistrement
-- [ ] Parcours Playwright : restreindre par la bulle, puis vérifier qu'un autre Membre ne voit rien
+- [x] La bulle « Restreindre » restreint des paragraphes entiers ; l'étiquette modifie ou lève la restriction
+- [x] Tests de fuite : pages de Fiche et de Note, pour un exclu, un Membre choisi, l'Auteur du passage et le MJ
+- [x] Ancrage : enregistrer sans voir, effacer le paragraphe d'ancrage, vider le texte, passages consécutifs
+- [x] Jamais de passage plus large que le texte, jamais d'imbrication
+- [x] Resserrement par intersection, tracé par une Version ; élargir le texte ne touche pas aux passages
+- [x] Les segments courants (texte hors passage, chaque passage) sont tenus à jour à chaque enregistrement
+- [x] Parcours Playwright : restreindre par la bulle, puis vérifier qu'un autre Membre ne voit rien
+
+## Comments
+
+- Le passage est un nœud `restrictedPassage` au premier niveau du texte seulement (le `doc` accepte `(block | restrictedPassage)+`, le passage contient `block+`) : ni imbrication, ni passage dans une liste ou une citation. Il porte `id` (aléatoire, comme les paragraphes), `authorId`, `visibility` et `memberIds`.
+- La porte ne croit pas l'envoi sur l'Auteur : un passage connu garde son Auteur, un passage nouveau a pour Auteur celui qui enregistre. Un envoi qui reprend l'identifiant d'un passage caché est « introuvable » et ne change rien. Un passage « tout le Monde » est refusé (`invalid-text`) : lever la restriction, c'est retirer le passage.
+- L'ancrage : un passage caché va après le bloc qui le précédait ; pour un passage visible qui le précédait, ses blocs comptent aussi (du dernier au premier), pour survivre à la levée de sa restriction. Un texte vidé par un exclu ne garde que ses passages cachés.
+- Le resserrement se fait à chaque enregistrement, pour tout passage (visible ou non) plus large que le texte : une Version `save`, puis une Version `narrowing`. Elle n'est pas encore observable par la porte : à tester par l'historique (ticket 15). Les segments courants (table `text_segment`) sont testés par leur découpe ; la porte les lira avec la recherche (ticket 09).
+- L'avertissement « tu ne verras plus ce passage » est dans le choix de l'éditeur seulement ; la porte ne demande pas de confirmation pour un passage.

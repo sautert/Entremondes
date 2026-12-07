@@ -1,3 +1,4 @@
+import { mergeAttributes, Node } from '@tiptap/core';
 import UniqueID from '@tiptap/extension-unique-id';
 import StarterKit from '@tiptap/starter-kit';
 
@@ -16,7 +17,10 @@ export const blocksWithParagraphId = [
 	'horizontalRule'
 ];
 
-/** La forme d'un identifiant de paragraphe tiré par `randomParagraphId`. */
+/** Le nom du nœud « Passage restreint » dans le JSON ProseMirror. */
+export const restrictedPassageType = 'restrictedPassage';
+
+/** La forme d'un identifiant de paragraphe ou de passage tiré par `randomParagraphId`. */
 export const paragraphIdPattern = /^[A-Za-z0-9_-]{22}$/;
 
 /**
@@ -31,13 +35,56 @@ export function randomParagraphId() {
 		.replace(/=+$/, '');
 }
 
+/** Le texte : des blocs et des Passages restreints, au premier niveau seulement. */
+const TextDocumentNode = Node.create({
+	name: 'doc',
+	topNode: true,
+	content: `(block | ${restrictedPassageType})+`
+});
+
+/**
+ * Un Passage restreint (ADR 0004) : un ou plusieurs blocs entiers, au premier niveau du
+ * texte, avec leur propre Visibilité, relative à l'Auteur du passage. N'étant pas un
+ * `block`, il ne peut se trouver ni dans un autre passage, ni dans une liste ou une citation.
+ * `label` (« Léa et le MJ ») n'est jamais gardé : le serveur le pose pour le rendu.
+ */
+export const RestrictedPassage = Node.create({
+	name: restrictedPassageType,
+	content: 'block+',
+	defining: true,
+	addAttributes() {
+		return {
+			authorId: { default: null, rendered: false },
+			visibility: { default: 'author_and_gm', rendered: false },
+			memberIds: { default: [], rendered: false },
+			label: { default: null, rendered: false }
+		};
+	},
+	parseHTML: () => [{ tag: 'section[data-restricted-passage]' }],
+	renderHTML({ node, HTMLAttributes }) {
+		const attrs = mergeAttributes(HTMLAttributes, { 'data-restricted-passage': '', class: 'restricted-passage' });
+		if (!node.attrs.label) return ['section', attrs, 0];
+		return [
+			'section',
+			attrs,
+			['p', { class: 'passage-label' }, `🔒 ${node.attrs.label}`],
+			['div', { class: 'passage-content' }, 0]
+		];
+	}
+});
+
 /**
  * Les extensions Tiptap du texte, communes à l'éditeur (navigateur) et au serveur
  * (validation et rendu) : le schéma est le même des deux côtés.
- * Chaque nouveau paragraphe reçoit un identifiant ; un paragraphe collé en reçoit un
- * nouveau, pour qu'aucun identifiant ne soit en double.
+ * Chaque nouveau paragraphe, et chaque nouveau passage, reçoit un identifiant ; un bloc
+ * collé en reçoit un nouveau, pour qu'aucun identifiant ne soit en double.
  */
 export const textExtensions = [
-	StarterKit.configure({ link: false }),
-	UniqueID.configure({ types: blocksWithParagraphId, generateID: randomParagraphId })
+	StarterKit.configure({ link: false, document: false }),
+	TextDocumentNode,
+	RestrictedPassage,
+	UniqueID.configure({
+		types: [...blocksWithParagraphId, restrictedPassageType],
+		generateID: randomParagraphId
+	})
 ];

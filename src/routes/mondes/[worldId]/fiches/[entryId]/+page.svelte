@@ -44,4 +44,15 @@
 		margin-top: -0.5rem;
 		opacity: 0.8;
 	}
+	article :global(.restricted-passage) {
+		margin: 0.75rem 0;
+		padding: 0.25rem 0.75rem;
+		border-left: 3px solid #8a5cc2;
+		background: #f6f1fb;
+	}
+	article :global(.passage-label) {
+		margin: 0.25rem 0;
+		font-size: 0.85em;
+		color: #5b3a85;
+	}
 </style>

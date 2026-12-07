@@ -1,0 +1,106 @@
+import type { Editor } from '@tiptap/core';
+import { NodeRange } from '@tiptap/pm/model';
+import type { EditorState } from '@tiptap/pm/state';
+import { liftTarget } from '@tiptap/pm/transform';
+import { restrictedPassageType } from './extensions.ts';
+import { visibilityLabel, type Author, type MemberRef, type Visibility } from '../visibility.ts';
+
+// Restreindre dans l'éditeur (navigateur) : la bulle, l'étiquette et le choix de Visibilité.
+
+/** Un Membre du Monde, tel que l'éditeur le connaît. */
+interface EditorMember extends MemberRef {
+	isGameMaster: boolean;
+	isMe: boolean;
+}
+
+/** Les attributs d'un nœud « Passage restreint ». */
+export interface PassageAttrs {
+	authorId: string;
+	visibility: string;
+	memberIds: string[];
+}
+
+/** L'Auteur d'un passage, ou un ancien Membre que la liste ne montre plus. */
+export function passageAuthor(members: EditorMember[], authorId: string): Author {
+	return members.find((m) => m.id === authorId) ?? { id: authorId, name: 'un ancien Membre', isGameMaster: false };
+}
+
+/** L'étiquette d'un passage : « Léa et le MJ », relative à son Auteur. */
+export function passageLabel(members: EditorMember[], attrs: PassageAttrs, meId: string) {
+	const level = attrs.visibility === 'chosen_members' ? 'chosen_members' : 'author_and_gm';
+	const named = (attrs.memberIds ?? []).map((id) => {
+		const { name } = passageAuthor(members, id);
+		return { id, name };
+	});
+	return visibilityLabel({ level, members: level === 'chosen_members' ? named : [] }, passageAuthor(members, attrs.authorId), meId);
+}
+
+/**
+ * Les Membres qu'un passage d'Auteur `authorId` peut citer : ni son Auteur, ni le MJ
+ * (qui voit tout), et seulement ceux qui voient le texte, pour qu'un passage ne soit
+ * jamais plus large que lui.
+ */
+export function allowedPassageMembers<M extends EditorMember>(
+	members: M[],
+	authorId: string,
+	textAuthorId: string,
+	textVisibility: Visibility
+): M[] {
+	const seesText = (id: string) =>
+		textVisibility.level === 'world' ||
+		id === textAuthorId ||
+		(textVisibility.level === 'chosen_members' && textVisibility.memberIds.includes(id));
+	return members.filter((m) => m.id !== authorId && !m.isGameMaster && seesText(m.id));
+}
+
+/**
+ * Les blocs entiers (au premier niveau du texte) que couvre la sélection, s'ils peuvent
+ * devenir un passage : une sélection non vide, hors de tout passage existant.
+ */
+export function restrictableRange(state: EditorState): { from: number; to: number } | null {
+	const { $from, $to, empty } = state.selection;
+	if (empty || $from.depth < 1 || $to.depth < 1) return null;
+	const from = $from.before(1);
+	const to = $to.after(1);
+	let touchesPassage = false;
+	state.doc.nodesBetween(from, to, (node, pos) => {
+		if (node.type.name === restrictedPassageType && pos >= from && pos < to) touchesPassage = true;
+		return false;
+	});
+	return touchesPassage ? null : { from, to };
+}
+
+/** Fait des blocs entre `from` et `to` un Passage restreint. */
+export function wrapInPassage(
+	editor: Editor,
+	{ from, to }: { from: number; to: number },
+	{ authorId, visibility }: { authorId: string; visibility: Visibility }
+) {
+	editor
+		.chain()
+		.focus()
+		.command(({ tr }) => {
+			const range = new NodeRange(tr.doc.resolve(from), tr.doc.resolve(to), 0);
+			const type = editor.schema.nodes[restrictedPassageType];
+			tr.wrap(range, [{ type, attrs: { authorId, visibility: visibility.level, memberIds: visibility.memberIds } }]);
+			return true;
+		})
+		.run();
+}
+
+/** Lève la restriction : le contenu du passage à `pos` revient dans le texte. */
+export function liftPassage(editor: Editor, pos: number) {
+	editor
+		.chain()
+		.focus()
+		.command(({ tr }) => {
+			const node = tr.doc.nodeAt(pos);
+			if (!node) return false;
+			const range = tr.doc.resolve(pos + 1).blockRange(tr.doc.resolve(pos + node.nodeSize - 1));
+			const target = range && liftTarget(range);
+			if (!range || target === null || target === undefined) return false;
+			tr.lift(range, target);
+			return true;
+		})
+		.run();
+}
