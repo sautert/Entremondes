@@ -10,10 +10,10 @@ Source : spec, stories 79 à 89 ; module 4 ; ticket wayfinder 13.
 
 **Status:** ready-for-agent
 
-- [ ] Champ d'en-tête, `/` et Ctrl+K ; liste déroulante ; page de résultats à son adresse
-- [ ] Préfixe, sans casse ni accents, tous les mots exigés
-- [ ] Classement Fiches (nom > Alias > texte) puis Notes ; extrait du seul segment trouvé, mot surligné
-- [ ] « Rien trouvé pour « … » »
-- [ ] Monde courant seulement
-- [ ] Tests de fuite (résultats, extraits, compteurs) : Fiche invisible, Note invisible, mot présent seulement dans un passage invisible
-- [ ] L'index suit chaque enregistrement
+- [x] Champ d'en-tête, `/` et Ctrl+K ; liste déroulante ; page de résultats à son adresse
+- [x] Préfixe, sans casse ni accents, tous les mots exigés
+- [x] Classement Fiches (nom > Alias > texte) puis Notes ; extrait du seul segment trouvé, mot surligné
+- [x] « Rien trouvé pour « … » »
+- [x] Monde courant seulement
+- [x] Tests de fuite (résultats, extraits, compteurs) : Fiche invisible, Note invisible, mot présent seulement dans un passage invisible
+- [x] L'index suit chaque enregistrement

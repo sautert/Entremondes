@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
 import { entry, entryRevision, kind, member, note, noteRevision, textSegment, user, world } from './db/schema.ts';
 import { randomId } from './random-id.ts';
@@ -13,6 +13,7 @@ import {
 	type SubmittedPassage
 } from './text-model.ts';
 import { emptyText, type TextDocument } from '../text/document.ts';
+import type { Highlighted, SearchHit, SearchResults } from '../search.ts';
 import {
 	defaultVisibility,
 	isVisibilityLevel,
@@ -188,6 +189,50 @@ export interface EntryCounts {
 	total: number;
 	/** Par identifiant de Type. */
 	byKind: Record<string, number>;
+}
+
+export type { SearchHit, SearchResults } from '../search.ts';
+
+/** Ce qu'indexe une ligne de l'index : le nom d'une Fiche, un Alias, le titre d'une Note, un segment de texte. */
+type IndexSource = 'name' | 'alias' | 'title' | 'text';
+
+/** Les marques du surlignage, dans ce que rend FTS5 : des caractères qu'aucun texte tapé ne contient. */
+const markOpen = '\u0002';
+const markClose = '\u0003';
+
+/**
+ * La requête FTS5 d'une recherche : chaque mot cherché en préfixe, tous exigés ; `null`
+ * s'il n'y a aucun mot. Les mots sont découpés comme le fait le tokenizer `unicode61`.
+ */
+function matchQuery(query: string): string | null {
+	const words = query.normalize('NFC').match(/[\p{L}\p{N}\p{M}]+/gu);
+	return words ? words.map((word) => `"${word}"*`).join(' ') : null;
+}
+
+/** Découpe un texte marqué par FTS5 en morceaux surlignés ou non. */
+function highlighted(marked: string): Highlighted {
+	const parts: Highlighted = [];
+	for (const [i, piece] of marked.split(markOpen).entries()) {
+		const [inside, after] = i === 0 ? ['', piece] : piece.split(markClose);
+		if (inside) parts.push({ text: inside, match: true });
+		if (after) parts.push({ text: after, match: false });
+	}
+	return parts;
+}
+
+/** Un texte sans rien de surligné. */
+function plain(text: string): Highlighted {
+	return [{ text, match: false }];
+}
+
+/**
+ * L'extrait d'un segment, tel que FTS5 le rend (un paragraphe par ligne) : ramené au
+ * paragraphe où le mot a été trouvé.
+ */
+function paragraphExcerpt(snippet: string): Highlighted {
+	const paragraphs = snippet.split('\n');
+	const found = paragraphs.find((paragraph) => paragraph.includes(markOpen)) ?? paragraphs[0];
+	return highlighted(found.trim());
 }
 
 /** La clé d'unicité d'un nom (Nom de Membre, Alias, Type) : la casse n'y compte pas. */
@@ -379,21 +424,28 @@ export function createWorldGateway(db: Db) {
 		return narrowed ? [{ nature: 'save' as const, text }, { nature: 'narrowing' as const, text: narrowed }] : [{ nature: 'save' as const, text }];
 	}
 
-	/** Remplace les segments courants d'un texte par ceux de sa nouvelle Version courante. */
+	/**
+	 * Remplace les segments courants d'une Fiche ou d'une Note par ceux de sa nouvelle
+	 * Version courante, et ses lignes de l'index de recherche avec eux : une par segment,
+	 * avec la Visibilité du segment, et une par libellé (nom, Alias, titre), avec celle de
+	 * l'élément.
+	 */
 	function replaceSegments(
 		tx: Tx,
 		worldId: string,
 		owner: { entryId: string } | { noteId: string },
+		labels: { source: Exclude<IndexSource, 'text'>; body: string }[],
 		text: TextDocument,
 		authorId: string,
 		visibility: Visibility
 	) {
+		const segments = segmentsOf(text, authorId, visibility);
 		tx.delete(textSegment)
 			.where('entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId))
 			.run();
 		tx.insert(textSegment)
 			.values(
-				segmentsOf(text, authorId, visibility).map((segment) => ({
+				segments.map((segment) => ({
 					id: randomId(),
 					worldId,
 					...owner,
@@ -405,6 +457,58 @@ export function createWorldGateway(db: Db) {
 				}))
 			)
 			.run();
+
+		const entryId = 'entryId' in owner ? owner.entryId : null;
+		const noteId = 'noteId' in owner ? owner.noteId : null;
+		tx.run(
+			entryId
+				? sql`DELETE FROM search_index WHERE entry_id = ${entryId}`
+				: sql`DELETE FROM search_index WHERE note_id = ${noteId}`
+		);
+		const rows = [
+			...labels.map(({ source, body }) => ({ source, body, authorId, visibility })),
+			...segments
+				.filter((segment) => segment.plainText.trim())
+				.map((segment) => ({ source: 'text' as const, body: segment.plainText, ...segment }))
+		];
+		for (const row of rows) {
+			tx.run(sql`
+				INSERT INTO search_index (body, world_id, entry_id, note_id, source, author_id, visibility, chosen_member_ids)
+				VALUES (${row.body}, ${worldId}, ${entryId}, ${noteId}, ${row.source}, ${row.authorId},
+					${row.visibility.level}, ${JSON.stringify(row.visibility.memberIds)})`);
+		}
+	}
+
+	/**
+	 * Les lignes de l'index du Monde qui contiennent tous les mots, les plus pertinentes
+	 * d'abord (bm25), avec le libellé surligné ou l'extrait du segment trouvé.
+	 */
+	function matchingRows(worldId: string, match: string) {
+		return db
+			.all<{
+				entryId: string | null;
+				noteId: string | null;
+				source: IndexSource;
+				authorId: string;
+				visibility: Visibility['level'];
+				chosenMemberIds: string;
+				marked: string;
+			}>(
+				sql`
+				SELECT entry_id AS entryId, note_id AS noteId, source, author_id AS authorId,
+					visibility, chosen_member_ids AS chosenMemberIds,
+					CASE source
+						WHEN 'text' THEN snippet(search_index, 0, ${markOpen}, ${markClose}, '…', 24)
+						ELSE highlight(search_index, 0, ${markOpen}, ${markClose})
+					END AS marked
+				FROM search_index
+				WHERE search_index MATCH ${`body : (${match})`} AND world_id = ${worldId}
+				ORDER BY bm25(search_index)`
+			)
+			.map(({ visibility, chosenMemberIds, ...row }) => ({
+				...row,
+				visibility: { level: visibility, memberIds: JSON.parse(chosenMemberIds) as string[] }
+			}));
 	}
 
 	/** Le texte tel que le lecteur le voit, et les passages qu'il y voit, nommés. */
@@ -479,7 +583,15 @@ export function createWorldGateway(db: Db) {
 				.run();
 		}
 		tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
-		replaceSegments(tx, worldId, { entryId }, current, entryAuthorId, visibility);
+		replaceSegments(
+			tx,
+			worldId,
+			{ entryId },
+			[{ source: 'name', body: checked.name }, ...checked.aliases.map((body) => ({ source: 'alias' as const, body }))],
+			current,
+			entryAuthorId,
+			visibility
+		);
 		return id;
 	}
 
@@ -584,7 +696,7 @@ export function createWorldGateway(db: Db) {
 				.run();
 		}
 		tx.update(note).set({ currentRevisionId: id }).where(eq(note.id, noteId)).run();
-		replaceSegments(tx, worldId, { noteId }, current, noteAuthorId, visibility);
+		replaceSegments(tx, worldId, { noteId }, [{ source: 'title', body: checked.title }], current, noteAuthorId, visibility);
 		return id;
 	}
 
@@ -737,6 +849,79 @@ export function createWorldGateway(db: Db) {
 			const byKind: Record<string, number> = {};
 			for (const e of entries) byKind[e.kind.id] = (byKind[e.kind.id] ?? 0) + 1;
 			return { total: entries.length, byKind };
+		},
+
+		/**
+		 * Cherche dans le Monde ce que le lecteur voit : noms, Alias et textes des Fiches,
+		 * titres et textes des Notes. Chaque mot est cherché en préfixe, sans tenir compte
+		 * des majuscules ni des accents, et tous sont exigés dans un même nom, Alias, titre
+		 * ou segment de texte. Les Fiches viennent d'abord (trouvées par le nom, puis par un
+		 * Alias, puis par le texte, par pertinence dans chaque niveau), puis les Notes par
+		 * pertinence. Une ligne de l'index ne compte que si le lecteur voit à la fois
+		 * l'élément et le segment : un mot d'un passage qu'il ne voit pas ne fait rien
+		 * remonter. `null` pour qui n'est pas Membre du Monde.
+		 */
+		search(account: Account, worldId: string, query: string, options: { limit?: number } = {}): SearchResults | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const match = matchQuery(query);
+			if (!match) return { total: 0, hits: [] };
+			const rows = matchingRows(worldId, match).filter((row) => canSee(reader, row));
+			if (!rows.length) return { total: 0, hits: [] };
+
+			const entries = new Map(visibleEntries(reader, worldId).map((e) => [e.id, e]));
+			const notes = new Map(visibleNotes(reader, worldId).map((n) => [n.id, n]));
+			const tiers: IndexSource[] = ['name', 'alias', 'text'];
+
+			// Les lignes viennent par pertinence : la première d'un niveau en est la meilleure.
+			const entryHits = new Map<string, { tier: number; order: number; hit: SearchHit }>();
+			const noteHits = new Map<string, { order: number; title: string | null; excerpt: string | null }>();
+			for (const [order, row] of rows.entries()) {
+				if (row.entryId) {
+					const found = entries.get(row.entryId);
+					if (!found) continue;
+					const tier = tiers.indexOf(row.source);
+					if ((entryHits.get(row.entryId)?.tier ?? Infinity) <= tier) continue;
+					entryHits.set(row.entryId, {
+						tier,
+						order,
+						hit: {
+							type: 'entry',
+							id: found.id,
+							name: row.source === 'name' ? highlighted(row.marked) : plain(found.name),
+							kind: found.kind,
+							found:
+								row.source === 'alias'
+									? { alias: highlighted(row.marked) }
+									: row.source === 'text'
+										? { excerpt: paragraphExcerpt(row.marked) }
+										: null
+						}
+					});
+				} else if (row.noteId && notes.has(row.noteId)) {
+					const seen = noteHits.get(row.noteId) ?? { order, title: null, excerpt: null };
+					if (row.source === 'title') seen.title ??= row.marked;
+					else seen.excerpt ??= row.marked;
+					noteHits.set(row.noteId, seen);
+				}
+			}
+
+			const hits: SearchHit[] = [
+				...[...entryHits.values()].sort((a, b) => a.tier - b.tier || a.order - b.order).map((e) => e.hit),
+				...[...noteHits.entries()]
+					.sort(([, a], [, b]) => a.order - b.order)
+					.map(([noteId, { title, excerpt }]): SearchHit => {
+						const found = notes.get(noteId)!;
+						return {
+							type: 'note',
+							id: found.id,
+							title: title ? highlighted(title) : plain(found.title),
+							createdAt: found.createdAt,
+							excerpt: excerpt ? paragraphExcerpt(excerpt) : null
+						};
+					})
+			];
+			return { total: hits.length, hits: options.limit === undefined ? hits : hits.slice(0, options.limit) };
 		},
 
 		/** Ajoute un Type à la fin de la liste du Monde ; tout Membre le peut. */

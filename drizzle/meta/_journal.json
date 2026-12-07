@@ -43,6 +43,13 @@
       "when": 1796643296058,
       "tag": "0005_segments-courants",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796645734826,
+      "tag": "0006_index-de-recherche",
+      "breakpoints": true
     }
   ]
 }

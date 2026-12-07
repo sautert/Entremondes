@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AccountBar from '#lib/components/AccountBar.svelte';
+	import SearchBox from '#lib/components/SearchBox.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -25,6 +26,7 @@
 		<a href="/mondes/{data.world.id}/notes">Notes</a>
 		<a href="/mondes/{data.world.id}/membres">Membres</a>
 	</nav>
+	<SearchBox worldId={data.world.id} />
 	{#if data.account}<AccountBar account={data.account} />{/if}
 </header>
 
