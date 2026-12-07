@@ -211,4 +211,64 @@ export const textMention = sqliteTable(
 	(t) => [index('text_mention_segment_id_idx').on(t.segmentId), index('text_mention_entry_id_idx').on(t.entryId)]
 );
 
+/**
+ * Une Relation : un lien orienté entre deux Fiches, de `fromEntryId` vers `toEntryId`.
+ * Ses extrémités sont fixes ; son contenu (libellés, Visibilité) est dans ses Versions.
+ */
+export const relation = sqliteTable(
+	'relation',
+	{
+		id: text('id').primaryKey(),
+		worldId: text('world_id')
+			.notNull()
+			.references(() => world.id),
+		/** L'Auteur : le Membre qui a créé la Relation. */
+		authorId: text('author_id')
+			.notNull()
+			.references(() => member.id),
+		fromEntryId: text('from_entry_id')
+			.notNull()
+			.references(() => entry.id),
+		toEntryId: text('to_entry_id')
+			.notNull()
+			.references(() => entry.id),
+		currentRevisionId: text('current_revision_id').notNull(),
+		/** La suppression douce : quand, et par quel Membre ; `null` tant qu'elle est là. */
+		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+		deletedById: text('deleted_by_id').references(() => member.id),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('relation_world_id_idx').on(t.worldId),
+		index('relation_from_entry_id_idx').on(t.fromEntryId),
+		index('relation_to_entry_id_idx').on(t.toEntryId)
+	]
+);
+
+/** Une Version de Relation : un état complet et immuable, fixé par un enregistrement. */
+export const relationRevision = sqliteTable(
+	'relation_revision',
+	{
+		id: text('id').primaryKey(),
+		relationId: text('relation_id')
+			.notNull()
+			.references(() => relation.id),
+		/** Le Membre qui a fait l'enregistrement. */
+		authorId: text('author_id')
+			.notNull()
+			.references(() => member.id),
+		nature: text('nature').$type<RevisionNature>().notNull(),
+		/** Le libellé, lu de la Fiche de départ vers l'autre : « sœur de ». */
+		label: text('label').notNull(),
+		/** Le libellé inverse, lu dans l'autre sens : « frère de » ; `null` s'il n'y en a pas. */
+		inverseLabel: text('inverse_label'),
+		/** La Visibilité, relative à l'Auteur de la Relation. */
+		visibility: text('visibility').$type<VisibilityLevel>().notNull(),
+		/** Les Membres choisis (sans l'Auteur), pour la Visibilité `chosen_members`. */
+		chosenMemberIds: text('chosen_member_ids', { mode: 'json' }).$type<string[]>().notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('relation_revision_relation_id_idx').on(t.relationId)]
+);
+
 export * from './auth.schema.ts';

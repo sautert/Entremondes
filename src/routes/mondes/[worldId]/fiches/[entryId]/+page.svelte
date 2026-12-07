@@ -34,6 +34,37 @@
 	<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
 	<article>{@html data.html}</article>
 
+	<section aria-labelledby="relations">
+		<h2 id="relations">Relations</h2>
+		{#if data.entry.relations.length}
+			<ul aria-labelledby="relations">
+				{#each data.entry.relations as relation (relation.id)}
+					{@const other = `/mondes/${data.world.id}/fiches/${relation.other.id}`}
+					<li>
+						{#if relation.reversed}
+							<a href={other}>{relation.other.name}</a> {relation.label} {data.entry.name}
+						{:else}
+							{relation.label} <a href={other}>{relation.other.name}</a>
+						{/if}
+						{#if relation.visibility.level !== 'world'}
+							<span class="restricted">
+								🔒 {visibilityLabel(relation.visibility, relation.author, data.world.myMemberId)}
+							</span>
+						{/if}
+						·
+						<a
+							href="/mondes/{data.world.id}/relations/{relation.id}/modifier?fiche={data.entry.id}"
+							aria-label="Modifier la Relation avec {relation.other.name}">Modifier</a
+						>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p>Aucune Relation.</p>
+		{/if}
+		<p><a href="/mondes/{data.world.id}/fiches/{data.entry.id}/relier">Relier à une autre Fiche</a></p>
+	</section>
+
 	<section aria-labelledby="mentioned-in">
 		<h2 id="mentioned-in">Notes qui la mentionnent</h2>
 		{#if data.entry.mentionedIn.length}
@@ -76,6 +107,10 @@
 		padding: 0 0.15em;
 		border-radius: 3px;
 		background: #eef2ff;
+	}
+	.restricted {
+		font-size: 0.85em;
+		color: #5b3a85;
 	}
 	article :global(.mention.unlinked) {
 		background: none;

@@ -1,0 +1,11 @@
+import type { SaveRelationResult } from './server/world-gateway.ts';
+
+type Problem = Exclude<Extract<SaveRelationResult, { problem: string }>['problem'], 'not-found'>;
+
+/** Les messages des refus d'une Relation. */
+export const relationProblems = {
+	'relation-label-required': 'Donne un libellé à la Relation.',
+	'relation-same-entry': 'Choisis une autre Fiche que celle-ci.',
+	'invalid-visibility': 'Choisis qui peut voir la Relation.',
+	'self-exclusion-unconfirmed': 'Avec cette Visibilité, tu ne verras plus la Relation : coche la case pour confirmer.'
+} as const satisfies Record<Problem, string>;

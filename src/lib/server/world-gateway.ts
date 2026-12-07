@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
 import {
 	entry,
@@ -7,6 +7,8 @@ import {
 	member,
 	note,
 	noteRevision,
+	relation,
+	relationRevision,
 	textMention,
 	textSegment,
 	user,
@@ -140,6 +142,62 @@ export interface OpenedEntry {
 	visibility: ShownVisibility;
 	/** Les Notes qui la mentionnent, comptées par segment que le lecteur voit ; la plus récente d'abord. */
 	mentionedIn: ListedNote[];
+	/** Ses Relations dans les deux sens, que le lecteur voit, et dont il voit l'autre extrémité. */
+	relations: EntryRelation[];
+}
+
+/**
+ * Une Relation vue depuis la page d'une Fiche, avec le libellé du sens de lecture : le
+ * libellé si la Fiche en est le départ, le libellé inverse si elle en est l'arrivée. Une
+ * Relation sans libellé inverse, vue depuis son arrivée, garde son libellé et se lit de
+ * l'autre Fiche vers celle-ci (`reversed`) : « Alia sœur de Bren ».
+ */
+export interface EntryRelation {
+	id: string;
+	label: string;
+	reversed: boolean;
+	/** L'autre extrémité. */
+	other: ListedEntry;
+	/** L'Auteur, à qui la Visibilité est relative. */
+	author: Author;
+	visibility: ShownVisibility;
+}
+
+/** Ce que le Membre envoie pour créer une Relation, de `fromEntryId` vers `toEntryId`. */
+export interface NewRelationInput extends RelationInput {
+	fromEntryId: string;
+	toEntryId: string;
+}
+
+/** Ce que le Membre envoie pour enregistrer une Relation (ses extrémités sont fixes). */
+export interface RelationInput {
+	label: string;
+	/** Le libellé inverse, facultatif : vide ou absent, il n'y en a pas. */
+	inverseLabel?: string | null;
+	/** La Visibilité : « tout le Monde » à la création, inchangée à l'enregistrement, si absente. */
+	visibility?: Visibility;
+	/** Le Membre a été averti qu'il ne verra plus la Relation, et confirme (« tu ne le verras plus »). */
+	confirmSelfExclusion?: boolean;
+}
+
+export type RelationProblem = 'relation-label-required' | 'relation-same-entry' | 'invalid-visibility';
+
+/** Comme pour une Fiche : la nouvelle Version, ou un refus qui ne change rien. */
+export type SaveRelationResult =
+	| { relationId: string; revisionId: string }
+	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | RelationProblem };
+
+/** Une Relation ouverte pour être modifiée : ses deux extrémités et ses deux libellés. */
+export interface OpenedRelation {
+	id: string;
+	from: ListedEntry;
+	to: ListedEntry;
+	label: string;
+	inverseLabel: string | null;
+	/** La Version ouverte (la Version courante). */
+	revisionId: string;
+	author: Author;
+	visibility: ShownVisibility;
 }
 
 /** Ce que le Membre envoie pour écrire ou enregistrer une Note. */
@@ -822,6 +880,105 @@ export function createWorldGateway(db: Db) {
 		return id;
 	}
 
+	/** Les Relations non supprimées du Monde dans leur Version courante (`also` restreint encore). */
+	function currentRelations(worldId: string, also?: SQL) {
+		return db
+			.select({
+				id: relation.id,
+				authorId: relation.authorId,
+				fromEntryId: relation.fromEntryId,
+				toEntryId: relation.toEntryId,
+				label: relationRevision.label,
+				inverseLabel: relationRevision.inverseLabel,
+				revisionId: relationRevision.id,
+				visibilityLevel: relationRevision.visibility,
+				chosenMemberIds: relationRevision.chosenMemberIds
+			})
+			.from(relation)
+			.innerJoin(relationRevision, eq(relationRevision.id, relation.currentRevisionId))
+			.where(and(eq(relation.worldId, worldId), isNull(relation.deletedAt), also))
+			.all()
+			.map(({ visibilityLevel, chosenMemberIds, ...r }) => ({
+				...r,
+				visibility: { level: visibilityLevel, memberIds: chosenMemberIds }
+			}));
+	}
+
+	/**
+	 * Les Relations du Monde que le lecteur voit : la Relation elle-même et ses deux
+	 * extrémités (`also` restreint encore). Chacune vient avec ses deux Fiches.
+	 */
+	function visibleRelations(reader: Reader, worldId: string, also?: SQL) {
+		const relations = currentRelations(worldId, also).filter((r) => canSee(reader, r));
+		if (!relations.length) return [];
+		const ends = new Set(relations.flatMap((r) => [r.fromEntryId, r.toEntryId]));
+		const entries = new Map(visibleEntries(reader, worldId, inArray(entry.id, [...ends])).map((e) => [e.id, e]));
+		return relations.flatMap((r) => {
+			const from = entries.get(r.fromEntryId);
+			const to = entries.get(r.toEntryId);
+			return from && to ? [{ ...r, from, to }] : [];
+		});
+	}
+
+	/** La Relation, si le lecteur la voit avec ses deux extrémités ; `undefined` sinon. */
+	function visibleRelation(reader: Reader, worldId: string, relationId: string) {
+		return visibleRelations(reader, worldId, eq(relation.id, relationId))[0];
+	}
+
+	/** Les Relations d'une Fiche dans les deux sens, telles que le lecteur les voit. */
+	function relationsOf(reader: Reader, worldId: string, entryId: string): EntryRelation[] {
+		const listed = ({ id, name, kind }: ListedEntry) => ({ id, name, kind });
+		return visibleRelations(reader, worldId, or(eq(relation.fromEntryId, entryId), eq(relation.toEntryId, entryId)))
+			.map((r) => {
+				const outgoing = r.fromEntryId === entryId;
+				return {
+					id: r.id,
+					label: outgoing ? r.label : (r.inverseLabel ?? r.label),
+					reversed: !outgoing && r.inverseLabel === null,
+					other: listed(outgoing ? r.to : r.from),
+					...shownVisibility(worldId, r.authorId, r.visibility)
+				};
+			})
+			.sort((a, b) => byName.compare(a.other.name, b.other.name) || byName.compare(a.label, b.label));
+	}
+
+	/**
+	 * Vérifie ce qu'un Membre envoie pour une Relation d'Auteur `authorId`, et le rend prêt
+	 * à enregistrer ; sans Visibilité envoyée, la Relation garde `visibility`.
+	 */
+	function checkRelationInput(
+		worldId: string,
+		authorId: string,
+		visibility: Visibility,
+		input: RelationInput
+	): { label: string; inverseLabel: string | null; visibility: Visibility } | { problem: RelationProblem } {
+		const label = input.label.trim();
+		if (!label) return { problem: 'relation-label-required' };
+		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
+		if (!checkedVisibility) return { problem: 'invalid-visibility' };
+		return { label, inverseLabel: input.inverseLabel?.trim() || null, visibility: checkedVisibility };
+	}
+
+	type CheckedRelation = Exclude<ReturnType<typeof checkRelationInput>, { problem: unknown }>;
+
+	/** Fixe une nouvelle Version de la Relation, enregistrée par ce Membre, qui devient sa Version courante. */
+	function insertRelationRevision(tx: Tx, relationId: string, memberId: string, { visibility, ...checked }: CheckedRelation) {
+		const id = randomId();
+		tx.insert(relationRevision)
+			.values({
+				id,
+				relationId,
+				authorId: memberId,
+				nature: 'save',
+				...checked,
+				visibility: visibility.level,
+				chosenMemberIds: visibility.memberIds
+			})
+			.run();
+		tx.update(relation).set({ currentRevisionId: id }).where(eq(relation.id, relationId)).run();
+		return id;
+	}
+
 	return {
 		/** Écrit une Note dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
 		createNote(account: Account, worldId: string, input: NoteInput): SaveNoteResult {
@@ -943,7 +1100,88 @@ export function createWorldGateway(db: Db) {
 				...shownText(reader, worldId, text),
 				revisionId,
 				...shownVisibility(worldId, authorId, visibility),
-				mentionedIn: notesMentioning(reader, worldId, id)
+				mentionedIn: notesMentioning(reader, worldId, id),
+				relations: relationsOf(reader, worldId, id)
+			};
+		},
+
+		/**
+		 * Relie deux Fiches que le Membre voit par une Relation orientée, avec sa première
+		 * Version ; il en est l'Auteur. Elle est enregistrée tout de suite, à part des Fiches.
+		 */
+		createRelation(account: Account, worldId: string, input: NewRelationInput): SaveRelationResult {
+			const author = readerOf(account, worldId);
+			if (!author) return { problem: 'not-found' };
+			if (!visibleEntry(author, worldId, input.fromEntryId) || !visibleEntry(author, worldId, input.toEntryId)) {
+				return { problem: 'not-found' };
+			}
+			if (input.fromEntryId === input.toEntryId) return { problem: 'relation-same-entry' };
+			const checked = checkRelationInput(worldId, author.memberId, defaultVisibility, input);
+			if ('problem' in checked) return checked;
+			const relationId = randomId();
+			// Comme pour une Fiche : la Relation d'abord, avec une Version courante provisoire.
+			const revisionId = db.transaction((tx) => {
+				tx.insert(relation)
+					.values({
+						id: relationId,
+						worldId,
+						authorId: author.memberId,
+						fromEntryId: input.fromEntryId,
+						toEntryId: input.toEntryId,
+						currentRevisionId: ''
+					})
+					.run();
+				return insertRelationRevision(tx, relationId, author.memberId, checked);
+			});
+			return { relationId, revisionId };
+		},
+
+		/**
+		 * Enregistre une Relation que le Membre voit avec ses deux extrémités (façon wiki) :
+		 * ses libellés et sa Visibilité, en une nouvelle Version qui devient la Version courante.
+		 */
+		saveRelation(account: Account, worldId: string, relationId: string, input: RelationInput): SaveRelationResult {
+			const saver = readerOf(account, worldId);
+			if (!saver) return { problem: 'not-found' };
+			const found = visibleRelation(saver, worldId, relationId);
+			if (!found) return { problem: 'not-found' };
+			const checked = checkRelationInput(worldId, found.authorId, found.visibility, input);
+			if ('problem' in checked) return checked;
+			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: checked.visibility });
+			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
+			const revisionId = db.transaction((tx) => insertRelationRevision(tx, relationId, saver.memberId, checked));
+			return { relationId, revisionId };
+		},
+
+		/**
+		 * Supprime une Relation que le Membre voit avec ses deux extrémités : elle disparaît
+		 * de l'affichage pour tous (suppression douce, gardée pour la Corbeille).
+		 */
+		deleteRelation(account: Account, worldId: string, relationId: string): { ok: true } | { problem: 'not-found' } {
+			const deleter = readerOf(account, worldId);
+			if (!deleter || !visibleRelation(deleter, worldId, relationId)) return { problem: 'not-found' };
+			db.update(relation)
+				.set({ deletedAt: new Date(), deletedById: deleter.memberId })
+				.where(eq(relation.id, relationId))
+				.run();
+			return { ok: true };
+		},
+
+		/** Ouvre une Relation pour la modifier, dans sa Version courante ; `null` (introuvable) sinon. */
+		openRelation(account: Account, worldId: string, relationId: string): OpenedRelation | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const found = visibleRelation(reader, worldId, relationId);
+			if (!found) return null;
+			const listed = ({ id, name, kind }: ListedEntry) => ({ id, name, kind });
+			return {
+				id: found.id,
+				from: listed(found.from),
+				to: listed(found.to),
+				label: found.label,
+				inverseLabel: found.inverseLabel,
+				revisionId: found.revisionId,
+				...shownVisibility(worldId, found.authorId, found.visibility)
 			};
 		},
 

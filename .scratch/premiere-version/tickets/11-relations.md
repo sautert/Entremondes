@@ -8,8 +8,17 @@ Source : spec, stories 58 à 63.
 
 **Status:** ready-for-agent
 
-- [ ] Créer une Relation entre deux Fiches, avec libellé et libellé inverse facultatif
-- [ ] Affichage dans les deux sens avec le bon libellé
-- [ ] Visibilité propre à la Relation ; modifier libellés et Visibilité ; supprimer
-- [ ] Tests de fuite : Relation invisible, extrémité invisible, pour un exclu, un Membre choisi, l'Auteur et le MJ
-- [ ] Chaque enregistrement d'une Relation crée une Version
+- [x] Créer une Relation entre deux Fiches, avec libellé et libellé inverse facultatif
+- [x] Affichage dans les deux sens avec le bon libellé
+- [x] Visibilité propre à la Relation ; modifier libellés et Visibilité ; supprimer
+- [x] Tests de fuite : Relation invisible, extrémité invisible, pour un exclu, un Membre choisi, l'Auteur et le MJ
+- [x] Chaque enregistrement d'une Relation crée une Version
+
+## Comments
+
+- Une Relation se crée depuis la page d'une Fiche (« Relier à une autre Fiche ») : elle part de cette Fiche, l'autre se choisit dans une liste des Fiches visibles, groupées par Type. Pour l'orienter dans l'autre sens, on la crée depuis l'autre Fiche.
+- Sans libellé inverse, une Relation vue depuis son arrivée garde son libellé et se lit en phrase complète : « Alia sœur de Bren » sur la page de Bren.
+- Une Relation d'une Fiche vers elle-même est refusée (`relation-same-entry`).
+- Créer, enregistrer ou supprimer une Relation exige d'en voir les deux extrémités (et la Relation elle-même) ; sinon, « introuvable », comme pour une Relation inexistante.
+- La suppression est douce (`relation.deleted_at`, `deleted_by_id`), sans Version : le ticket 16 y branchera la Corbeille et la Version « suppression ».
+- On modifie ou supprime une Relation sur sa page `/mondes/…/relations/<id>/modifier`, ouverte par « Modifier » sur la page de la Fiche, où l'on revient ensuite.
