@@ -1,8 +1,9 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { JSONContent } from '@tiptap/core';
 import { entryProblems, newKindChoice } from '../entry-problems.ts';
-import type { Visibility, VisibilityLevel } from '../visibility.ts';
+import type { Visibility } from '../visibility.ts';
 import { gateway } from './app.ts';
+import { parseText, readVisibilityFields } from './form-fields.ts';
 import type { Account, EntryInput, SaveEntryResult } from './world-gateway.ts';
 
 /** Ce qu'envoie le formulaire d'une Fiche. */
@@ -25,21 +26,8 @@ function readEntryForm(form: FormData): EntryFormValues {
 		newKind: field('newKind'),
 		aliases: form.getAll('alias').map(String),
 		text: field('text'),
-		// Le niveau est vérifié par la porte, qui refuse un niveau inconnu.
-		visibility: {
-			level: (field('visibility') || 'world') as VisibilityLevel,
-			memberIds: form.getAll('chosenMember').map(String)
-		},
-		confirmSelfExclusion: form.has('confirmSelfExclusion')
+		...readVisibilityFields(form)
 	};
-}
-
-function parseText(text: string): unknown {
-	try {
-		return JSON.parse(text);
-	} catch {
-		return null;
-	}
 }
 
 /**

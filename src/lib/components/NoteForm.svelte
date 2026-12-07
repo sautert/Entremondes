@@ -1,0 +1,66 @@
+<script lang="ts">
+	import type { JSONContent } from '@tiptap/core';
+	import type { WorldMember } from '#lib/server/world-gateway.ts';
+	import type { Author, Visibility } from '#lib/visibility.ts';
+	import { noteProblems } from '#lib/note-problems.ts';
+	import { untrack } from 'svelte';
+	import TextEditor from './TextEditor.svelte';
+	import VisibilityField from './VisibilityField.svelte';
+
+	interface Props {
+		members: WorldMember[];
+		/** L'Auteur de la Note (pour une nouvelle Note : soi). */
+		author: Author;
+		/** Les valeurs de départ : la Note ouverte, ou ce qui a été envoyé puis refusé. */
+		initial: { title: string; text: JSONContent; visibility: Visibility };
+		problem?: keyof typeof noteProblems;
+		submitLabel: string;
+		cancelHref: string;
+	}
+
+	let { members, author, initial, problem, submitLabel, cancelHref }: Props = $props();
+
+	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
+	const start = untrack(() => $state.snapshot(initial));
+</script>
+
+<form method="post">
+	<label>
+		Titre
+		<input name="title" required value={start.title} />
+	</label>
+
+	<div class="field">
+		<span aria-hidden="true">Texte</span>
+		<TextEditor name="text" label="Texte" content={start.text} />
+	</div>
+
+	<VisibilityField {members} {author} initial={start.visibility} item="la Note" />
+
+	{#if problem}<p class="problem" role="alert">{noteProblems[problem]}</p>{/if}
+
+	<div class="actions">
+		<button>{submitLabel}</button>
+		<a href={cancelHref}>Annuler</a>
+	</div>
+</form>
+
+<style>
+	form {
+		display: grid;
+		gap: 1rem;
+	}
+	label,
+	.field {
+		display: grid;
+		gap: 0.25rem;
+	}
+	.actions {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
+	.problem {
+		color: #b00020;
+	}
+</style>

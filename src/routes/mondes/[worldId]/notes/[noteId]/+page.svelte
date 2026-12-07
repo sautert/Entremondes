@@ -1,0 +1,37 @@
+<script lang="ts">
+	import { formatDate } from '#lib/dates.ts';
+	import { visibilityLabel } from '#lib/visibility.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+</script>
+
+<svelte:head><title>{data.note.title} · {data.world.name} · Entremondes</title></svelte:head>
+
+<main>
+	<header>
+		<h1>{data.note.title}</h1>
+		<p>
+			<time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time>
+			· <a href="/mondes/{data.world.id}/notes/{data.note.id}/modifier">Modifier</a>
+		</p>
+		<p class="visibility">
+			Visible par&nbsp;: {visibilityLabel(data.note.visibility, data.note.author, data.world.myMemberId)}
+		</p>
+	</header>
+
+	<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
+	<article>{@html data.html}</article>
+</main>
+
+<style>
+	main {
+		max-width: 48rem;
+		margin: 2rem auto;
+		padding: 0 1rem;
+	}
+	header p {
+		margin-top: -0.5rem;
+		opacity: 0.8;
+	}
+</style>

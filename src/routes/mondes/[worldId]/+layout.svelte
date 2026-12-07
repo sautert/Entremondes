@@ -22,6 +22,7 @@
 	<nav aria-label="Ce Monde">
 		<a href="/mondes/{data.world.id}">Accueil</a>
 		<a href="/mondes/{data.world.id}/fiches">Fiches</a>
+		<a href="/mondes/{data.world.id}/notes">Notes</a>
 		<a href="/mondes/{data.world.id}/membres">Membres</a>
 	</nav>
 	{#if data.account}<AccountBar account={data.account} />{/if}

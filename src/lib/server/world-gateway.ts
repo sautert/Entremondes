@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
-import { entry, entryRevision, kind, member, user, world } from './db/schema.ts';
+import { entry, entryRevision, kind, member, note, noteRevision, user, world } from './db/schema.ts';
 import { randomId } from './random-id.ts';
 import { normalizeText } from './text-model.ts';
 import type { TextDocument } from '../text/document.ts';
@@ -104,6 +104,49 @@ export interface OpenedEntry {
 	/** L'Auteur, à qui la Visibilité est relative. */
 	author: Author;
 	visibility: ShownVisibility;
+}
+
+/** Ce que le Membre envoie pour écrire ou enregistrer une Note. */
+export interface NoteInput {
+	title: string;
+	/** Le texte, JSON ProseMirror tel que l'éditeur l'envoie ; il est validé ici. */
+	text: unknown;
+	/** La Visibilité : « tout le Monde » à la création, inchangée à l'enregistrement, si absente. */
+	visibility?: Visibility;
+	/** Le Membre a été averti qu'il ne verra plus la Note, et confirme (« tu ne le verras plus »). */
+	confirmSelfExclusion?: boolean;
+}
+
+export type NoteProblem = 'note-title-required' | 'invalid-text' | 'invalid-visibility';
+
+/** Comme pour une Fiche : la nouvelle Version, ou un refus qui ne change rien. */
+export type SaveNoteResult =
+	| { noteId: string; revisionId: string }
+	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | NoteProblem };
+
+export interface OpenedNote {
+	id: string;
+	title: string;
+	text: TextDocument;
+	/** La date de la Note : celle de sa création. */
+	createdAt: Date;
+	/** La Version ouverte (la Version courante). */
+	revisionId: string;
+	/** L'Auteur, à qui la Visibilité est relative. */
+	author: Author;
+	visibility: ShownVisibility;
+}
+
+/** Une Note dans la liste des Notes d'un Monde. */
+export interface ListedNote {
+	id: string;
+	title: string;
+	createdAt: Date;
+}
+
+/** Le compteur de la liste des Notes, pour un lecteur. */
+export interface NoteCounts {
+	total: number;
 }
 
 export type AddKindResult =
@@ -310,7 +353,162 @@ export function createWorldGateway(db: Db) {
 		return id;
 	}
 
+	/** L'Auteur et la Visibilité d'un élément, tels que le lecteur les voit : par Nom de Membre. */
+	function shownVisibility(worldId: string, authorId: string, visibility: Visibility) {
+		const worldMembers = new Map(
+			db
+				.select({ id: member.id, name: member.name, isGameMaster: member.isGameMaster })
+				.from(member)
+				.where(eq(member.worldId, worldId))
+				.all()
+				.map((m) => [m.id, m])
+		);
+		const named = (memberId: string) => ({ id: memberId, name: worldMembers.get(memberId)!.name });
+		return {
+			author: worldMembers.get(authorId)!,
+			visibility: {
+				level: visibility.level,
+				members: visibility.memberIds.map(named).sort((a, b) => byName.compare(a.name, b.name))
+			}
+		};
+	}
+
+	/** Les Notes du Monde dans leur Version courante, avec ce qu'il faut pour la règle de Visibilité. */
+	function currentNotes(worldId: string, also?: SQL) {
+		return db
+			.select({
+				id: note.id,
+				authorId: note.authorId,
+				createdAt: note.createdAt,
+				title: noteRevision.title,
+				text: noteRevision.text,
+				revisionId: noteRevision.id,
+				visibilityLevel: noteRevision.visibility,
+				chosenMemberIds: noteRevision.chosenMemberIds
+			})
+			.from(note)
+			.innerJoin(noteRevision, eq(noteRevision.id, note.currentRevisionId))
+			.where(and(eq(note.worldId, worldId), also))
+			.all()
+			.map(({ visibilityLevel, chosenMemberIds, ...n }) => ({
+				...n,
+				visibility: { level: visibilityLevel, memberIds: chosenMemberIds }
+			}));
+	}
+
+	/** Les Notes du Monde que le lecteur voit (`also` restreint encore). */
+	function visibleNotes(reader: Reader, worldId: string, also?: SQL) {
+		return currentNotes(worldId, also).filter((n) => canSee(reader, n));
+	}
+
+	/** La Note, si le lecteur la voit ; `undefined` si elle est invisible ou n'existe pas. */
+	function visibleNote(reader: Reader, worldId: string, noteId: string) {
+		return visibleNotes(reader, worldId, eq(note.id, noteId))[0];
+	}
+
+	/**
+	 * Vérifie ce qu'un Membre envoie pour une Note d'Auteur `authorId`, et le rend prêt à
+	 * enregistrer ; sans Visibilité envoyée, la Note garde `visibility`.
+	 */
+	function checkNoteInput(
+		worldId: string,
+		authorId: string,
+		visibility: Visibility,
+		input: NoteInput
+	): { title: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem } {
+		const title = input.title.trim();
+		if (!title) return { problem: 'note-title-required' };
+		const text = normalizeText(input.text);
+		if (!text) return { problem: 'invalid-text' };
+		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
+		if (!checkedVisibility) return { problem: 'invalid-visibility' };
+		return { title, text, visibility: checkedVisibility };
+	}
+
+	type CheckedNote = Exclude<ReturnType<typeof checkNoteInput>, { problem: NoteProblem }>;
+
+	/** Fixe une nouvelle Version de la Note, enregistrée par ce Membre, qui devient sa Version courante. */
+	function insertNoteRevision(tx: Tx, noteId: string, memberId: string, { visibility, ...checked }: CheckedNote) {
+		const id = randomId();
+		tx.insert(noteRevision)
+			.values({
+				id,
+				noteId,
+				authorId: memberId,
+				nature: 'save',
+				...checked,
+				visibility: visibility.level,
+				chosenMemberIds: visibility.memberIds
+			})
+			.run();
+		tx.update(note).set({ currentRevisionId: id }).where(eq(note.id, noteId)).run();
+		return id;
+	}
+
 	return {
+		/** Écrit une Note dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
+		createNote(account: Account, worldId: string, input: NoteInput): SaveNoteResult {
+			const author = activeMemberOf(account, worldId);
+			if (!author) return { problem: 'not-found' };
+			const checked = checkNoteInput(worldId, author.id, defaultVisibility, input);
+			if ('problem' in checked) return checked;
+			const noteId = randomId();
+			// Comme pour une Fiche : la Note d'abord, avec une Version courante provisoire.
+			const revisionId = db.transaction((tx) => {
+				tx.insert(note)
+					.values({ id: noteId, worldId, authorId: author.id, currentRevisionId: '', createdAt: new Date() })
+					.run();
+				return insertNoteRevision(tx, noteId, author.id, checked);
+			});
+			return { noteId, revisionId };
+		},
+
+		/**
+		 * Enregistre une Note (tout Membre peut modifier toute Note qu'il voit, façon wiki) :
+		 * crée une nouvelle Version complète, qui devient la Version courante.
+		 */
+		saveNote(account: Account, worldId: string, noteId: string, input: NoteInput): SaveNoteResult {
+			const saver = readerOf(account, worldId);
+			if (!saver) return { problem: 'not-found' };
+			const found = visibleNote(saver, worldId, noteId);
+			if (!found) return { problem: 'not-found' };
+			const checked = checkNoteInput(worldId, found.authorId, found.visibility, input);
+			if ('problem' in checked) return checked;
+			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: checked.visibility });
+			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
+			const revisionId = db.transaction((tx) => insertNoteRevision(tx, noteId, saver.memberId, checked));
+			return { noteId, revisionId };
+		},
+
+		/** Ouvre une Note du Monde dans sa Version courante ; `null` (introuvable) sinon. */
+		openNote(account: Account, worldId: string, noteId: string): OpenedNote | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const found = visibleNote(reader, worldId, noteId);
+			if (!found) return null;
+			const { id, title, text, createdAt, revisionId, authorId, visibility } = found;
+			return { id, title, text, createdAt, revisionId, ...shownVisibility(worldId, authorId, visibility) };
+		},
+
+		/**
+		 * Les Notes du Monde que le lecteur voit, par date (celle de leur création), la plus
+		 * récente d'abord ; `null` pour qui n'est pas Membre du Monde.
+		 */
+		listNotes(account: Account, worldId: string): ListedNote[] | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			return visibleNotes(reader, worldId)
+				.map(({ id, title, createdAt }) => ({ id, title, createdAt }))
+				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+		},
+
+		/** Le compteur de la liste des Notes : combien le lecteur en voit ; `null` pour qui n'est pas Membre. */
+		countNotes(account: Account, worldId: string): NoteCounts | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			return { total: visibleNotes(reader, worldId).length };
+		},
+
 		/** Crée une Fiche dans le Monde, avec sa première Version ; la personne en est l'Auteur. */
 		createEntry(account: Account, worldId: string, input: EntryInput): SaveEntryResult {
 			const author = activeMemberOf(account, worldId);
@@ -357,30 +555,7 @@ export function createWorldGateway(db: Db) {
 			const found = visibleEntry(reader, worldId, entryId);
 			if (!found) return null;
 			const { id, name, kind, aliases, text, revisionId, authorId, visibility } = found;
-			const worldMembers = new Map(
-				db
-					.select({ id: member.id, name: member.name, isGameMaster: member.isGameMaster })
-					.from(member)
-					.where(eq(member.worldId, worldId))
-					.all()
-					.map((m) => [m.id, m])
-			);
-			const named = (memberId: string) => ({ id: memberId, name: worldMembers.get(memberId)!.name });
-			return {
-				id,
-				name,
-				kind,
-				aliases,
-				text,
-				revisionId,
-				author: worldMembers.get(authorId)!,
-				visibility: {
-					level: visibility.level,
-					members: visibility.memberIds
-						.map(named)
-						.sort((a, b) => byName.compare(a.name, b.name))
-				}
-			};
+			return { id, name, kind, aliases, text, revisionId, ...shownVisibility(worldId, authorId, visibility) };
 		},
 
 		/**

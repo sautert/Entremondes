@@ -111,4 +111,51 @@ export const entryRevision = sqliteTable(
 	(t) => [index('entry_revision_entry_id_idx').on(t.entryId)]
 );
 
+/**
+ * Une Note : son identité dans le Monde. Son contenu est dans ses Versions ; la
+ * Version courante est la dernière enregistrée.
+ */
+export const note = sqliteTable(
+	'note',
+	{
+		id: text('id').primaryKey(),
+		worldId: text('world_id')
+			.notNull()
+			.references(() => world.id),
+		/** L'Auteur : le Membre qui a écrit la Note. */
+		authorId: text('author_id')
+			.notNull()
+			.references(() => member.id),
+		currentRevisionId: text('current_revision_id').notNull(),
+		/** La date de la Note, qui ordonne la liste des Notes. */
+		createdAt: createdAt()
+	},
+	(t) => [index('note_world_id_idx').on(t.worldId)]
+);
+
+/** Une Version de Note : un état complet et immuable, fixé par un enregistrement. */
+export const noteRevision = sqliteTable(
+	'note_revision',
+	{
+		id: text('id').primaryKey(),
+		noteId: text('note_id')
+			.notNull()
+			.references(() => note.id),
+		/** Le Membre qui a fait l'enregistrement. */
+		authorId: text('author_id')
+			.notNull()
+			.references(() => member.id),
+		nature: text('nature').$type<RevisionNature>().notNull(),
+		title: text('title').notNull(),
+		/** La Visibilité, relative à l'Auteur de la Note. */
+		visibility: text('visibility').$type<VisibilityLevel>().notNull(),
+		/** Les Membres choisis (sans l'Auteur), pour la Visibilité `chosen_members`. */
+		chosenMemberIds: text('chosen_member_ids', { mode: 'json' }).$type<string[]>().notNull(),
+		/** Le texte : le JSON ProseMirror complet. */
+		text: text('text', { mode: 'json' }).$type<TextDocument>().notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('note_revision_note_id_idx').on(t.noteId)]
+);
+
 export * from './auth.schema.ts';
