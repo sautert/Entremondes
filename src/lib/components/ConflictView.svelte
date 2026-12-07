@@ -16,9 +16,11 @@
 		fields: Field[];
 		/** Le texte de l'autre, bloc par bloc, avec ses différences ; absent pour une Relation. */
 		textChanges?: TextChange[];
+		/** Le Conflit d'une restauration : pas de brouillon, seulement « Restaurer quand même ». */
+		restoring?: boolean;
 	}
 
-	let { item, conflict, fields, textChanges }: Props = $props();
+	let { item, conflict, fields, textChanges, restoring = false }: Props = $props();
 
 	const inConflict = $derived([
 		...fields.filter((f) => conflict.elements.includes(f.element)).map((f) => f.label.toLocaleLowerCase('fr')),
@@ -35,15 +37,26 @@
 
 <aside class="conflict" aria-labelledby="conflict-title">
 	<h2 id="conflict-title">Quelqu'un a enregistré entre-temps</h2>
-	<p>
-		Rien n'a été écrasé, et ton brouillon est intact. Voici {item} telle qu'elle a été enregistrée depuis que
-		tu l'as ouverte. Vous avez modifié tous les deux : {inConflict.join(', ')}.
-	</p>
-	<p>
-		<strong>Reprendre</strong> : intègre ce que tu veux garder de sa version dans ton brouillon, puis enregistre.
-		<strong>Garder la mienne</strong> : ta version remplace la sienne pour ce que vous avez modifié tous les deux ;
-		ses autres changements sont gardés, et sa version reste dans l'historique.
-	</p>
+	{#if restoring}
+		<p>
+			Rien n'a été restauré. Voici {item} telle qu'elle a été enregistrée depuis que tu as ouvert cette Version.
+			La restauration et cet enregistrement changent tous les deux : {inConflict.join(', ')}.
+		</p>
+		<p>
+			<strong>Restaurer quand même</strong> : la Version remplace sa version pour ces éléments ; ses autres
+			changements sont gardés, et sa version reste dans l'historique.
+		</p>
+	{:else}
+		<p>
+			Rien n'a été écrasé, et ton brouillon est intact. Voici {item} telle qu'elle a été enregistrée depuis que
+			tu l'as ouverte. Vous avez modifié tous les deux : {inConflict.join(', ')}.
+		</p>
+		<p>
+			<strong>Reprendre</strong> : intègre ce que tu veux garder de sa version dans ton brouillon, puis enregistre.
+			<strong>Garder la mienne</strong> : ta version remplace la sienne pour ce que vous avez modifié tous les deux ;
+			ses autres changements sont gardés, et sa version reste dans l'historique.
+		</p>
+	{/if}
 
 	<h3>Sa version</h3>
 	<dl>

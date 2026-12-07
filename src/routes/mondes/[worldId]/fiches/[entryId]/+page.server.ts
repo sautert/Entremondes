@@ -1,13 +1,42 @@
 import { error } from '@sveltejs/kit';
 import { gateway } from '#lib/server/app.ts';
+import { submitRestoreForm } from '#lib/server/restore-form.ts';
 import { requireAccount } from '#lib/server/session.ts';
 import { renderShownText } from '#lib/server/shown-text.ts';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, parent }) => {
-	const opened = gateway.openEntry(requireAccount(locals), params.worldId, params.entryId);
+/** La Relation dont l'historique est ouvert sur la page (`?historique=`), s'il y en a une. */
+function relationInHistory(url: URL) {
+	return url.searchParams.get('historique');
+}
+
+export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
+	const account = requireAccount(locals);
+	const opened = gateway.openEntry(account, params.worldId, params.entryId);
 	if (!opened) error(404, 'Introuvable');
 	const { world } = await parent();
 	const { text, passages, revisionId: _, ...entry } = opened;
-	return { entry, html: renderShownText({ text, passages }, { worldId: world.id, meId: world.myMemberId }) };
+	// L'historique d'une Relation de cette Fiche seulement, lu sur sa page, sans page à part.
+	const relationId = relationInHistory(url);
+	const relationHistory =
+		relationId && entry.relations.some((r) => r.id === relationId)
+			? gateway.listRelationHistory(account, params.worldId, relationId)
+			: null;
+	return {
+		entry,
+		html: renderShownText({ text, passages }, { worldId: world.id, meId: world.myMemberId }),
+		relationHistory: relationHistory && { relationId: relationId!, versions: relationHistory }
+	};
+};
+
+export const actions: Actions = {
+	restaurerRelation: ({ request, locals, params, url }) => {
+		const account = requireAccount(locals);
+		const relationId = relationInHistory(url) ?? '';
+		return submitRestoreForm(
+			request,
+			(input) => gateway.restoreRelationRevision(account, params.worldId, relationId, input),
+			() => `/mondes/${params.worldId}/fiches/${params.entryId}?historique=${encodeURIComponent(relationId)}`
+		);
+	}
 };

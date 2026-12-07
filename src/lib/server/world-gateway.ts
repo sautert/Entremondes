@@ -9,6 +9,7 @@ import {
 	noteRevision,
 	relation,
 	relationRevision,
+	type RevisionNature,
 	textMention,
 	textSegment,
 	user,
@@ -135,6 +136,17 @@ export interface SavedFrom {
 	overRevisionId?: string;
 }
 
+/**
+ * Une restauration en cours : le texte de la Version restaurée (en entier), d'où les
+ * Mentions reprennent leur Fiche et les passages retirés depuis, leur Auteur.
+ */
+interface Restoring {
+	text: TextDocument;
+}
+
+/** Ce qui crée une Version : un enregistrement ou une restauration (un resserrement suit l'un ou l'autre). */
+type SavedNature = Exclude<RevisionNature, 'narrowing'>;
+
 /** Les éléments d'une Fiche qui comptent chacun à part pour le Conflit ; le texte n'en est qu'un. */
 export const entryElements = ['name', 'kind', 'aliases', 'illustration', 'visibility', 'text'] as const;
 export type EntryElement = (typeof entryElements)[number];
@@ -183,6 +195,72 @@ export type RelationConflict = Conflict<
 >;
 
 export type { TextChange } from './text-model.ts';
+
+/**
+ * Une Version dans l'historique d'un élément, telle que le lecteur la voit. N'y figurent
+ * que les Versions qu'il voyait à l'époque et qui diffèrent, pour lui, de la précédente.
+ */
+export interface HistoryVersion<Element extends string> {
+	revisionId: string;
+	/** Le Membre qui a fait l'enregistrement. */
+	savedBy: MemberRef;
+	createdAt: Date;
+	nature: RevisionNature;
+	/** Les éléments changés depuis la Version d'avant qu'il voit ; `null` pour la plus ancienne qu'il voit. */
+	changed: Element[] | null;
+}
+
+/** Une Version ouverte depuis l'historique, en lecture seule, telle que le lecteur la voit. */
+export interface OpenedRevision<Element extends string> extends HistoryVersion<Element> {
+	/** C'est la plus récente de son historique : la restaurer ne changerait rien pour lui. */
+	latest: boolean;
+	/** La Version courante, Version de départ d'une restauration (pour le Conflit). */
+	currentRevisionId: string;
+	/** L'Auteur de l'élément, à qui la Visibilité est relative. */
+	author: Author;
+	visibility: ShownVisibility;
+}
+
+/**
+ * Ce que le Membre envoie pour restaurer une Version de son historique : rien d'autre que
+ * laquelle, et d'où il part pour le Conflit (la Version courante quand il l'a ouverte).
+ */
+export interface RestoreInput extends SavedFrom {
+	revisionId: string;
+	/** Le Membre a été averti qu'il ne verra plus l'élément, et confirme. */
+	confirmSelfExclusion?: boolean;
+}
+
+/**
+ * Une Version dans l'historique d'une Relation, avec son contenu : cet historique se lit
+ * en entier sur la page de la Fiche, sans Version ouverte à part.
+ */
+export interface RelationHistoryVersion extends HistoryVersion<RelationElement> {
+	/** C'est la plus récente de son historique : la restaurer ne changerait rien pour lui. */
+	latest: boolean;
+	label: string;
+	inverseLabel: string | null;
+	author: Author;
+	visibility: ShownVisibility;
+}
+
+export interface OpenedNoteRevision extends OpenedRevision<NoteElement> {
+	title: string;
+	/** Le texte : seulement les passages visibles pour le lecteur à l'époque et aujourd'hui. */
+	text: TextDocument;
+	passages: ShownPassage[];
+}
+
+export interface OpenedEntryRevision extends OpenedRevision<EntryElement> {
+	name: string;
+	kind: Kind;
+	aliases: string[];
+	/** Le texte : seulement les passages visibles pour le lecteur à l'époque et aujourd'hui. */
+	text: TextDocument;
+	passages: ShownPassage[];
+	/** La Version a une Illustration (`openRevisionIllustration`). */
+	hasIllustration: boolean;
+}
 
 /**
  * Un enregistrement réussi rend la nouvelle Version. Un Membre qui s'exclurait de la
@@ -670,17 +748,20 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		visibility: Visibility,
 		input: { text: unknown; visibility?: Visibility },
 		saver: Reader,
-		stored: TextDocument = emptyText()
+		stored: TextDocument = emptyText(),
+		restoring?: Restoring
 	): { text: TextDocument; visibility: Visibility } | { problem: 'invalid-text' | 'invalid-visibility' } {
 		const normalized = normalizeText(input.text);
 		if (!normalized) return { problem: 'invalid-text' };
-		const submitted = resolveSubmittedMentions(worldId, normalized, saver, stored);
+		const submitted = resolveSubmittedMentions(worldId, normalized, saver, restoring?.text ?? stored);
+		const formerPassages = new Map(restoring ? passagesOf(restoring.text).map((p) => [p.id, p.authorId]) : []);
 		const merged = mergeSubmittedText(
 			stored,
 			submitted,
 			(passage) => canSee(saver, passage),
 			saver.memberId,
-			(passage, passageAuthorId) => checkPassageVisibility(worldId, passage, passageAuthorId)
+			(passage, passageAuthorId) => checkPassageVisibility(worldId, passage, passageAuthorId),
+			(passageId) => formerPassages.get(passageId)
 		);
 		if ('problem' in merged) return { problem: 'invalid-text' };
 		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
@@ -692,9 +773,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	 * Le texte de la nouvelle Version, et, si des passages sont plus larges que le texte, le
 	 * texte resserré de la Version « resserrement » qui la suit.
 	 */
-	function revisionTexts(text: TextDocument, authorId: string, visibility: Visibility) {
+	function revisionTexts(text: TextDocument, authorId: string, visibility: Visibility, nature: SavedNature) {
 		const narrowed = narrowPassages(text, authorId, visibility);
-		return narrowed ? [{ nature: 'save' as const, text }, { nature: 'narrowing' as const, text: narrowed }] : [{ nature: 'save' as const, text }];
+		return narrowed ? [{ nature, text }, { nature: 'narrowing' as const, text: narrowed }] : [{ nature, text }];
 	}
 
 	/**
@@ -827,7 +908,8 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		visibility: Visibility,
 		input: EntryInput,
 		saver: Reader,
-		stored?: TextDocument
+		stored?: TextDocument,
+		restoring?: Restoring
 	):
 		| (Omit<EntryInput, 'text'> & { text: TextDocument; visibility: Visibility })
 		| { problem: EntryProblem | 'not-found' } {
@@ -839,7 +921,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			.where(and(eq(kind.worldId, worldId), eq(kind.id, input.kindId)))
 			.get();
 		if (!kindFound) return { problem: 'kind-required' };
-		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored);
+		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored, restoring);
 		if ('problem' in checked) return checked;
 		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), ...checked };
 	}
@@ -859,12 +941,13 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		entryAuthorId: string,
 		memberId: string,
 		{ visibility, text, illustrationFile, ...checked }: CheckedEntry & { illustrationFile: string | null },
-		previous?: CurrentEntry
+		previous?: CurrentEntry,
+		nature: SavedNature = 'save'
 	) {
 		const illustrationAddress = nextIllustrationAddress(previous, illustrationFile, visibility);
 		let id = '';
 		let current = text;
-		for (const revision of revisionTexts(text, entryAuthorId, visibility)) {
+		for (const revision of revisionTexts(text, entryAuthorId, visibility, nature)) {
 			id = randomId();
 			current = revision.text;
 			tx.insert(entryRevision)
@@ -998,6 +1081,91 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		};
 	}
 
+	/** Les Noms de Membre du Monde, par Membre (retirés compris). */
+	function memberNames(worldId: string) {
+		return new Map(
+			db
+				.select({ id: member.id, name: member.name })
+				.from(member)
+				.where(eq(member.worldId, worldId))
+				.all()
+				.map((m) => [m.id, m])
+		);
+	}
+
+	/**
+	 * Ce que le lecteur voit des passages des textes successifs d'un élément (du plus
+	 * ancien au plus récent) : un passage visible à l'époque **et** aujourd'hui, c'est-à-dire
+	 * dans sa dernière Visibilité connue (celle du texte courant, ou, pour un passage
+	 * retiré depuis, celle de la dernière Version qui le contenait).
+	 */
+	function seenThenAndNow(reader: Reader, texts: TextDocument[]) {
+		const latest = new Map<string, Passage>();
+		for (const text of texts) for (const p of passagesOf(text)) latest.set(p.id, p);
+		return (p: Passage) => canSee(reader, p) && canSee(reader, latest.get(p.id) ?? p);
+	}
+
+	/**
+	 * L'historique d'un élément, la Version la plus récente d'abord : chaque Version dont
+	 * `keysOf` rend une vue (`null` : invisible pour le lecteur à l'époque), sauf celles
+	 * qui ne diffèrent en rien, pour lui, de la précédente qu'il voit.
+	 */
+	function historyOf<E extends string, R extends { id: string; authorId: string; createdAt: Date; nature: RevisionNature }>(
+		worldId: string,
+		elements: readonly E[],
+		revisions: R[],
+		keysOf: (revision: R) => Record<E, string> | null
+	): (HistoryVersion<E> & { revision: R })[] {
+		const names = memberNames(worldId);
+		const listed: (HistoryVersion<E> & { revision: R })[] = [];
+		let previous: Record<E, string> | null = null;
+		for (const revision of revisions) {
+			const keys = keysOf(revision);
+			if (!keys) continue;
+			const changed: E[] | null = previous ? elements.filter((e) => keys[e] !== previous![e]) : null;
+			previous = keys;
+			if (changed && !changed.length) continue;
+			const { id, name } = names.get(revision.authorId)!;
+			listed.push({
+				revisionId: revision.id,
+				savedBy: { id, name },
+				createdAt: revision.createdAt,
+				nature: revision.nature,
+				changed,
+				revision
+			});
+		}
+		return listed.reverse();
+	}
+
+	/** Les Versions d'une Fiche, de la plus ancienne à la plus récente. */
+	function entryRevisionsOf(entryId: string) {
+		return db
+			.select()
+			.from(entryRevision)
+			.where(eq(entryRevision.entryId, entryId))
+			.orderBy(asc(entryRevision.createdAt), asc(sql`rowid`))
+			.all()
+			.map((r) => withVisibility(r)!);
+	}
+
+	/**
+	 * L'historique d'une Fiche que le lecteur voit, tel qu'il le voit ; `undefined` s'il ne
+	 * la voit pas. Chaque Version vient avec ce qu'il voit de ses passages.
+	 */
+	function entryHistory(reader: Reader, worldId: string, entryId: string) {
+		const found = visibleEntry(reader, worldId, entryId);
+		if (!found) return undefined;
+		const revisions = entryRevisionsOf(entryId);
+		const sees = seenThenAndNow(reader, revisions.map((r) => r.text));
+		const versions = historyOf(worldId, entryElements, revisions, (r) =>
+			canSee(reader, { authorId: found.authorId, visibility: r.visibility })
+				? entryKeys(reader, { ...r, text: filterText(r.text, sees) })
+				: null
+		);
+		return { found, versions, sees };
+	}
+
 	/**
 	 * Le texte de la version de l'autre, tel que le lecteur le voit, et ses différences par
 	 * rapport à la Version qu'il avait ouverte (`opened`), vue de même, à l'époque et
@@ -1057,6 +1225,33 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			}));
 	}
 
+	type CurrentNote = ReturnType<typeof currentNotes>[number];
+
+	/** Les Versions d'une Note, de la plus ancienne à la plus récente. */
+	function noteRevisionsOf(noteId: string) {
+		return db
+			.select()
+			.from(noteRevision)
+			.where(eq(noteRevision.noteId, noteId))
+			.orderBy(asc(noteRevision.createdAt), asc(sql`rowid`))
+			.all()
+			.map((r) => withVisibility(r)!);
+	}
+
+	/** Comme `entryHistory`, pour une Note. */
+	function noteHistory(reader: Reader, worldId: string, noteId: string) {
+		const found = visibleNote(reader, worldId, noteId);
+		if (!found) return undefined;
+		const revisions = noteRevisionsOf(noteId);
+		const sees = seenThenAndNow(reader, revisions.map((r) => r.text));
+		const versions = historyOf(worldId, noteElements, revisions, (r) =>
+			canSee(reader, { authorId: found.authorId, visibility: r.visibility })
+				? noteKeys(reader, { ...r, text: filterText(r.text, sees) })
+				: null
+		);
+		return { found, versions, sees };
+	}
+
 	/** Les Notes du Monde que le lecteur voit (`also` restreint encore). */
 	function visibleNotes(reader: Reader, worldId: string, also?: SQL) {
 		return currentNotes(worldId, also).filter((n) => canSee(reader, n));
@@ -1103,11 +1298,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		visibility: Visibility,
 		input: NoteInput,
 		saver: Reader,
-		stored?: TextDocument
+		stored?: TextDocument,
+		restoring?: Restoring
 	): { title: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem | 'not-found' } {
 		const title = input.title.trim();
 		if (!title) return { problem: 'note-title-required' };
-		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored);
+		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored, restoring);
 		if ('problem' in checked) return checked;
 		return { title, ...checked };
 	}
@@ -1121,11 +1317,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		noteId: string,
 		noteAuthorId: string,
 		memberId: string,
-		{ visibility, text, ...checked }: CheckedNote
+		{ visibility, text, ...checked }: CheckedNote,
+		nature: SavedNature = 'save'
 	) {
 		let id = '';
 		let current = text;
-		for (const revision of revisionTexts(text, noteAuthorId, visibility)) {
+		for (const revision of revisionTexts(text, noteAuthorId, visibility, nature)) {
 			id = randomId();
 			current = revision.text;
 			tx.insert(noteRevision)
@@ -1185,6 +1382,25 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		});
 	}
 
+	type CurrentRelation = ReturnType<typeof visibleRelations>[number];
+
+	/** Comme `entryHistory`, pour une Relation que le lecteur voit avec ses deux extrémités. */
+	function relationHistory(reader: Reader, worldId: string, relationId: string) {
+		const found = visibleRelation(reader, worldId, relationId);
+		if (!found) return undefined;
+		const revisions = db
+			.select()
+			.from(relationRevision)
+			.where(eq(relationRevision.relationId, relationId))
+			.orderBy(asc(relationRevision.createdAt), asc(sql`rowid`))
+			.all()
+			.map((r) => withVisibility(r)!);
+		const versions = historyOf(worldId, relationElements, revisions, (r) =>
+			canSee(reader, { authorId: found.authorId, visibility: r.visibility }) ? relationKeys(r) : null
+		);
+		return { found, versions };
+	}
+
 	/** La Relation, si le lecteur la voit avec ses deux extrémités ; `undefined` sinon. */
 	function visibleRelation(reader: Reader, worldId: string, relationId: string) {
 		return visibleRelations(reader, worldId, eq(relation.id, relationId))[0];
@@ -1226,14 +1442,20 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	type CheckedRelation = Exclude<ReturnType<typeof checkRelationInput>, { problem: unknown }>;
 
 	/** Fixe une nouvelle Version de la Relation, enregistrée par ce Membre, qui devient sa Version courante. */
-	function insertRelationRevision(tx: Tx, relationId: string, memberId: string, { visibility, ...checked }: CheckedRelation) {
+	function insertRelationRevision(
+		tx: Tx,
+		relationId: string,
+		memberId: string,
+		{ visibility, ...checked }: CheckedRelation,
+		nature: SavedNature = 'save'
+	) {
 		const id = randomId();
 		tx.insert(relationRevision)
 			.values({
 				id,
 				relationId,
 				authorId: memberId,
-				nature: 'save',
+				nature,
 				...checked,
 				visibility: visibility.level,
 				chosenMemberIds: visibility.memberIds
@@ -1241,6 +1463,168 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			.run();
 		tx.update(relation).set({ currentRevisionId: id }).where(eq(relation.id, relationId)).run();
 		return id;
+	}
+
+	/**
+	 * Enregistre sur la Fiche `found`, que `saver` voit, ce qu'il envoie (`saveEntry`). Une
+	 * restauration (`restoring`) envoie la Version restaurée, Illustration comprise.
+	 */
+	function saveEntryOver(
+		saver: Reader,
+		worldId: string,
+		found: CurrentEntry,
+		input: EntryInput & SavedFrom,
+		restoring?: Restoring & { illustrationFile: string | null }
+	): SaveEntryResult {
+		const entryId = found.id;
+		const from = startingRevisions(saver, found.authorId, input, (id) => entryRevisionOf(entryId, id));
+		if (!from) return { problem: 'unknown-revision' };
+		const { opened, over } = from;
+
+		// L'envoi lu deux fois : sur la Version ouverte, pour savoir ce que le Membre a
+		// modifié ; sur la Version courante, pour y réinjecter les passages qu'il ne voit pas.
+		const mine = checkEntryInput(worldId, found.authorId, opened.visibility, input, saver, opened.text, restoring);
+		if ('problem' in mine) return mine;
+		const onCurrent = checkEntryInput(worldId, found.authorId, found.visibility, input, saver, found.text, restoring);
+		if ('problem' in onCurrent) return onCurrent;
+		const illustrationFile = restoring ? restoring.illustrationFile : opened.illustrationFile;
+
+		const current = { ...found, kindId: found.kind.id };
+		const compared = compareElements(entryElements, {
+			opened: entryKeys(saver, opened),
+			over: entryKeys(saver, over),
+			current: entryKeys(saver, current),
+			mine: entryKeys(saver, { ...mine, illustrationFile })
+		});
+		if (compared.conflicts.length) {
+			return {
+				conflict: {
+					revisionId: found.revisionId,
+					elements: compared.conflicts,
+					changed: compared.changed,
+					theirs: {
+						name: found.name,
+						kind: found.kind,
+						aliases: found.aliases,
+						illustration: found.illustrationAddress,
+						...theirText(saver, worldId, opened.text, found)
+					}
+				}
+			};
+		}
+
+		const ours = (element: EntryElement) => compared.mine.has(element);
+		const saved = {
+			name: ours('name') ? mine.name : current.name,
+			kindId: ours('kind') ? mine.kindId : current.kindId,
+			aliases: ours('aliases') ? mine.aliases : current.aliases,
+			text: ours('text') ? onCurrent.text : current.text,
+			visibility: ours('visibility') ? mine.visibility : current.visibility,
+			illustrationFile: ours('illustration') ? illustrationFile : current.illustrationFile
+		};
+		const staysVisible = canSee(saver, { authorId: found.authorId, visibility: saved.visibility });
+		if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
+		const revisionId = db.transaction((tx) =>
+			insertEntryRevision(tx, worldId, entryId, found.authorId, saver.memberId, saved, found, restoring ? 'restore' : 'save')
+		);
+		return { entryId, revisionId };
+	}
+
+	/** Comme `saveEntryOver`, pour une Note : ce que `saver` envoie, ou la Version qu'il restaure. */
+	function saveNoteOver(
+		saver: Reader,
+		worldId: string,
+		found: CurrentNote,
+		input: NoteInput & SavedFrom,
+		restoring?: Restoring
+	): SaveNoteResult {
+		const noteId = found.id;
+		const from = startingRevisions(saver, found.authorId, input, (id) => noteRevisionOf(noteId, id));
+		if (!from) return { problem: 'unknown-revision' };
+		const { opened, over } = from;
+
+		const mine = checkNoteInput(worldId, found.authorId, opened.visibility, input, saver, opened.text, restoring);
+		if ('problem' in mine) return mine;
+		const onCurrent = checkNoteInput(worldId, found.authorId, found.visibility, input, saver, found.text, restoring);
+		if ('problem' in onCurrent) return onCurrent;
+
+		const compared = compareElements(noteElements, {
+			opened: noteKeys(saver, opened),
+			over: noteKeys(saver, over),
+			current: noteKeys(saver, found),
+			mine: noteKeys(saver, mine)
+		});
+		if (compared.conflicts.length) {
+			return {
+				conflict: {
+					revisionId: found.revisionId,
+					elements: compared.conflicts,
+					changed: compared.changed,
+					theirs: { title: found.title, ...theirText(saver, worldId, opened.text, found) }
+				}
+			};
+		}
+
+		const ours = (element: NoteElement) => compared.mine.has(element);
+		const saved = {
+			title: ours('title') ? mine.title : found.title,
+			text: ours('text') ? onCurrent.text : found.text,
+			visibility: ours('visibility') ? mine.visibility : found.visibility
+		};
+		const staysVisible = canSee(saver, { authorId: found.authorId, visibility: saved.visibility });
+		if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
+		const revisionId = db.transaction((tx) =>
+			insertNoteRevision(tx, worldId, noteId, found.authorId, saver.memberId, saved, restoring ? 'restore' : 'save')
+		);
+		return { noteId, revisionId };
+	}
+
+	/** Comme `saveEntryOver`, pour une Relation : ce que `saver` envoie, ou la Version qu'il restaure (`restoring`). */
+	function saveRelationOver(
+		saver: Reader,
+		worldId: string,
+		found: CurrentRelation,
+		input: RelationInput & SavedFrom,
+		restoring = false
+	): SaveRelationResult {
+		const relationId = found.id;
+		const from = startingRevisions(saver, found.authorId, input, (id) => relationRevisionOf(relationId, id));
+		if (!from) return { problem: 'unknown-revision' };
+		const { opened, over } = from;
+		const mine = checkRelationInput(worldId, found.authorId, opened.visibility, input);
+		if ('problem' in mine) return mine;
+
+		const compared = compareElements(relationElements, {
+			opened: relationKeys(opened),
+			over: relationKeys(over),
+			current: relationKeys(found),
+			mine: relationKeys(mine)
+		});
+		if (compared.conflicts.length) {
+			return {
+				conflict: {
+					revisionId: found.revisionId,
+					elements: compared.conflicts,
+					changed: compared.changed,
+					theirs: {
+						label: found.label,
+						inverseLabel: found.inverseLabel,
+						...shownVisibility(worldId, found.authorId, found.visibility)
+					}
+				}
+			};
+		}
+
+		const ours = (element: RelationElement) => compared.mine.has(element);
+		const saved = {
+			label: ours('label') ? mine.label : found.label,
+			inverseLabel: ours('inverseLabel') ? mine.inverseLabel : found.inverseLabel,
+			visibility: ours('visibility') ? mine.visibility : found.visibility
+		};
+		const staysVisible = canSee(saver, { authorId: found.authorId, visibility: saved.visibility });
+		if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
+		const revisionId = db.transaction((tx) => insertRelationRevision(tx, relationId, saver.memberId, saved, restoring ? 'restore' : 'save'));
+		return { relationId, revisionId };
 	}
 
 	return {
@@ -1271,44 +1655,48 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleNote(saver, worldId, noteId);
 			if (!found) return { problem: 'not-found' };
-			const from = startingRevisions(saver, found.authorId, input, (id) => noteRevisionOf(noteId, id));
-			if (!from) return { problem: 'unknown-revision' };
-			const { opened, over } = from;
+			return saveNoteOver(saver, worldId, found, input);
+		},
 
-			const mine = checkNoteInput(worldId, found.authorId, opened.visibility, input, saver, opened.text);
-			if ('problem' in mine) return mine;
-			const onCurrent = checkNoteInput(worldId, found.authorId, found.visibility, input, saver, found.text);
-			if ('problem' in onCurrent) return onCurrent;
+		/** L'historique d'une Note, comme celui d'une Fiche (`listEntryHistory`). */
+		listNoteHistory(account: Account, worldId: string, noteId: string): HistoryVersion<NoteElement>[] | null {
+			const reader = readerOf(account, worldId);
+			const history = reader && noteHistory(reader, worldId, noteId);
+			return history ? history.versions.map(({ revision: _, ...version }) => version) : null;
+		},
 
-			const compared = compareElements(noteElements, {
-				opened: noteKeys(saver, opened),
-				over: noteKeys(saver, over),
-				current: noteKeys(saver, found),
-				mine: noteKeys(saver, mine)
-			});
-			if (compared.conflicts.length) {
-				return {
-					conflict: {
-						revisionId: found.revisionId,
-						elements: compared.conflicts,
-						changed: compared.changed,
-						theirs: { title: found.title, ...theirText(saver, worldId, opened.text, found) }
-					}
-				};
-			}
-
-			const ours = (element: NoteElement) => compared.mine.has(element);
-			const saved = {
-				title: ours('title') ? mine.title : found.title,
-				text: ours('text') ? onCurrent.text : found.text,
-				visibility: ours('visibility') ? mine.visibility : found.visibility
+		/** Ouvre une Version d'une Note en lecture seule, comme pour une Fiche (`openEntryRevision`). */
+		openNoteRevision(account: Account, worldId: string, noteId: string, revisionId: string): OpenedNoteRevision | null {
+			const reader = readerOf(account, worldId);
+			const history = reader && noteHistory(reader, worldId, noteId);
+			const index = history ? history.versions.findIndex((v) => v.revisionId === revisionId) : -1;
+			if (!reader || !history || index < 0) return null;
+			const { revision, ...version } = history.versions[index];
+			return {
+				...version,
+				latest: index === 0,
+				currentRevisionId: history.found.revisionId,
+				title: revision.title,
+				...shownText(reader, worldId, filterText(revision.text, history.sees)),
+				...shownVisibility(worldId, history.found.authorId, revision.visibility)
 			};
-			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: saved.visibility });
-			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
-			const revisionId = db.transaction((tx) =>
-				insertNoteRevision(tx, worldId, noteId, found.authorId, saver.memberId, saved)
+		},
+
+		/** Restaure une Version d'une Note, comme pour une Fiche (`restoreEntryRevision`). */
+		restoreNoteRevision(account: Account, worldId: string, noteId: string, input: RestoreInput): SaveNoteResult {
+			const saver = readerOf(account, worldId);
+			const history = saver && noteHistory(saver, worldId, noteId);
+			if (!saver || !history) return { problem: 'not-found' };
+			const revision = history.versions.find((v) => v.revisionId === input.revisionId)?.revision;
+			if (!revision) return { problem: 'unknown-revision' };
+			const { title, visibility } = revision;
+			return saveNoteOver(
+				saver,
+				worldId,
+				history.found,
+				{ ...input, title, visibility, text: filterText(revision.text, history.sees) },
+				{ text: revision.text }
 			);
-			return { noteId, revisionId };
 		},
 
 		/** Ouvre une Note du Monde dans sa Version courante ; `null` (introuvable) sinon. */
@@ -1378,56 +1766,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleEntry(saver, worldId, entryId);
 			if (!found) return { problem: 'not-found' };
-			const from = startingRevisions(saver, found.authorId, input, (id) => entryRevisionOf(entryId, id));
-			if (!from) return { problem: 'unknown-revision' };
-			const { opened, over } = from;
-
-			// L'envoi lu deux fois : sur la Version ouverte, pour savoir ce que le Membre a
-			// modifié ; sur la Version courante, pour y réinjecter les passages qu'il ne voit pas.
-			const mine = checkEntryInput(worldId, found.authorId, opened.visibility, input, saver, opened.text);
-			if ('problem' in mine) return mine;
-			const onCurrent = checkEntryInput(worldId, found.authorId, found.visibility, input, saver, found.text);
-			if ('problem' in onCurrent) return onCurrent;
-
-			const current = { ...found, kindId: found.kind.id };
-			const compared = compareElements(entryElements, {
-				opened: entryKeys(saver, opened),
-				over: entryKeys(saver, over),
-				current: entryKeys(saver, current),
-				mine: entryKeys(saver, { ...mine, illustrationFile: opened.illustrationFile })
-			});
-			if (compared.conflicts.length) {
-				return {
-					conflict: {
-						revisionId: found.revisionId,
-						elements: compared.conflicts,
-						changed: compared.changed,
-						theirs: {
-							name: found.name,
-							kind: found.kind,
-							aliases: found.aliases,
-							illustration: found.illustrationAddress,
-							...theirText(saver, worldId, opened.text, found)
-						}
-					}
-				};
-			}
-
-			const ours = (element: EntryElement) => compared.mine.has(element);
-			const saved = {
-				name: ours('name') ? mine.name : current.name,
-				kindId: ours('kind') ? mine.kindId : current.kindId,
-				aliases: ours('aliases') ? mine.aliases : current.aliases,
-				text: ours('text') ? onCurrent.text : current.text,
-				visibility: ours('visibility') ? mine.visibility : current.visibility,
-				illustrationFile: current.illustrationFile
-			};
-			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: saved.visibility });
-			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
-			const revisionId = db.transaction((tx) =>
-				insertEntryRevision(tx, worldId, entryId, found.authorId, saver.memberId, saved, found)
-			);
-			return { entryId, revisionId };
+			return saveEntryOver(saver, worldId, found, input);
 		},
 
 		/**
@@ -1497,6 +1836,81 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		},
 
 		/**
+		 * L'historique d'une Fiche, la Version la plus récente d'abord : qui, quand, et les
+		 * éléments changés, tels que le lecteur les voit (à l'époque et aujourd'hui). Une
+		 * Version sans différence visible pour lui n'y figure pas. `null` (introuvable) sinon.
+		 */
+		listEntryHistory(account: Account, worldId: string, entryId: string): HistoryVersion<EntryElement>[] | null {
+			const reader = readerOf(account, worldId);
+			const history = reader && entryHistory(reader, worldId, entryId);
+			return history ? history.versions.map(({ revision: _, ...version }) => version) : null;
+		},
+
+		/**
+		 * Ouvre une Version d'une Fiche en lecture seule, telle que le lecteur la voit : une
+		 * Version de son historique seulement (`listEntryHistory`) ; `null` (introuvable) sinon.
+		 */
+		openEntryRevision(account: Account, worldId: string, entryId: string, revisionId: string): OpenedEntryRevision | null {
+			const reader = readerOf(account, worldId);
+			const history = reader && entryHistory(reader, worldId, entryId);
+			const index = history ? history.versions.findIndex((v) => v.revisionId === revisionId) : -1;
+			if (!reader || !history || index < 0) return null;
+			const { revision, ...version } = history.versions[index];
+			const kindOf = db.select({ id: kind.id, name: kind.name }).from(kind).where(eq(kind.id, revision.kindId)).get()!;
+			return {
+				...version,
+				latest: index === 0,
+				currentRevisionId: history.found.revisionId,
+				name: revision.name,
+				kind: kindOf,
+				aliases: revision.aliases,
+				...shownText(reader, worldId, filterText(revision.text, history.sees)),
+				hasIllustration: revision.illustrationFile !== null,
+				...shownVisibility(worldId, history.found.authorId, revision.visibility)
+			};
+		},
+
+		/**
+		 * Le fichier WebP de l'Illustration d'une Version de l'historique du lecteur
+		 * (`openEntryRevision`) ; `null` (introuvable) pour une Version hors de son historique
+		 * ou sans Illustration, sans distinction.
+		 */
+		openRevisionIllustration(
+			account: Account,
+			worldId: string,
+			entryId: string,
+			revisionId: string
+		): Uint8Array<ArrayBuffer> | null {
+			const reader = readerOf(account, worldId);
+			const history = reader && entryHistory(reader, worldId, entryId);
+			const file = history?.versions.find((v) => v.revisionId === revisionId)?.revision.illustrationFile;
+			return file ? illustrations.read(file) : null;
+		},
+
+		/**
+		 * Restaure une Version de l'historique du lecteur, en entier : la réenregistre telle
+		 * qu'il la voit (Illustration et Visibilités comprises), en une nouvelle Version
+		 * « restauration ». Les passages qu'il ne voit pas aujourd'hui restent dans leur état
+		 * actuel. Le Conflit se repère comme pour un enregistrement (`saveEntry`), depuis
+		 * `baseRevisionId`. Une Version hors de son historique donne `unknown-revision`.
+		 */
+		restoreEntryRevision(account: Account, worldId: string, entryId: string, input: RestoreInput): SaveEntryResult {
+			const saver = readerOf(account, worldId);
+			const history = saver && entryHistory(saver, worldId, entryId);
+			if (!saver || !history) return { problem: 'not-found' };
+			const revision = history.versions.find((v) => v.revisionId === input.revisionId)?.revision;
+			if (!revision) return { problem: 'unknown-revision' };
+			const { name, kindId, aliases, visibility } = revision;
+			return saveEntryOver(
+				saver,
+				worldId,
+				history.found,
+				{ ...input, name, kindId, aliases, visibility, text: filterText(revision.text, history.sees) },
+				{ text: revision.text, illustrationFile: revision.illustrationFile }
+			);
+		},
+
+		/**
 		 * Relie deux Fiches que le Membre voit par une Relation orientée, avec sa première
 		 * Version ; il en est l'Auteur. Elle est enregistrée tout de suite, à part des Fiches.
 		 */
@@ -1542,43 +1956,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver) return { problem: 'not-found' };
 			const found = visibleRelation(saver, worldId, relationId);
 			if (!found) return { problem: 'not-found' };
-			const from = startingRevisions(saver, found.authorId, input, (id) => relationRevisionOf(relationId, id));
-			if (!from) return { problem: 'unknown-revision' };
-			const { opened, over } = from;
-			const mine = checkRelationInput(worldId, found.authorId, opened.visibility, input);
-			if ('problem' in mine) return mine;
-
-			const compared = compareElements(relationElements, {
-				opened: relationKeys(opened),
-				over: relationKeys(over),
-				current: relationKeys(found),
-				mine: relationKeys(mine)
-			});
-			if (compared.conflicts.length) {
-				return {
-					conflict: {
-						revisionId: found.revisionId,
-						elements: compared.conflicts,
-						changed: compared.changed,
-						theirs: {
-							label: found.label,
-							inverseLabel: found.inverseLabel,
-							...shownVisibility(worldId, found.authorId, found.visibility)
-						}
-					}
-				};
-			}
-
-			const ours = (element: RelationElement) => compared.mine.has(element);
-			const saved = {
-				label: ours('label') ? mine.label : found.label,
-				inverseLabel: ours('inverseLabel') ? mine.inverseLabel : found.inverseLabel,
-				visibility: ours('visibility') ? mine.visibility : found.visibility
-			};
-			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: saved.visibility });
-			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
-			const revisionId = db.transaction((tx) => insertRelationRevision(tx, relationId, saver.memberId, saved));
-			return { relationId, revisionId };
+			return saveRelationOver(saver, worldId, found, input);
 		},
 
 		/**
@@ -1593,6 +1971,35 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				.where(eq(relation.id, relationId))
 				.run();
 			return { ok: true };
+		},
+
+		/**
+		 * L'historique d'une Relation, comme celui d'une Fiche (`listEntryHistory`), chaque
+		 * Version avec son contenu ; `null` (introuvable) si le lecteur ne voit pas la Relation
+		 * avec ses deux extrémités.
+		 */
+		listRelationHistory(account: Account, worldId: string, relationId: string): RelationHistoryVersion[] | null {
+			const reader = readerOf(account, worldId);
+			const history = reader && relationHistory(reader, worldId, relationId);
+			if (!history) return null;
+			return history.versions.map(({ revision, ...version }, index) => ({
+				...version,
+				latest: index === 0,
+				label: revision.label,
+				inverseLabel: revision.inverseLabel,
+				...shownVisibility(worldId, history.found.authorId, revision.visibility)
+			}));
+		},
+
+		/** Restaure une Version d'une Relation, comme pour une Fiche (`restoreEntryRevision`). */
+		restoreRelationRevision(account: Account, worldId: string, relationId: string, input: RestoreInput): SaveRelationResult {
+			const saver = readerOf(account, worldId);
+			const history = saver && relationHistory(saver, worldId, relationId);
+			if (!saver || !history) return { problem: 'not-found' };
+			const revision = history.versions.find((v) => v.revisionId === input.revisionId)?.revision;
+			if (!revision) return { problem: 'unknown-revision' };
+			const { label, inverseLabel, visibility } = revision;
+			return saveRelationOver(saver, worldId, history.found, { ...input, label, inverseLabel, visibility }, true);
 		},
 
 		/** Ouvre une Relation pour la modifier, dans sa Version courante ; `null` (introuvable) sinon. */

@@ -1,9 +1,15 @@
 <script lang="ts">
-	import { formatDate } from '#lib/dates.ts';
+	import { formatDate, formatDateTime } from '#lib/dates.ts';
+	import { changedLabel, natureLabel } from '#lib/history.ts';
 	import { visibilityLabel } from '#lib/visibility.ts';
+	import ConflictView from '#lib/components/ConflictView.svelte';
+	import RestoreForm from '#lib/components/RestoreForm.svelte';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+
+	const entryHref = $derived(`/mondes/${data.world.id}/fiches/${data.entry.id}`);
+	const meId = $derived(data.world.myMemberId);
 </script>
 
 <svelte:head><title>{data.entry.name} · {data.world.name} · Entremondes</title></svelte:head>
@@ -24,6 +30,7 @@
 			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/illustration"
 				>{data.entry.illustration ? "Changer l'Illustration" : 'Ajouter une Illustration'}</a
 			>
+			· <a href="{entryHref}/historique">Historique</a>
 		</p>
 		<p class="visibility">
 			Visible par&nbsp;: {visibilityLabel(data.entry.visibility, data.entry.author, data.world.myMemberId)}
@@ -66,6 +73,14 @@
 							href="/mondes/{data.world.id}/relations/{relation.id}/modifier?fiche={data.entry.id}"
 							aria-label="Modifier la Relation avec {relation.other.name}">Modifier</a
 						>
+						·
+						<a
+							href="{entryHref}?historique={relation.id}#relation-{relation.id}"
+							aria-label="Historique de la Relation avec {relation.other.name}">Historique</a
+						>
+						{#if data.relationHistory?.relationId === relation.id}
+							{@render relationHistory(data.relationHistory.versions, relation.other.name)}
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -92,7 +107,92 @@
 	</section>
 </main>
 
+{#snippet relationHistory(versions: NonNullable<typeof data.relationHistory>['versions'], otherName: string)}
+	{@const relationId = data.relationHistory!.relationId}
+	<section id="relation-{relationId}" class="relation-history" aria-label="Historique de la Relation avec {otherName}">
+		<p><a href={entryHref}>Fermer l'historique</a></p>
+		<ol aria-label="Versions">
+			{#each versions as version (version.revisionId)}
+				{@const nature = natureLabel(version.nature)}
+				{@const changed = changedLabel(version.changed)}
+				<li>
+					<p>
+						<time datetime={version.createdAt.toISOString()}>{formatDateTime(version.createdAt)}</time>
+						· {version.savedBy.name}
+						{#if nature}· <em>{nature}</em>{/if}
+						{#if changed}· {changed}{/if}
+						{#if version.latest}<span class="current">version actuelle</span>{/if}
+					</p>
+					<dl>
+						<dt>Libellé</dt>
+						<dd>{version.label}</dd>
+						<dt>Libellé inverse</dt>
+						<dd>{version.inverseLabel ?? '—'}</dd>
+						<dt>Visible par</dt>
+						<dd>{visibilityLabel(version.visibility, version.author, meId)}</dd>
+					</dl>
+					{#if !version.latest}
+						<RestoreForm
+							item="la Relation"
+							action="?historique={encodeURIComponent(relationId)}&/restaurerRelation"
+							revisionId={version.revisionId}
+							baseRevisionId={versions[0].revisionId}
+							refused={form?.revisionId === version.revisionId ? form : null}
+						>
+							{#snippet conflictView()}
+								{#if form?.conflict}
+									{@const theirs = form.conflict.theirs}
+									<ConflictView
+										item="la Relation"
+										restoring
+										conflict={form.conflict}
+										fields={[
+											{ element: 'label', label: 'Libellé', value: theirs.label },
+											{ element: 'inverseLabel', label: 'Libellé inverse', value: theirs.inverseLabel ?? '' },
+											{
+												element: 'visibility',
+												label: 'Visibilité',
+												value: visibilityLabel(theirs.visibility, theirs.author, meId)
+											}
+										]}
+									/>
+								{/if}
+							{/snippet}
+						</RestoreForm>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	</section>
+{/snippet}
+
 <style>
+	.relation-history {
+		margin: 0.5rem 0 1rem 1rem;
+		padding: 0.5rem 1rem;
+		border-left: 3px solid #ccc;
+	}
+	.relation-history ol {
+		padding-left: 1rem;
+		display: grid;
+		gap: 1rem;
+	}
+	.relation-history dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.25rem 1rem;
+		margin: 0.25rem 0 0.5rem;
+	}
+	.relation-history dd {
+		margin: 0;
+	}
+	.current {
+		margin-left: 0.5rem;
+		font-size: 0.8em;
+		padding: 0 0.3rem;
+		border-radius: 3px;
+		background: #eef2ff;
+	}
 	main {
 		max-width: 48rem;
 		margin: 2rem auto;

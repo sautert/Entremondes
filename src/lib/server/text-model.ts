@@ -144,7 +144,8 @@ export type MergeResult = { text: TextDocument } | { problem: 'invalid-passage' 
  *
  * - Chaque passage envoyé est vérifié par `check`, qui rend sa Visibilité gardée, ou
  *   `null` pour un passage invalide. Un passage connu et visible garde son identifiant et
- *   son Auteur ; un passage nouveau reçoit `newAuthorId`. Un passage envoyé avec
+ *   son Auteur ; un passage nouveau reçoit `newAuthorId`, sauf si `formerAuthorOf` lui en
+ *   connaît un (un passage d'une Version restaurée, retiré depuis). Un passage envoyé avec
  *   l'identifiant d'un passage caché est un passage nouveau : le refuser trahirait que
  *   le passage caché existe, et le prendre pour lui toucherait à ce que le lecteur ne voit pas.
  * - Les passages cachés sont réinjectés selon l'ancrage de l'ADR 0004 : après le bloc qui
@@ -156,7 +157,8 @@ export function mergeSubmittedText(
 	submitted: TextDocument,
 	sees: (passage: Passage) => boolean,
 	newAuthorId: string,
-	check: (passage: SubmittedPassage, authorId: string) => Visibility | null
+	check: (passage: SubmittedPassage, authorId: string) => Visibility | null,
+	formerAuthorOf: (passageId: string) => string | undefined = () => undefined
 ): MergeResult {
 	const storedItems = (stored.content ?? []) as JsonNode[];
 	const hidden = (node: JsonNode) => isPassage(node) && !sees(passageOf(node) as Passage);
@@ -177,7 +179,8 @@ export function mergeSubmittedText(
 		const sent = passageOf(node);
 		const known = visiblePassages.get(sent.id) ?? null;
 		visiblePassages.delete(sent.id);
-		const authorId = known?.authorId ?? newAuthorId;
+		const former = known || hiddenIds.has(sent.id) ? undefined : formerAuthorOf(sent.id);
+		const authorId = known?.authorId ?? former ?? newAuthorId;
 		const visibility = check({ stored: known, visibility: sent.visibility }, authorId);
 		if (!visibility) return { problem: 'invalid-passage' };
 		const inner = withFreshHiddenIds(node, hiddenIds, taken);

@@ -80,10 +80,11 @@ export const entry = sqliteTable(
 );
 
 /**
- * La nature d'une Version : ce qui l'a créée. `narrowing` : les passages plus larges que
+ * La nature d'une Version : ce qui l'a créée. `restore` : la restauration d'une Version
+ * ancienne, telle que la voyait qui l'a restaurée. `narrowing` : les passages plus larges que
  * le texte, resserrés par intersection juste après l'enregistrement qui l'a restreint.
  */
-export type RevisionNature = 'save' | 'narrowing';
+export type RevisionNature = 'save' | 'restore' | 'narrowing';
 
 /** Une Version de Fiche : un état complet et immuable, fixé par un enregistrement. */
 export const entryRevision = sqliteTable(

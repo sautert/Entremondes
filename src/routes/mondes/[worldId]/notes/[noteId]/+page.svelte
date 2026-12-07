@@ -14,6 +14,7 @@
 		<p>
 			<time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time>
 			· <a href="/mondes/{data.world.id}/notes/{data.note.id}/modifier">Modifier</a>
+			· <a href="/mondes/{data.world.id}/notes/{data.note.id}/historique">Historique</a>
 		</p>
 		<p class="visibility">
 			Visible par&nbsp;: {visibilityLabel(data.note.visibility, data.note.author, data.world.myMemberId)}

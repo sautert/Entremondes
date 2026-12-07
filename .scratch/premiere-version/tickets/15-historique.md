@@ -6,11 +6,11 @@ Source : spec, stories 107 à 112 ; « Règles qui traversent les modules » ; t
 
 **Blocked by:** 13
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Historique d'une Fiche, d'une Note et d'une Relation
-- [ ] Qui, quand, éléments changés
-- [ ] Visibilité à l'époque **et** aujourd'hui ; Versions sans différence visible masquées
-- [ ] Ouvrir une Version en lecture seule ; la restaurer en entier
-- [ ] La restauration laisse les passages invisibles en l'état et passe par le Conflit
-- [ ] Tests de fuite : liste, Version ouverte, éléments changés (passage invisible à l'époque, Visibilité resserrée depuis)
+- [x] Historique d'une Fiche, d'une Note et d'une Relation
+- [x] Qui, quand, éléments changés
+- [x] Visibilité à l'époque **et** aujourd'hui ; Versions sans différence visible masquées
+- [x] Ouvrir une Version en lecture seule ; la restaurer en entier
+- [x] La restauration laisse les passages invisibles en l'état et passe par le Conflit
+- [x] Tests de fuite : liste, Version ouverte, éléments changés (passage invisible à l'époque, Visibilité resserrée depuis)

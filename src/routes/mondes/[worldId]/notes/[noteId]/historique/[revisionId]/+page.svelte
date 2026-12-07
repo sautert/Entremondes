@@ -1,0 +1,96 @@
+<script lang="ts">
+	import { formatDateTime } from '#lib/dates.ts';
+	import { natureLabel } from '#lib/history.ts';
+	import { visibilityLabel } from '#lib/visibility.ts';
+	import ConflictView from '#lib/components/ConflictView.svelte';
+	import RestoreForm from '#lib/components/RestoreForm.svelte';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const revision = $derived(data.revision);
+	const meId = $derived(data.world.myMemberId);
+	const noteHref = $derived(`/mondes/${data.world.id}/notes/${data.noteId}`);
+	const nature = $derived(natureLabel(revision.nature));
+</script>
+
+<svelte:head><title>{revision.title} (ancienne version) · {data.world.name} · Entremondes</title></svelte:head>
+
+<main>
+	<p class="version">
+		Version du <time datetime={revision.createdAt.toISOString()}>{formatDateTime(revision.createdAt)}</time>,
+		par {revision.savedBy.name}{#if nature}&nbsp;({nature}){/if}
+		{#if revision.latest}· version actuelle{/if}
+		· <a href="{noteHref}/historique">Historique</a> · <a href={noteHref}>Retour à la Note</a>
+	</p>
+
+	<header>
+		<h1>{revision.title}</h1>
+		<p class="visibility">Visible par&nbsp;: {visibilityLabel(revision.visibility, revision.author, meId)}</p>
+	</header>
+
+	<!-- Rendu côté serveur depuis un texte validé par le schéma : tout y est échappé. -->
+	<article>{@html data.html}</article>
+
+	{#if !revision.latest}
+		<RestoreForm
+			item="la Note"
+			action="?/restaurer"
+			revisionId={revision.revisionId}
+			baseRevisionId={revision.currentRevisionId}
+			refused={form}
+		>
+			{#snippet conflictView()}
+				{#if form?.conflict}
+					{@const theirs = form.conflict.theirs}
+					<ConflictView
+						item="la Note"
+						restoring
+						conflict={form.conflict}
+						fields={[
+							{ element: 'title', label: 'Titre', value: theirs.title },
+							{ element: 'visibility', label: 'Visibilité', value: visibilityLabel(theirs.visibility, theirs.author, meId) }
+						]}
+						textChanges={theirs.textChanges}
+					/>
+				{/if}
+			{/snippet}
+		</RestoreForm>
+	{/if}
+</main>
+
+<style>
+	main {
+		max-width: 48rem;
+		margin: 2rem auto;
+		padding: 0 1rem;
+	}
+	.version {
+		padding: 0.5rem 0.75rem;
+		border-radius: 4px;
+		background: #f4f4f4;
+	}
+	header p {
+		margin-top: -0.5rem;
+		opacity: 0.8;
+	}
+	article :global(.restricted-passage) {
+		margin: 0.75rem 0;
+		padding: 0.25rem 0.75rem;
+		border-left: 3px solid #8a5cc2;
+		background: #f6f1fb;
+	}
+	article :global(.passage-label) {
+		margin: 0.25rem 0;
+		font-size: 0.85em;
+		color: #5b3a85;
+	}
+	article :global(.mention) {
+		padding: 0 0.15em;
+		border-radius: 3px;
+		background: #eef2ff;
+	}
+	article :global(.mention.unlinked) {
+		background: none;
+	}
+</style>
