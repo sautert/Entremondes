@@ -11,7 +11,11 @@
 					name: data.entry.name,
 					kindId: data.entry.kind.id,
 					aliases: data.entry.aliases,
-					text: data.entry.text
+					text: data.entry.text,
+					visibility: {
+						level: data.entry.visibility.level,
+						memberIds: data.entry.visibility.members.map((m) => m.id)
+					}
 				}
 	);
 </script>
@@ -22,6 +26,8 @@
 	<h1>Modifier {data.entry.name}</h1>
 	<EntryForm
 		kinds={data.world.kinds}
+		members={data.members}
+		author={data.entry.author}
 		{initial}
 		problem={form?.problem}
 		submitLabel="Enregistrer"

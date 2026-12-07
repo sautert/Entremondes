@@ -1,0 +1,96 @@
+<script lang="ts">
+	import type { WorldMember } from '#lib/server/world-gateway.ts';
+	import type { MemberRef, Visibility } from '#lib/visibility.ts';
+	import { untrack } from 'svelte';
+
+	interface Props {
+		/** Les Membres du Monde, parmi lesquels choisir. */
+		members: WorldMember[];
+		/** L'Auteur, à qui les niveaux sont relatifs (pour un nouvel élément : soi). */
+		author: MemberRef;
+		initial: Visibility;
+		/** L'élément dans la phrase d'avertissement : « la Fiche ». */
+		item: string;
+	}
+
+	let { members, author, initial, item }: Props = $props();
+
+	const start = untrack(() => $state.snapshot(initial));
+	let level = $state(start.level);
+	let chosen = $state(start.memberIds);
+
+	const me = $derived(members.find((m) => m.isMe));
+	const authorName = $derived(author.id === me?.id ? 'moi' : author.name);
+	/** On peut choisir tout Membre, sauf l'Auteur (toujours inclus) et le MJ (qui voit tout). */
+	const choosable = $derived(members.filter((m) => m.id !== author.id && !m.isGameMaster));
+	/** Avec ce choix, le Membre qui écrit ne verrait plus l'élément. */
+	const excludesMe = $derived(
+		!!me &&
+			!me.isGameMaster &&
+			me.id !== author.id &&
+			(level === 'author_and_gm' || (level === 'chosen_members' && !chosen.includes(me.id)))
+	);
+</script>
+
+<fieldset>
+	<legend>Visibilité</legend>
+	<label>
+		<input type="radio" name="visibility" value="author_and_gm" bind:group={level} />
+		{authorName} et le MJ
+	</label>
+	<label>
+		<input type="radio" name="visibility" value="chosen_members" bind:group={level} />
+		Membres choisis et le MJ
+	</label>
+	{#if level === 'chosen_members'}
+		<ul aria-label="Membres choisis">
+			<li><label><input type="checkbox" checked disabled /> {authorName} (Auteur)</label></li>
+			{#each choosable as member (member.id)}
+				<li>
+					<label>
+						<input type="checkbox" name="chosenMember" value={member.id} bind:group={chosen} />
+						{member.isMe ? `moi (${member.name})` : member.name}
+					</label>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	<label>
+		<input type="radio" name="visibility" value="world" bind:group={level} />
+		tout le Monde
+	</label>
+
+	{#if excludesMe}
+		<div class="warning" role="alert">
+			<p>Attention : avec ce choix, tu ne verras plus {item}.</p>
+			<label>
+				<input type="checkbox" name="confirmSelfExclusion" required />
+				Je comprends, je confirme
+			</label>
+		</div>
+	{/if}
+</fieldset>
+
+<style>
+	fieldset {
+		border: 1px solid #ddd;
+		border-radius: 4px;
+		display: grid;
+		gap: 0.25rem;
+	}
+	ul {
+		list-style: none;
+		margin: 0 0 0 1.5rem;
+		padding: 0;
+	}
+	.warning {
+		margin-top: 0.5rem;
+		padding: 0.5rem;
+		border: 1px solid #b00020;
+		border-radius: 4px;
+	}
+	.warning p {
+		margin: 0 0 0.25rem;
+		color: #b00020;
+	}
+</style>

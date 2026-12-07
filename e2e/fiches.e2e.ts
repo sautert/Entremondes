@@ -71,7 +71,12 @@ test('créer une Fiche, la modifier avec un nouveau Type, et la retrouver dans l
 	await page.getByRole('navigation', { name: 'Ce Monde' }).getByRole('link', { name: 'Fiches' }).click();
 	const entries = page.getByRole('list', { name: 'Fiches' }).getByRole('link');
 	await expect(entries).toHaveText(['Aube-sur-Lys', 'Bren']);
-	await page.getByLabel('Type').selectOption('Artisan');
+	await expect(page.getByLabel('Type').locator('option')).toContainText([
+		'Tous les Types (2)',
+		'Personnage (0)',
+		'Lieu (1)'
+	]);
+	await page.getByLabel('Type').selectOption({ label: 'Artisan (1)' });
 	await expect(page.getByRole('heading', { level: 1, name: 'Fiches : Artisan' })).toBeVisible();
 	await expect(entries).toHaveText(['Bren']);
 });

@@ -5,7 +5,9 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params, url }) => {
 	const kindId = url.searchParams.get('type') || undefined;
-	const entries = gateway.listEntries(requireAccount(locals), params.worldId, { kindId });
-	if (!entries) error(404, 'Introuvable');
-	return { entries, kindId };
+	const account = requireAccount(locals);
+	const entries = gateway.listEntries(account, params.worldId, { kindId });
+	const counts = gateway.countEntries(account, params.worldId);
+	if (!entries || !counts) error(404, 'Introuvable');
+	return { entries, counts, kindId };
 };

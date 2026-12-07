@@ -32,11 +32,15 @@ export function createTestBed() {
 		return result.id;
 	}
 
-	/** Fait entrer le compte dans le Monde par son Invitation, sous ce Nom de Membre. */
+	/**
+	 * Fait entrer le compte dans le Monde par son Invitation, sous ce Nom de Membre ;
+	 * rend l'identifiant du Membre (pour le choisir dans une Visibilité).
+	 */
 	function givenMember(worldId: string, account: Account, memberName: string) {
 		const inviteToken = gateway.viewInvite(gameMasters.get(worldId)!, worldId)!;
 		const result = gateway.joinByInvite(account, inviteToken, { memberName });
 		if ('problem' in result) throw new Error(`Entrée refusée : ${result.problem}`);
+		return gateway.listMembers(account, worldId)!.find((m) => m.isMe)!.id;
 	}
 
 	return { gateway, accounts, givenWorld, givenMember };

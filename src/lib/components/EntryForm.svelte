@@ -1,20 +1,32 @@
 <script lang="ts">
 	import type { JSONContent } from '@tiptap/core';
-	import type { Kind } from '#lib/server/world-gateway.ts';
+	import type { Kind, WorldMember } from '#lib/server/world-gateway.ts';
+	import type { MemberRef, Visibility } from '#lib/visibility.ts';
 	import { entryProblems, newKindChoice } from '#lib/entry-problems.ts';
 	import { tick, untrack } from 'svelte';
 	import TextEditor from './TextEditor.svelte';
+	import VisibilityField from './VisibilityField.svelte';
 
 	interface Props {
 		kinds: Kind[];
+		members: WorldMember[];
+		/** L'Auteur de la Fiche (pour une nouvelle Fiche : soi). */
+		author: MemberRef;
 		/** Les valeurs de départ : la Fiche ouverte, ou ce qui a été envoyé puis refusé. */
-		initial: { name: string; kindId: string; newKind?: string; aliases: string[]; text: JSONContent };
+		initial: {
+			name: string;
+			kindId: string;
+			newKind?: string;
+			aliases: string[];
+			text: JSONContent;
+			visibility: Visibility;
+		};
 		problem?: keyof typeof entryProblems;
 		submitLabel: string;
 		cancelHref: string;
 	}
 
-	let { kinds, initial, problem, submitLabel, cancelHref }: Props = $props();
+	let { kinds, members, author, initial, problem, submitLabel, cancelHref }: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
@@ -82,6 +94,8 @@
 		<span aria-hidden="true">Texte</span>
 		<TextEditor name="text" label="Texte" content={start.text} />
 	</div>
+
+	<VisibilityField {members} {author} initial={start.visibility} item="la Fiche" />
 
 	{#if problem}<p class="problem" role="alert">{entryProblems[problem]}</p>{/if}
 

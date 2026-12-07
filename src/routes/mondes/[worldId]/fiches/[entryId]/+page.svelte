@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { visibilityLabel } from '#lib/visibility.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -12,6 +13,9 @@
 		<p>
 			<a href="/mondes/{data.world.id}/fiches?type={encodeURIComponent(data.entry.kind.id)}">{data.entry.kind.name}</a>
 			· <a href="/mondes/{data.world.id}/fiches/{data.entry.id}/modifier">Modifier</a>
+		</p>
+		<p class="visibility">
+			Visible par&nbsp;: {visibilityLabel(data.entry.visibility, data.entry.author, data.world.myMemberId)}
 		</p>
 	</header>
 

@@ -4,6 +4,14 @@ import { entry, entryRevision, kind, member, user, world } from './db/schema.ts'
 import { randomId } from './random-id.ts';
 import { normalizeText } from './text-model.ts';
 import type { TextDocument } from '../text/document.ts';
+import {
+	defaultVisibility,
+	isVisibilityLevel,
+	type MemberRef,
+	type ShownVisibility,
+	type Visibility
+} from '../visibility.ts';
+import { canSee, type Reader } from './visibility-rule.ts';
 
 /** Un compte connecté, résolu depuis la session. */
 export interface Account {
@@ -27,6 +35,8 @@ export interface Kind {
 
 export interface OpenedWorld extends WorldSummary {
 	kinds: Kind[];
+	/** Le Membre que la personne est dans ce Monde. */
+	myMemberId: string;
 }
 
 export type CreateWorldResult =
@@ -66,14 +76,21 @@ export interface EntryInput {
 	aliases: string[];
 	/** Le texte, JSON ProseMirror tel que l'éditeur l'envoie ; il est validé ici. */
 	text: unknown;
+	/** La Visibilité : « tout le Monde » à la création, inchangée à l'enregistrement, si absente. */
+	visibility?: Visibility;
+	/** Le Membre a été averti qu'il ne verra plus la Fiche, et confirme (« tu ne le verras plus »). */
+	confirmSelfExclusion?: boolean;
 }
 
-export type EntryProblem = 'entry-name-required' | 'kind-required' | 'invalid-text';
+export type EntryProblem = 'entry-name-required' | 'kind-required' | 'invalid-text' | 'invalid-visibility';
 
-/** Un enregistrement réussi rend la nouvelle Version. */
+/**
+ * Un enregistrement réussi rend la nouvelle Version. Un Membre qui s'exclurait de la
+ * Visibilité sans l'avoir confirmé reçoit `self-exclusion-unconfirmed`, et rien ne change.
+ */
 export type SaveEntryResult =
 	| { entryId: string; revisionId: string }
-	| { problem: 'not-found' | EntryProblem };
+	| { problem: 'not-found' | 'self-exclusion-unconfirmed' | EntryProblem };
 
 export interface OpenedEntry {
 	id: string;
@@ -83,6 +100,9 @@ export interface OpenedEntry {
 	text: TextDocument;
 	/** La Version ouverte (la Version courante). */
 	revisionId: string;
+	/** L'Auteur, à qui la Visibilité est relative. */
+	author: MemberRef;
+	visibility: ShownVisibility;
 }
 
 export type AddKindResult =
@@ -94,6 +114,13 @@ export interface ListedEntry {
 	id: string;
 	name: string;
 	kind: Kind;
+}
+
+/** Les compteurs de la liste des Fiches, pour un lecteur. */
+export interface EntryCounts {
+	total: number;
+	/** Par identifiant de Type. */
+	byKind: Record<string, number>;
 }
 
 /** La clé d'unicité d'un nom (Nom de Membre, Alias, Type) : la casse n'y compte pas. */
@@ -176,17 +203,77 @@ export function createWorldGateway(db: Db) {
 	/** Le Membre actif (non retiré) du compte dans ce Monde ; `undefined` sinon. */
 	function activeMemberOf(account: Account, worldId: string) {
 		return db
-			.select({ id: member.id })
+			.select({ id: member.id, isGameMaster: member.isGameMaster })
 			.from(member)
 			.where(and(eq(member.worldId, worldId), eq(member.userId, account.id), isNull(member.removedAt)))
 			.get();
 	}
 
-	/** Vérifie ce qu'un Membre envoie pour une Fiche, et le rend prêt à enregistrer. */
+	/** Le lecteur, pour la règle de Visibilité : le Membre actif du compte dans ce Monde. */
+	function readerOf(account: Account, worldId: string): Reader | undefined {
+		const found = activeMemberOf(account, worldId);
+		return found && { memberId: found.id, isGameMaster: found.isGameMaster, removed: false };
+	}
+
+	/** Les Fiches du Monde dans leur Version courante, avec ce qu'il faut pour la règle de Visibilité. */
+	function currentEntries(worldId: string, also?: SQL) {
+		return db
+			.select({
+				id: entry.id,
+				authorId: entry.authorId,
+				name: entryRevision.name,
+				kind: { id: kind.id, name: kind.name },
+				aliases: entryRevision.aliases,
+				text: entryRevision.text,
+				revisionId: entryRevision.id,
+				visibilityLevel: entryRevision.visibility,
+				chosenMemberIds: entryRevision.chosenMemberIds
+			})
+			.from(entry)
+			.innerJoin(entryRevision, eq(entryRevision.id, entry.currentRevisionId))
+			.innerJoin(kind, eq(kind.id, entryRevision.kindId))
+			.where(and(eq(entry.worldId, worldId), also))
+			.all()
+			.map(({ visibilityLevel, chosenMemberIds, ...e }) => ({
+				...e,
+				visibility: { level: visibilityLevel, memberIds: chosenMemberIds }
+			}));
+	}
+
+	/** Les Fiches du Monde que le lecteur voit (`also` restreint encore). */
+	function visibleEntries(reader: Reader, worldId: string, also?: SQL) {
+		return currentEntries(worldId, also).filter((e) => canSee(reader, e));
+	}
+
+	/** La Fiche, si le lecteur la voit ; `undefined` si elle est invisible ou n'existe pas. */
+	function visibleEntry(reader: Reader, worldId: string, entryId: string) {
+		return visibleEntries(reader, worldId, eq(entry.id, entryId))[0];
+	}
+
+	/**
+	 * La Visibilité telle qu'on la garde : un niveau connu, et pour `chosen_members` des
+	 * Membres du Monde, sans l'Auteur (toujours inclus) ni doublons.
+	 */
+	function checkVisibility(worldId: string, authorId: string, input: Visibility): Visibility | null {
+		if (!isVisibilityLevel(input.level)) return null;
+		if (input.level !== 'chosen_members') return { level: input.level, memberIds: [] };
+		const worldMemberIds = new Set(
+			db.select({ id: member.id }).from(member).where(eq(member.worldId, worldId)).all().map((m) => m.id)
+		);
+		const memberIds = [...new Set(input.memberIds)].filter((id) => id !== authorId && worldMemberIds.has(id));
+		return { level: input.level, memberIds };
+	}
+
+	/**
+	 * Vérifie ce qu'un Membre envoie pour une Fiche d'Auteur `authorId`, et le rend prêt à
+	 * enregistrer ; sans Visibilité envoyée, la Fiche garde `visibility`.
+	 */
 	function checkEntryInput(
 		worldId: string,
+		authorId: string,
+		visibility: Visibility,
 		input: EntryInput
-	): (Omit<EntryInput, 'text'> & { text: TextDocument }) | { problem: EntryProblem } {
+	): (Omit<EntryInput, 'text'> & { text: TextDocument; visibility: Visibility }) | { problem: EntryProblem } {
 		const name = input.name.trim();
 		if (!name) return { problem: 'entry-name-required' };
 		const kindFound = db
@@ -197,16 +284,28 @@ export function createWorldGateway(db: Db) {
 		if (!kindFound) return { problem: 'kind-required' };
 		const text = normalizeText(input.text);
 		if (!text) return { problem: 'invalid-text' };
-		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), text };
+		const checkedVisibility = checkVisibility(worldId, authorId, input.visibility ?? visibility);
+		if (!checkedVisibility) return { problem: 'invalid-visibility' };
+		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), text, visibility: checkedVisibility };
 	}
 
 	type CheckedEntry = Exclude<ReturnType<typeof checkEntryInput>, { problem: EntryProblem }>;
 	type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 	/** Fixe une nouvelle Version de la Fiche, enregistrée par ce Membre ; rend son identifiant. */
-	function insertRevision(tx: Tx, entryId: string, memberId: string, checked: CheckedEntry) {
+	function insertRevision(tx: Tx, entryId: string, memberId: string, { visibility, ...checked }: CheckedEntry) {
 		const id = randomId();
-		tx.insert(entryRevision).values({ id, entryId, authorId: memberId, nature: 'save', ...checked }).run();
+		tx.insert(entryRevision)
+			.values({
+				id,
+				entryId,
+				authorId: memberId,
+				nature: 'save',
+				...checked,
+				visibility: visibility.level,
+				chosenMemberIds: visibility.memberIds
+			})
+			.run();
 		return id;
 	}
 
@@ -215,7 +314,7 @@ export function createWorldGateway(db: Db) {
 		createEntry(account: Account, worldId: string, input: EntryInput): SaveEntryResult {
 			const author = activeMemberOf(account, worldId);
 			if (!author) return { problem: 'not-found' };
-			const checked = checkEntryInput(worldId, input);
+			const checked = checkEntryInput(worldId, author.id, defaultVisibility, input);
 			if ('problem' in checked) return checked;
 			const entryId = randomId();
 			// La Fiche et sa première Version se citent l'une l'autre : la clé étrangère de la
@@ -234,18 +333,16 @@ export function createWorldGateway(db: Db) {
 		 * nouvelle Version complète, qui devient la Version courante.
 		 */
 		saveEntry(account: Account, worldId: string, entryId: string, input: EntryInput): SaveEntryResult {
-			const saver = activeMemberOf(account, worldId);
+			const saver = readerOf(account, worldId);
 			if (!saver) return { problem: 'not-found' };
-			const found = db
-				.select({ id: entry.id })
-				.from(entry)
-				.where(and(eq(entry.worldId, worldId), eq(entry.id, entryId)))
-				.get();
+			const found = visibleEntry(saver, worldId, entryId);
 			if (!found) return { problem: 'not-found' };
-			const checked = checkEntryInput(worldId, input);
+			const checked = checkEntryInput(worldId, found.authorId, found.visibility, input);
 			if ('problem' in checked) return checked;
+			const staysVisible = canSee(saver, { authorId: found.authorId, visibility: checked.visibility });
+			if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
 			const revisionId = db.transaction((tx) => {
-				const id = insertRevision(tx, entryId, saver.id, checked);
+				const id = insertRevision(tx, entryId, saver.memberId, checked);
 				tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
 				return id;
 			});
@@ -254,22 +351,35 @@ export function createWorldGateway(db: Db) {
 
 		/** Ouvre une Fiche du Monde dans sa Version courante ; `null` (introuvable) sinon. */
 		openEntry(account: Account, worldId: string, entryId: string): OpenedEntry | null {
-			if (!activeMemberOf(account, worldId)) return null;
-			const found = db
-				.select({
-					id: entry.id,
-					name: entryRevision.name,
-					kind: { id: kind.id, name: kind.name },
-					aliases: entryRevision.aliases,
-					text: entryRevision.text,
-					revisionId: entryRevision.id
-				})
-				.from(entry)
-				.innerJoin(entryRevision, eq(entryRevision.id, entry.currentRevisionId))
-				.innerJoin(kind, eq(kind.id, entryRevision.kindId))
-				.where(and(eq(entry.worldId, worldId), eq(entry.id, entryId)))
-				.get();
-			return found ?? null;
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const found = visibleEntry(reader, worldId, entryId);
+			if (!found) return null;
+			const { id, name, kind, aliases, text, revisionId, authorId, visibility } = found;
+			const names = new Map(
+				db
+					.select({ id: member.id, name: member.name })
+					.from(member)
+					.where(eq(member.worldId, worldId))
+					.all()
+					.map((m) => [m.id, m.name])
+			);
+			const named = (memberId: string) => ({ id: memberId, name: names.get(memberId)! });
+			return {
+				id,
+				name,
+				kind,
+				aliases,
+				text,
+				revisionId,
+				author: named(authorId),
+				visibility: {
+					level: visibility.level,
+					members: visibility.memberIds
+						.map(named)
+						.sort((a, b) => byName.compare(a.name, b.name))
+				}
+			};
 		},
 
 		/**
@@ -277,15 +387,24 @@ export function createWorldGateway(db: Db) {
 		 * éventuellement d'un seul Type ; `null` pour qui n'est pas Membre du Monde.
 		 */
 		listEntries(account: Account, worldId: string, filter: { kindId?: string } = {}): ListedEntry[] | null {
-			if (!activeMemberOf(account, worldId)) return null;
-			return db
-				.select({ id: entry.id, name: entryRevision.name, kind: { id: kind.id, name: kind.name } })
-				.from(entry)
-				.innerJoin(entryRevision, eq(entryRevision.id, entry.currentRevisionId))
-				.innerJoin(kind, eq(kind.id, entryRevision.kindId))
-				.where(and(eq(entry.worldId, worldId), filter.kindId ? eq(kind.id, filter.kindId) : undefined))
-				.all()
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			return visibleEntries(reader, worldId, filter.kindId ? eq(kind.id, filter.kindId) : undefined)
+				.map(({ id, name, kind }) => ({ id, name, kind }))
 				.sort((a, b) => byName.compare(a.name, b.name));
+		},
+
+		/**
+		 * Les compteurs de la liste des Fiches : combien le lecteur en voit en tout et par
+		 * Type (un Type sans Fiche visible n'y figure pas) ; `null` pour qui n'est pas Membre.
+		 */
+		countEntries(account: Account, worldId: string): EntryCounts | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const entries = visibleEntries(reader, worldId);
+			const byKind: Record<string, number> = {};
+			for (const e of entries) byKind[e.kind.id] = (byKind[e.kind.id] ?? 0) + 1;
+			return { total: entries.length, byKind };
 		},
 
 		/** Ajoute un Type à la fin de la liste du Monde ; tout Membre le peut. */
@@ -343,7 +462,7 @@ export function createWorldGateway(db: Db) {
 				.where(eq(kind.worldId, worldId))
 				.orderBy(asc(kind.position))
 				.all();
-			return { ...found, kinds };
+			return { ...found, kinds, myMemberId: activeMemberOf(account, worldId)!.id };
 		},
 
 		/** Le jeton de l'Invitation du Monde, pour son MJ seulement ; `null` pour tout autre. */

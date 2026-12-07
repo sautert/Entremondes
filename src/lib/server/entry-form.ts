@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { JSONContent } from '@tiptap/core';
 import { entryProblems, newKindChoice } from '../entry-problems.ts';
+import type { Visibility, VisibilityLevel } from '../visibility.ts';
 import { gateway } from './app.ts';
 import type { Account, EntryInput, SaveEntryResult } from './world-gateway.ts';
 
@@ -12,6 +13,8 @@ interface EntryFormValues {
 	aliases: string[];
 	/** Le texte, JSON ProseMirror sérialisé par l'éditeur. */
 	text: string;
+	visibility: Visibility;
+	confirmSelfExclusion: boolean;
 }
 
 function readEntryForm(form: FormData): EntryFormValues {
@@ -21,7 +24,13 @@ function readEntryForm(form: FormData): EntryFormValues {
 		kindId: field('kindId'),
 		newKind: field('newKind'),
 		aliases: form.getAll('alias').map(String),
-		text: field('text')
+		text: field('text'),
+		// Le niveau est vérifié par la porte, qui refuse un niveau inconnu.
+		visibility: {
+			level: (field('visibility') || 'world') as VisibilityLevel,
+			memberIds: form.getAll('chosenMember').map(String)
+		},
+		confirmSelfExclusion: form.has('confirmSelfExclusion')
 	};
 }
 
@@ -43,8 +52,9 @@ function refused(problem: keyof typeof entryProblems, { text, ...values }: Entry
 
 /**
  * L'action du formulaire d'une Fiche, nouvelle ou modifiée : ajoute d'abord le nouveau
- * Type si le Membre en a demandé un, puis enregistre par `save` et mène à la Fiche.
- * Un refus réaffiche le formulaire tel qu'envoyé ; « introuvable » devient une 404.
+ * Type si le Membre en a demandé un, puis enregistre par `save` et mène à la Fiche, ou à
+ * la liste des Fiches si le Membre s'en est exclu. Un refus réaffiche le formulaire tel
+ * qu'envoyé ; « introuvable » devient une 404.
  */
 export async function submitEntryForm(
 	request: Request,
@@ -65,11 +75,14 @@ export async function submitEntryForm(
 		name: values.name,
 		kindId: values.kindId,
 		aliases: values.aliases,
-		text: parseText(values.text)
+		text: parseText(values.text),
+		visibility: values.visibility,
+		confirmSelfExclusion: values.confirmSelfExclusion
 	});
 	if ('problem' in result) {
 		if (result.problem === 'not-found') error(404, 'Introuvable');
 		return refused(result.problem, values);
 	}
-	redirect(303, `/mondes/${worldId}/fiches/${result.entryId}`);
+	const stillVisible = gateway.openEntry(account, worldId, result.entryId);
+	redirect(303, `/mondes/${worldId}/fiches${stillVisible ? `/${result.entryId}` : ''}`);
 }

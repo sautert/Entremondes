@@ -24,9 +24,9 @@
 				goto(type ? `${base}?type=${encodeURIComponent(type)}` : base, { reset: false });
 			}}
 		>
-			<option value="">Tous les Types</option>
+			<option value="">Tous les Types ({data.counts.total})</option>
 			{#each data.world.kinds as kind (kind.id)}
-				<option value={kind.id}>{kind.name}</option>
+				<option value={kind.id}>{kind.name} ({data.counts.byKind[kind.id] ?? 0})</option>
 			{/each}
 		</select>
 		<noscript><button>Filtrer</button></noscript>

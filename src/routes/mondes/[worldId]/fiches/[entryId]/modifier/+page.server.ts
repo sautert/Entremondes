@@ -5,9 +5,11 @@ import { requireAccount } from '#lib/server/session.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params }) => {
-	const entry = gateway.openEntry(requireAccount(locals), params.worldId, params.entryId);
-	if (!entry) error(404, 'Introuvable');
-	return { entry };
+	const account = requireAccount(locals);
+	const entry = gateway.openEntry(account, params.worldId, params.entryId);
+	const members = gateway.listMembers(account, params.worldId);
+	if (!entry || !members) error(404, 'Introuvable');
+	return { entry, members };
 };
 
 export const actions: Actions = {
