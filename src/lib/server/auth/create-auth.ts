@@ -23,5 +23,3 @@ export function createAuth({ db, origin, secret, testLoginEnabled, runtimePlugin
 		plugins: [testLogin({ enabled: testLoginEnabled, origin }), ...runtimePlugins]
 	});
 }
-
-export type Auth = ReturnType<typeof createAuth>;

@@ -26,5 +26,5 @@ export function createTestBed() {
 		return result.id;
 	}
 
-	return { db, gateway, accounts, givenWorld };
+	return { gateway, accounts, givenWorld };
 }

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import * as schema from './schema.ts';
 
 // Résolu depuis le dossier de l'application : le build d'adapter-node déplace les modules.
-const migrationsFolder = resolve(process.env.MIGRATIONS_FOLDER ?? 'drizzle');
+const migrationsFolder = resolve('drizzle');
 
 /**
  * Ouvre la base SQLite et lui applique les migrations Drizzle (vers l'avant seulement).

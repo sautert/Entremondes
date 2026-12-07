@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
 import type { Db } from './db/open-database.ts';
 import { kind, member, world } from './db/schema.ts';
 import { randomId } from './random-id.ts';
@@ -30,6 +30,15 @@ export type CreateWorldResult =
  * Chaque opération reçoit le compte connecté et ne rend que ce qu'il peut voir.
  */
 export function createWorldGateway(db: Db) {
+	/** Les Mondes où le compte est Membre, sans être retiré (`also` restreint encore). */
+	function worldsOf(account: Account, also?: SQL) {
+		return db
+			.select({ id: world.id, name: world.name, isGameMaster: member.isGameMaster })
+			.from(member)
+			.innerJoin(world, eq(world.id, member.worldId))
+			.where(and(eq(member.userId, account.id), isNull(member.removedAt), also));
+	}
+
 	return {
 		/** Crée un Monde, dont la personne devient Membre et MJ. */
 		createWorld(account: Account, input: { name: string; memberName: string }): CreateWorldResult {
@@ -58,25 +67,12 @@ export function createWorldGateway(db: Db) {
 
 		/** Les Mondes dont la personne est Membre (non retiré). */
 		listMyWorlds(account: Account): WorldSummary[] {
-			return db
-				.select({ id: world.id, name: world.name, isGameMaster: member.isGameMaster })
-				.from(member)
-				.innerJoin(world, eq(world.id, member.worldId))
-				.where(and(eq(member.userId, account.id), isNull(member.removedAt)))
-				.orderBy(asc(world.name))
-				.all();
+			return worldsOf(account).orderBy(asc(world.name)).all();
 		},
 
 		/** Ouvre un Monde dont la personne est Membre ; `null` (introuvable) sinon. */
 		openWorld(account: Account, worldId: string): OpenedWorld | null {
-			const found = db
-				.select({ id: world.id, name: world.name, isGameMaster: member.isGameMaster })
-				.from(member)
-				.innerJoin(world, eq(world.id, member.worldId))
-				.where(
-					and(eq(member.worldId, worldId), eq(member.userId, account.id), isNull(member.removedAt))
-				)
-				.get();
+			const found = worldsOf(account, eq(world.id, worldId)).get();
 			if (!found) return null;
 			const kinds = db
 				.select({ id: kind.id, name: kind.name })
@@ -88,5 +84,3 @@ export function createWorldGateway(db: Db) {
 		}
 	};
 }
-
-export type WorldGateway = ReturnType<typeof createWorldGateway>;

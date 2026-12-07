@@ -27,4 +27,4 @@ Source : spec, stories 12 à 15 ; modules 1, 5 et 6 ; Testing Decisions.
 
 ## Comments
 
-- 2026-12-07 : fait. La connexion de test est un plugin Better Auth (`src/lib/server/auth/test-login.ts`) ; elle exige `TEST_LOGIN=true`, un `ORIGIN` local **et** une requête locale (en-tête `Host` sur la machine, aucun en-tête de proxy). Les migrations s'appliquent au démarrage de l'application. Parcours Playwright : `npm run test:e2e` (sur Alpine, `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium`).
+- 2026-12-07 : fait. La connexion de test est un plugin Better Auth (`src/lib/server/auth/test-login.ts`) ; elle exige `TEST_LOGIN=true`, un `ORIGIN` local **et** une requête locale (adresse de connexion de bouclage, en-tête `Host` sur la machine, aucun en-tête de proxy). Elle n'a pas d'adresse HTTP (`SERVER_ONLY`) : seule l'action de `/connexion` l'appelle. Les migrations s'appliquent au démarrage de l'application. Parcours Playwright : `npm run test:e2e` (sur Alpine, `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium`).

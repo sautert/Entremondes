@@ -26,8 +26,7 @@ function isLoopbackHostname(hostname: string) {
 	return loopbackHostnames.has(hostname) || hostname.endsWith('.localhost');
 }
 
-/** `true` si l'application est configurée pour être jointe en local (son `ORIGIN`). */
-export function isLocalOrigin(origin: string) {
+function isLocalOrigin(origin: string) {
 	try {
 		return isLoopbackHostname(new URL(origin).hostname);
 	} catch {
@@ -35,12 +34,18 @@ export function isLocalOrigin(origin: string) {
 	}
 }
 
+function isLoopbackAddress(address: string) {
+	const ipv4 = address.startsWith('::ffff:') ? address.slice('::ffff:'.length) : address;
+	return address === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ipv4);
+}
+
 /**
- * `true` si la requête vient d'un navigateur qui a appelé l'application en local :
- * l'en-tête `Host` désigne la machine elle-même et aucun proxy (Funnel, tunnel)
+ * La requête vient de la machine elle-même : la connexion arrive par une adresse de
+ * bouclage, l'en-tête `Host` désigne la machine et aucun proxy (Funnel, tunnel)
  * n'a ajouté ses en-têtes.
  */
-export function isLocalRequest(headers: Headers) {
+function isLocalRequest({ headers, clientAddress }: IncomingRequest) {
+	if (!isLoopbackAddress(clientAddress)) return false;
 	const host = headers.get('host');
 	if (!host) return false;
 	for (const name of headers.keys()) {
@@ -62,19 +67,25 @@ export interface TestLoginConfig {
 	origin: string;
 }
 
+export interface IncomingRequest {
+	headers: Headers;
+	/** L'adresse réelle de la connexion (`event.getClientAddress()`), pas un en-tête. */
+	clientAddress: string;
+}
+
 /**
  * La connexion de test n'existe que si la variable l'active **et** que l'application
  * tourne en local : son `ORIGIN` et la requête désignent la machine elle-même.
  */
-export function isTestLoginAvailable(config: TestLoginConfig, headers?: Headers) {
-	if (!config.enabled || !isLocalOrigin(config.origin)) return false;
-	return headers === undefined || isLocalRequest(headers);
+export function isTestLoginAvailable(config: TestLoginConfig, request: IncomingRequest) {
+	return config.enabled && isLocalOrigin(config.origin) && isLocalRequest(request);
 }
 
 /**
- * Plugin Better Auth de la connexion de test : `POST /test-login/sign-in` avec
- * `{ persona }` ouvre une session sous une personne fictive (créée au besoin).
- * Hors local, il répond comme une adresse qui n'existe pas.
+ * Plugin Better Auth de la connexion de test : `auth.api.signInTestPersona` ouvre une
+ * session sous une personne fictive (créée au besoin). Il n'a pas d'adresse HTTP
+ * (`SERVER_ONLY`) : seule l'action de la page de connexion l'appelle, avec l'adresse
+ * réelle de la connexion. Hors local, il répond comme une adresse qui n'existe pas.
  */
 export function testLogin(config: TestLoginConfig) {
 	return {
@@ -82,12 +93,16 @@ export function testLogin(config: TestLoginConfig) {
 		endpoints: {
 			signInTestPersona: createAuthEndpoint(
 				'/test-login/sign-in',
-				{ method: 'POST', body: z.object({ persona: z.string() }) },
+				{
+					method: 'POST',
+					body: z.object({ persona: z.string(), clientAddress: z.string() }),
+					metadata: { SERVER_ONLY: true }
+				},
 				async (ctx) => {
-					if (!ctx.headers || !isTestLoginAvailable(config, ctx.headers)) {
+					const { persona, clientAddress } = ctx.body;
+					if (!ctx.headers || !isTestLoginAvailable(config, { headers: ctx.headers, clientAddress })) {
 						throw new APIError('NOT_FOUND');
 					}
-					const { persona } = ctx.body;
 					if (!isTestPersona(persona)) throw new APIError('BAD_REQUEST');
 
 					const { name, email } = testPersonas[persona];
