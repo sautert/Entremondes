@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { NodeRange } from '@tiptap/pm/model';
-import type { EditorState } from '@tiptap/pm/state';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { liftTarget } from '@tiptap/pm/transform';
 import { restrictedPassageType } from './extensions.ts';
 import { canSee } from '../visibility-rule.ts';
@@ -69,19 +69,26 @@ export function restrictableRange(state: EditorState): { from: number; to: numbe
 	return touchesPassage ? null : { from, to };
 }
 
+/** L'Auteur et la Visibilité d'un passage nouveau. */
+interface NewPassage {
+	authorId: string;
+	visibility: Visibility;
+}
+
+/** Fait des blocs entre `from` et `to` (au premier niveau du texte) un Passage restreint. */
+function wrap(editor: Editor, tr: Transaction, from: number, to: number, { authorId, visibility }: NewPassage) {
+	const range = new NodeRange(tr.doc.resolve(from), tr.doc.resolve(to), 0);
+	const attrs: PassageAttrs = { authorId, visibility: visibility.level, memberIds: visibility.memberIds };
+	tr.wrap(range, [{ type: editor.schema.nodes[restrictedPassageType], attrs }]);
+}
+
 /** Fait des blocs entre `from` et `to` un Passage restreint. */
-export function wrapInPassage(
-	editor: Editor,
-	{ from, to }: { from: number; to: number },
-	{ authorId, visibility }: { authorId: string; visibility: Visibility }
-) {
+export function wrapInPassage(editor: Editor, { from, to }: { from: number; to: number }, passage: NewPassage) {
 	editor
 		.chain()
 		.focus()
 		.command(({ tr }) => {
-			const range = new NodeRange(tr.doc.resolve(from), tr.doc.resolve(to), 0);
-			const type = editor.schema.nodes[restrictedPassageType];
-			tr.wrap(range, [{ type, attrs: { authorId, visibility: visibility.level, memberIds: visibility.memberIds } }]);
+			wrap(editor, tr, from, to, passage);
 			return true;
 		})
 		.run();
@@ -107,35 +114,34 @@ export function liftPassage(editor: Editor, pos: number) {
 /**
  * La commande `/` en cours de frappe : un paragraphe au premier niveau du texte (hors de
  * tout passage, liste ou citation) qui commence par `/`, le curseur à sa fin. `query` est
- * ce qui suit le `/`, `pos` la position du paragraphe.
+ * ce qui suit le `/`, `pos` la position du paragraphe ; `key` désigne la commande
+ * (paragraphe et texte), même si un changement plus haut dans le texte déplace `pos`.
  */
-export function slashCommand(state: EditorState): { query: string; pos: number } | null {
+export function slashCommand(state: EditorState): { query: string; pos: number; key: string } | null {
 	const { $from, empty } = state.selection;
 	if (!empty || $from.depth !== 1) return null;
 	const block = $from.parent;
 	if (block.type.name !== 'paragraph' || $from.parentOffset !== block.content.size) return null;
 	const text = block.textContent;
 	if (!text.startsWith('/')) return null;
-	return { query: text.slice(1), pos: $from.before(1) };
+	const query = text.slice(1);
+	return { query, pos: $from.before(1), key: `${block.attrs.id}:${query}` };
 }
 
 /** Sans accents ni majuscules : `/lea` trouve Léa. */
-function folded(text: string) {
+function withoutAccents(text: string) {
 	return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
-/** Un des mots de `words` commence par `query` (accents et majuscules ignorés). */
-export function matchesQuery(words: string, query: string) {
-	const q = folded(query.trim());
-	return folded(words).startsWith(q) || folded(words).split(/\s+/).some((w) => w.startsWith(q));
+/** `searchWords` commence par `query`, ou l'un de ses mots (accents et majuscules ignorés). */
+export function matchesQuery(searchWords: string, query: string) {
+	const q = withoutAccents(query.trim());
+	const words = withoutAccents(searchWords);
+	return words.startsWith(q) || words.split(/\s+/).some((w) => w.startsWith(q));
 }
 
 /** Remplace la commande `/` du paragraphe à `pos` par un Passage restreint vide, curseur dedans. */
-export function openPassageAt(
-	editor: Editor,
-	pos: number,
-	{ authorId, visibility }: { authorId: string; visibility: Visibility }
-) {
+export function openPassageAt(editor: Editor, pos: number, passage: NewPassage) {
 	editor
 		.chain()
 		.focus()
@@ -143,9 +149,7 @@ export function openPassageAt(
 			const block = tr.doc.nodeAt(pos);
 			if (!block) return false;
 			tr.delete(pos + 1, pos + 1 + block.content.size);
-			const range = new NodeRange(tr.doc.resolve(pos), tr.doc.resolve(pos + 2), 0);
-			const type = editor.schema.nodes[restrictedPassageType];
-			tr.wrap(range, [{ type, attrs: { authorId, visibility: visibility.level, memberIds: visibility.memberIds } }]);
+			wrap(editor, tr, pos, pos + 2, passage);
 			return true;
 		})
 		.run();

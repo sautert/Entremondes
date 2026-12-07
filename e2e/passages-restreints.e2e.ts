@@ -102,7 +102,14 @@ test("restreindre au clavier : `/léa` ouvre un passage pour Léa et le MJ, Entr
 	await editor.click();
 	await page.keyboard.type('La caravane arrive au col.');
 	await page.keyboard.press('Enter');
-	await page.keyboard.type('/léa');
+	// « Plusieurs Membres… » ouvre le choix complet ; l'annuler laisse la commande en place.
+	await page.keyboard.type('/plu');
+	await page.keyboard.press('Enter');
+	await page.getByRole('dialog', { name: 'Qui peut voir ce passage ?' }).getByRole('button', { name: 'Annuler' }).click();
+	await expect(editor).toContainText('/plu');
+	await expect(editor.locator('section.restricted-passage')).toHaveCount(0);
+	for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+	await page.keyboard.type('léa');
 	await expect(page.getByRole('listbox', { name: 'Ouvrir un passage restreint' })).toContainText('moi, Léa et le MJ');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Secret-9K4M : le guide est un espion.');

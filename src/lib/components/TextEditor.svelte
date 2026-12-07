@@ -46,14 +46,19 @@
 	/** Change à chaque transaction, pour que la barre d'outils suive la sélection. */
 	let transactionCount = $state(0);
 	let focused = $state(false);
-	/** Le raccourci de la bulle, tel qu'il s'écrit sur ce clavier. */
-	let shortcut = $state('Ctrl+Maj+H');
+	/** Le raccourci de la bulle, tel qu'il s'écrit et s'annonce sur ce clavier. */
+	let onMac = $state(false);
+	const shortcut = $derived(
+		onMac ? { label: '⌘⇧H', aria: 'Meta+Shift+H' } : { label: 'Ctrl+Maj+H', aria: 'Control+Shift+H' }
+	);
+	/** Les choix courants qui ont leur touche, `1` à `4`. */
+	const quickKeys = 4;
 
 	const me = $derived(members.find((m) => m.isMe)!);
 
 	/** Le choix de Visibilité ouvert : pour restreindre la sélection, ou pour un passage. */
 	type Chooser =
-		| { mode: 'new'; from: number; to: number; top: number; left: number }
+		| { mode: 'new'; from: number; to: number; fromSlash: boolean; top: number; left: number }
 		| { mode: 'edit'; pos: number; authorId: string; top: number; left: number };
 	let chooser = $state<Chooser | null>(null);
 	let chosenIds = $state<string[]>([]);
@@ -83,12 +88,13 @@
 	async function openNew() {
 		if (!editor) return;
 		const range = restrictableRange(editor.state);
-		if (range) await openChooser(range, editor.state.selection.from);
+		if (range) await openChooser(range, editor.state.selection.from, false);
 	}
 
-	async function openChooser(range: { from: number; to: number }, at: number) {
+	/** Ouvre le choix pour un passage nouveau ; venu de `/`, la commande s'efface au choix. */
+	async function openChooser(range: { from: number; to: number }, at: number, fromSlash: boolean) {
 		chosenIds = [];
-		chooser = { mode: 'new', ...range, ...placeAt(at) };
+		chooser = { mode: 'new', ...range, fromSlash, ...placeAt(at) };
 		await tick();
 		chooserElement?.querySelector<HTMLElement>('button')?.focus();
 	}
@@ -101,29 +107,27 @@
 			label: passageLabel(members, { authorId: me.id, visibility: visibility.level, memberIds: visibility.memberIds }, me.id)
 		});
 		return [
-			{ ...choice({ level: 'author_and_gm', memberIds: [] }), words: 'moi mj' },
-			...allowedFor(me.id).map((m) => ({ ...choice({ level: 'chosen_members', memberIds: [m.id] }), words: m.name }))
+			{ ...choice({ level: 'author_and_gm', memberIds: [] }), searchWords: 'moi mj' },
+			...allowedFor(me.id).map((m) => ({ ...choice({ level: 'chosen_members', memberIds: [m.id] }), searchWords: m.name }))
 		];
 	});
 
 	/** La commande `/` en cours de frappe, et les choix qui lui correspondent. */
 	type SlashItem = { label: string; visibility: Visibility } | { label: string; several: true };
-	let slashSelected = $state(0);
-	/** La commande écartée par Échap (paragraphe et texte), jusqu'à ce qu'elle change. */
+	/** Le choix en surbrillance, pour la commande `key` : il revient au premier quand elle change. */
+	let slashHighlight = $state({ key: '', index: 0 });
+	/** La commande écartée par Échap, jusqu'à ce qu'elle change. */
 	let slashDismissed = $state<string | null>(null);
 	const slash = $derived.by(() => {
 		void transactionCount;
 		if (!editor || !focused || chooser) return null;
 		const command = slashCommand(editor.state);
-		if (!command || slashDismissed === `${command.pos}:${command.query}`) return null;
-		const items: SlashItem[] = quickChoices.filter((c) => matchesQuery(c.words, command.query));
+		if (!command || slashDismissed === command.key) return null;
+		const items: SlashItem[] = quickChoices.filter((c) => matchesQuery(c.searchWords, command.query));
 		if (allowedFor(me.id).length && matchesQuery('plusieurs membres', command.query))
 			items.push({ label: 'Plusieurs Membres…', several: true });
-		return { ...command, items, ...placeAt(editor.state.selection.from) };
-	});
-	$effect(() => {
-		void slash?.query;
-		slashSelected = 0;
+		const selected = slashHighlight.key === command.key ? slashHighlight.index : 0;
+		return { ...command, items, selected, ...placeAt(editor.state.selection.from) };
 	});
 
 	function pickSlash(item: SlashItem) {
@@ -133,9 +137,7 @@
 			openPassageAt(editor, pos, { authorId: me.id, visibility: item.visibility });
 			return;
 		}
-		const block = editor.state.doc.nodeAt(pos)!;
-		editor.chain().focus().deleteRange({ from: pos + 1, to: pos + 1 + block.content.size }).run();
-		openChooser({ from: pos, to: pos + editor.state.doc.nodeAt(pos)!.nodeSize }, pos + 1);
+		openChooser({ from: pos, to: pos + editor.state.doc.nodeAt(pos)!.nodeSize }, pos + 1, true);
 	}
 
 	/** Le clavier de l'éditeur : la commande `/`, la sortie d'un passage, le raccourci. */
@@ -143,25 +145,26 @@
 		name: 'restrictByKeyboard',
 		priority: 1000,
 		addKeyboardShortcuts() {
-			const move = (step: number) => () => {
+			const moveHighlight = (step: number) => () => {
 				if (!slash?.items.length) return false;
-				slashSelected = (slashSelected + step + slash.items.length) % slash.items.length;
+				const count = slash.items.length;
+				slashHighlight = { key: slash.key, index: (slash.selected + step + count) % count };
 				return true;
 			};
 			return {
 				Enter: ({ editor }) => {
-					const item = slash?.items[slashSelected];
+					const item = slash?.items[slash.selected];
 					if (item) {
 						pickSlash(item);
 						return true;
 					}
 					return exitPassageOnEmptyLine(editor);
 				},
-				ArrowDown: move(1),
-				ArrowUp: move(-1),
+				ArrowDown: moveHighlight(1),
+				ArrowUp: moveHighlight(-1),
 				Escape: () => {
 					if (!slash) return false;
-					slashDismissed = `${slash.pos}:${slash.query}`;
+					slashDismissed = slash.key;
 					return true;
 				},
 				'Mod-Shift-h': () => {
@@ -187,7 +190,9 @@
 
 	function restrict(visibility: Visibility) {
 		if (!editor || chooser?.mode !== 'new') return;
-		wrapInPassage(editor, chooser, { authorId: me.id, visibility });
+		const passage = { authorId: me.id, visibility };
+		if (chooser.fromSlash) openPassageAt(editor, chooser.from, passage);
+		else wrapInPassage(editor, chooser, passage);
 		close();
 	}
 
@@ -232,10 +237,10 @@
 			event.preventDefault();
 			close();
 		}
-		const quick = /^[1-4]$/.test(event.key) && chooser?.mode === 'new' ? quickChoices[Number(event.key) - 1] : null;
-		if (quick) {
+		const key = Number(event.key);
+		if (chooser?.mode === 'new' && Number.isInteger(key) && key >= 1 && key <= quickKeys && quickChoices[key - 1]) {
 			event.preventDefault();
-			restrict(quick.visibility);
+			restrict(quickChoices[key - 1].visibility);
 		}
 	}
 
@@ -297,7 +302,7 @@
 		});
 		value = JSON.stringify(created.getJSON());
 		editor = created;
-		shortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘⇧H' : 'Ctrl+Maj+H';
+		onMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 		return () => created.destroy();
 	});
 
@@ -342,8 +347,8 @@
 			style:top="{bubble.top}px"
 			style:left="{bubble.left}px"
 			onmousedown={(event) => event.preventDefault()}
-			aria-keyshortcuts="Control+Shift+H"
-			onclick={openNew}>🔒 Restreindre <kbd aria-hidden="true">{shortcut}</kbd></button
+			aria-keyshortcuts={shortcut.aria}
+			onclick={openNew}>🔒 Restreindre <kbd aria-hidden="true">{shortcut.label}</kbd></button
 		>
 	{/if}
 
@@ -358,7 +363,7 @@
 			{#each slash.items as item, i (item.label)}
 				<li
 					role="option"
-					aria-selected={i === slashSelected}
+					aria-selected={i === slash.selected}
 					onmousedown={(event) => {
 						event.preventDefault();
 						pickSlash(item);
@@ -392,10 +397,10 @@
 						<li>
 							<button
 								type="button"
-								aria-keyshortcuts={i < 4 ? String(i + 1) : undefined}
+								aria-keyshortcuts={i < quickKeys ? String(i + 1) : undefined}
 								onclick={() => restrict(choice.visibility)}
 							>
-								{#if i < 4}<kbd aria-hidden="true">{i + 1}</kbd>{/if}
+								{#if i < quickKeys}<kbd aria-hidden="true">{i + 1}</kbd>{/if}
 								{choice.label}
 							</button>
 						</li>
