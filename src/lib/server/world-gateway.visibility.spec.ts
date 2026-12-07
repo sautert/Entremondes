@@ -203,8 +203,19 @@ describe('ce que la Fiche ouverte dit de sa Visibilité', () => {
 		const entryId = entry('lea', { visibility: { level: 'chosen_members', memberIds: [members.tom, members.lea] } });
 
 		expect(gateway.openEntry(accounts.tom, worldId, entryId)).toMatchObject({
-			author: { id: members.lea, name: 'Léa' },
+			author: { id: members.lea, name: 'Léa', isGameMaster: false },
 			visibility: { level: 'chosen_members', members: [{ id: members.tom, name: 'Tom' }] }
+		});
+	});
+
+	it("dit si l'Auteur est le MJ", () => {
+		const { gateway, accounts, worldId, members, entry } = givenWorldWithMembers();
+		const entryId = entry('camille');
+
+		expect(gateway.openEntry(accounts.lea, worldId, entryId)?.author).toEqual({
+			id: members.camille,
+			name: 'Camille',
+			isGameMaster: true
 		});
 	});
 
@@ -213,7 +224,7 @@ describe('ce que la Fiche ouverte dit de sa Visibilité', () => {
 		const entryId = entry('tom');
 
 		expect(gateway.openEntry(accounts.lea, worldId, entryId)).toMatchObject({
-			author: { id: members.tom, name: 'Tom' },
+			author: { id: members.tom, name: 'Tom', isGameMaster: false },
 			visibility: { level: 'world', members: [] }
 		});
 	});

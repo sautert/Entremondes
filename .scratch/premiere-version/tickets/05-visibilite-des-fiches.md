@@ -22,6 +22,7 @@ Source : spec, stories 37, 39, 45, 47, 64 à 69 ; modules 1 et 3 ; ADR 0001 et 0
 
 - La Visibilité est portée par la Version (`entry_revision.visibility`, `chosen_member_ids`) : la changer, c'est enregistrer la Fiche, depuis son formulaire. Un enregistrement qui n'envoie pas de Visibilité garde celle de la Fiche.
 - Les Membres choisis sont gardés sans l'Auteur, toujours inclus par la règle ; le formulaire ne propose ni l'Auteur (case cochée, grisée) ni le MJ, qui voit tout.
+- Quand l'Auteur est le MJ, il se confond avec « le MJ » : « le MJ seul » (jamais « moi et le MJ » pour le MJ), « Tom, Léa et le MJ ».
 - L'avertissement « tu ne le verras plus » est une case à cocher obligatoire qui apparaît dès que le choix exclut le Membre qui enregistre ; la porte refuse aussi l'enregistrement non confirmé (`self-exclusion-unconfirmed`). Après s'être exclu, on arrive sur la liste des Fiches.
 - Les compteurs de la liste sont ceux du filtre par Type (« Lieu (3) ») ; un Type sans Fiche visible compte 0.
 - L'état « retiré » est prévu par la règle (`Reader.removed`), mais la porte ne lit aujourd'hui que des Membres actifs : il prendra effet au ticket 17.

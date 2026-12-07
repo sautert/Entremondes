@@ -25,6 +25,11 @@ export interface MemberRef {
 	name: string;
 }
 
+/** L'Auteur d'un élément : quand c'est le MJ, il se confond avec « le MJ ». */
+export interface Author extends MemberRef {
+	isGameMaster: boolean;
+}
+
 /** Une Visibilité telle que le lecteur la voit, ses Membres choisis nommés. */
 export interface ShownVisibility {
 	level: VisibilityLevel;
@@ -36,22 +41,24 @@ export function nameFor(member: MemberRef, meId: string) {
 	return member.id === meId ? 'moi' : member.name;
 }
 
-/** « A, B et le MJ » */
+/** « A, B et le MJ », ou « le MJ seul » sans personne d'autre. */
 function withGameMaster(names: string[]) {
-	return `${names.join(', ')} et le MJ`;
+	return names.length ? `${names.join(', ')} et le MJ` : 'le MJ seul';
 }
 
 /**
  * Le niveau d'une Visibilité, dit par rapport à l'Auteur (ADR 0001) : « Tom et le MJ »,
- * « moi et le MJ » pour l'Auteur lui-même, jamais « moi seul ».
+ * « moi et le MJ » pour l'Auteur lui-même, jamais « moi seul ». Un Auteur MJ se confond
+ * avec « le MJ » : « le MJ seul », « Tom, Léa et le MJ ».
  */
-export function visibilityLabel(visibility: ShownVisibility, author: MemberRef, meId: string): string {
+export function visibilityLabel(visibility: ShownVisibility, author: Author, meId: string): string {
+	const withAuthor = author.isGameMaster ? visibility.members : [author, ...visibility.members];
 	switch (visibility.level) {
 		case 'world':
 			return 'tout le Monde';
 		case 'author_and_gm':
-			return withGameMaster([nameFor(author, meId)]);
+			return withGameMaster(author.isGameMaster ? [] : [nameFor(author, meId)]);
 		case 'chosen_members':
-			return withGameMaster([author, ...visibility.members].map((m) => nameFor(m, meId)));
+			return withGameMaster(withAuthor.map((m) => nameFor(m, meId)));
 	}
 }

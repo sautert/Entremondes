@@ -45,6 +45,17 @@ test("une Fiche « moi et le MJ » : affichée par rapport à l'Auteure, 404 pou
 	await page.goto(secretUrl);
 	await expect(page.getByText('Visible par : Léa et le MJ')).toBeVisible();
 
+	// Quand l'Auteur est le MJ, il se confond avec « le MJ ».
+	await page.goto(`${worldUrl}/fiches/nouvelle`);
+	await expect(page.getByRole('radio', { name: 'moi et le MJ' })).toHaveCount(0);
+	await createEntry(page, worldUrl, 'Plan-du-MJ', 'le MJ seul');
+	await expect(page.getByText('Visible par : le MJ seul')).toBeVisible();
+	await page.getByRole('link', { name: 'Modifier' }).click();
+	await page.getByRole('radio', { name: 'Membres choisis et le MJ' }).check();
+	await page.getByRole('list', { name: 'Membres choisis' }).getByRole('checkbox', { name: 'Léa' }).check();
+	await page.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(page.getByText('Visible par : Léa et le MJ')).toBeVisible();
+
 	await signInAs(page, 'Tom');
 	const response = await page.goto(secretUrl);
 	expect(response?.status()).toBe(404);

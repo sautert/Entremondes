@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { JSONContent } from '@tiptap/core';
 	import type { Kind, WorldMember } from '#lib/server/world-gateway.ts';
-	import type { MemberRef, Visibility } from '#lib/visibility.ts';
+	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { entryProblems, newKindChoice } from '#lib/entry-problems.ts';
 	import { tick, untrack } from 'svelte';
 	import TextEditor from './TextEditor.svelte';
@@ -11,7 +11,7 @@
 		kinds: Kind[];
 		members: WorldMember[];
 		/** L'Auteur de la Fiche (pour une nouvelle Fiche : soi). */
-		author: MemberRef;
+		author: Author;
 		/** Les valeurs de départ : la Fiche ouverte, ou ce qui a été envoyé puis refusé. */
 		initial: {
 			name: string;

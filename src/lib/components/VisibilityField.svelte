@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { WorldMember } from '#lib/server/world-gateway.ts';
-	import { nameFor, type MemberRef, type Visibility } from '#lib/visibility.ts';
+	import { nameFor, visibilityLabel, type Author, type Visibility } from '#lib/visibility.ts';
 	import { canSee } from '#lib/visibility-rule.ts';
 	import { untrack } from 'svelte';
 
@@ -8,7 +8,7 @@
 		/** Les Membres du Monde, parmi lesquels choisir. */
 		members: WorldMember[];
 		/** L'Auteur, à qui les niveaux sont relatifs (pour un nouvel élément : soi). */
-		author: MemberRef;
+		author: Author;
 		initial: Visibility;
 		/** L'élément dans la phrase d'avertissement : « la Fiche ». */
 		item: string;
@@ -21,7 +21,7 @@
 	let chosen = $state(start.memberIds);
 
 	const me = $derived(members.find((m) => m.isMe));
-	const authorName = $derived(nameFor(author, me?.id ?? ''));
+	const meId = $derived(me?.id ?? '');
 	/** On peut choisir tout Membre, sauf l'Auteur (toujours inclus) et le MJ (qui voit tout). */
 	const choosable = $derived(members.filter((m) => m.id !== author.id && !m.isGameMaster));
 	/** Avec ce choix, le Membre qui écrit ne verrait plus l'élément. */
@@ -38,7 +38,7 @@
 	<legend>Visibilité</legend>
 	<label>
 		<input type="radio" name="visibility" value="author_and_gm" bind:group={level} />
-		{authorName} et le MJ
+		{visibilityLabel({ level: 'author_and_gm', members: [] }, author, meId)}
 	</label>
 	<label>
 		<input type="radio" name="visibility" value="chosen_members" bind:group={level} />
@@ -46,7 +46,9 @@
 	</label>
 	{#if level === 'chosen_members'}
 		<ul aria-label="Membres choisis">
-			<li><label><input type="checkbox" checked disabled /> {authorName} (Auteur)</label></li>
+			{#if !author.isGameMaster}
+				<li><label><input type="checkbox" checked disabled /> {nameFor(author, meId)} (Auteur)</label></li>
+			{/if}
 			{#each choosable as member (member.id)}
 				<li>
 					<label>

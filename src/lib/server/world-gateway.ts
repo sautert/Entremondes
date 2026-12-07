@@ -7,6 +7,7 @@ import type { TextDocument } from '../text/document.ts';
 import {
 	defaultVisibility,
 	isVisibilityLevel,
+	type Author,
 	type MemberRef,
 	type ShownVisibility,
 	type Visibility
@@ -101,7 +102,7 @@ export interface OpenedEntry {
 	/** La Version ouverte (la Version courante). */
 	revisionId: string;
 	/** L'Auteur, à qui la Visibilité est relative. */
-	author: MemberRef;
+	author: Author;
 	visibility: ShownVisibility;
 }
 
@@ -356,15 +357,15 @@ export function createWorldGateway(db: Db) {
 			const found = visibleEntry(reader, worldId, entryId);
 			if (!found) return null;
 			const { id, name, kind, aliases, text, revisionId, authorId, visibility } = found;
-			const names = new Map(
+			const worldMembers = new Map(
 				db
-					.select({ id: member.id, name: member.name })
+					.select({ id: member.id, name: member.name, isGameMaster: member.isGameMaster })
 					.from(member)
 					.where(eq(member.worldId, worldId))
 					.all()
-					.map((m) => [m.id, m.name])
+					.map((m) => [m.id, m])
 			);
-			const named = (memberId: string) => ({ id: memberId, name: names.get(memberId)! });
+			const named = (memberId: string) => ({ id: memberId, name: worldMembers.get(memberId)!.name });
 			return {
 				id,
 				name,
@@ -372,7 +373,7 @@ export function createWorldGateway(db: Db) {
 				aliases,
 				text,
 				revisionId,
-				author: named(authorId),
+				author: worldMembers.get(authorId)!,
 				visibility: {
 					level: visibility.level,
 					members: visibility.memberIds
