@@ -52,6 +52,11 @@ export function correctionOf(text: TextDocument): CorrectionItem[] {
 	);
 }
 
+/** Les blocs du texte à plat, ceux des passages compris, dans l'ordre. */
+export function correctionBlocks(items: CorrectionItem[]): CorrectionBlock[] {
+	return items.flatMap((item) => (item.type === 'passage' ? item.blocks : [item]));
+}
+
 function blockOf(node: JSONContent): CorrectionBlock {
 	return { type: 'block', id: String(node.attrs?.id), lines: linesOf(node, 'paragraph') };
 }
@@ -148,10 +153,11 @@ function correctLine(node: JSONContent, corrected: string, targets: CorrectionTa
 	const result = [...atoms.slice(0, head), ...typed, ...atoms.slice(tail)];
 	// Les Mentions de la ligne d'origine se réécrivent aussi : même celle d'une Fiche que le
 	// lecteur ne voit pas, reçue sans lien, que la porte rattache à sa Fiche par son nom figé.
+	// À nom égal, une Fiche visible passe avant : un `@Nom` tapé ne vise jamais une Fiche cachée.
 	const own = atoms.flatMap((atom) =>
 		atom.kind === 'mention' ? [{ id: (atom.attrs.id as string | null) ?? null, name: String(atom.attrs.label ?? ''), aliases: [] }] : []
 	);
-	return { ...node, content: inlineOf(code ? result : withMentions(result, [...own, ...targets])) };
+	return { ...node, content: inlineOf(code ? result : withMentions(result, [...targets, ...own])) };
 }
 
 /**
@@ -227,6 +233,24 @@ export interface NewRestriction {
  * `null` sinon.
  */
 export function restrictBlocks(text: TextDocument, blockIds: string[], { authorId, visibility }: NewRestriction): TextDocument | null {
+	const range = consecutiveRange(text, blockIds);
+	if (!range) return null;
+	const content = text.content ?? [];
+	const { first, last } = range;
+	const restricted: JSONContent = {
+		type: restrictedPassageType,
+		attrs: { id: randomParagraphId(), authorId, visibility: visibility.level, memberIds: visibility.memberIds },
+		content: content.slice(first, last + 1)
+	};
+	return { ...text, content: [...content.slice(0, first), restricted, ...content.slice(last + 1)] };
+}
+
+/** Les blocs `blockIds` du premier niveau se suivent, hors de tout passage : ils peuvent se restreindre ensemble. */
+export function blocksFollow(text: TextDocument, blockIds: string[]) {
+	return consecutiveRange(text, blockIds) !== null;
+}
+
+function consecutiveRange(text: TextDocument, blockIds: string[]) {
 	const content = text.content ?? [];
 	const chosen = new Set(blockIds);
 	const places = content.flatMap((node, index) => (chosen.has(String(node.attrs?.id)) ? [index] : []));
@@ -234,12 +258,7 @@ export function restrictBlocks(text: TextDocument, blockIds: string[], { authorI
 	const [first, last] = [places[0], places.at(-1)!];
 	if (last - first + 1 !== places.length) return null;
 	if (places.some((index) => content[index].type === restrictedPassageType)) return null;
-	const restricted: JSONContent = {
-		type: restrictedPassageType,
-		attrs: { id: randomParagraphId(), authorId, visibility: visibility.level, memberIds: visibility.memberIds },
-		content: content.slice(first, last + 1)
-	};
-	return { ...text, content: [...content.slice(0, first), restricted, ...content.slice(last + 1)] };
+	return { first, last };
 }
 
 /** Lève le passage `passageId` : ses blocs reviennent dans le texte, à sa place. */

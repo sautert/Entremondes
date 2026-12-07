@@ -132,6 +132,14 @@ describe('les Mentions écrites `@Nom`', () => {
 		);
 		expect(applyCorrection(text, { [ids.a]: 'Hier, vu @Masque' }, [])).toEqual(doc(p(ids.a, 'Hier, vu ', mention(null, 'Masque'))));
 	});
+
+	it("un `@Nom` réécrit vise d'abord la Fiche visible de ce nom, pas une Mention sans lien du même nom figé", () => {
+		const text = doc(p(ids.a, 'Vu ', mention(null, 'Bren'), '.'));
+
+		expect(applyCorrection(text, { [ids.a]: 'Hier, vu @Bren' }, targets)).toEqual(
+			doc(p(ids.a, 'Hier, vu ', mention('bren', 'Bren')))
+		);
+	});
 });
 
 describe('restreindre des paragraphes qui se suivent', () => {

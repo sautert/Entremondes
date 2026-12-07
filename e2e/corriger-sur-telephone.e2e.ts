@@ -164,6 +164,9 @@ test('corriger une Note sur téléphone, avec le même Conflit que sur ordinateu
 	await tom.getByRole('link', { name: 'Corriger' }).click();
 	await tom.getByLabel('Titre').fill('Séance 4 (à Brumeval)');
 	await tom.getByRole('textbox', { name: 'Paragraphe 1' }).fill('On a vu @Alia à la forge.');
+	await tom.getByRole('button', { name: '🔒 Restreindre…' }).click();
+	await tom.getByRole('checkbox', { name: 'Choisir le paragraphe 1' }).check();
+	await tom.getByRole('group', { name: 'Qui peut voir ces paragraphes ?' }).getByRole('button', { name: 'moi et le MJ' }).click();
 
 	// Entre-temps, Léa modifie le texte sur ordinateur.
 	await lea.goto(`${noteUrl}/modifier`);
@@ -178,10 +181,15 @@ test('corriger une Note sur téléphone, avec le même Conflit que sur ordinateu
 	await expect(tom.getByRole('list', { name: 'Son texte' })).toContainText('Il boitait.');
 	await expect(tom.getByRole('textbox', { name: 'Paragraphe 1' })).toHaveValue('On a vu @Alia à la forge.');
 	await expect(tom.getByLabel('Titre')).toHaveValue('Séance 4 (à Brumeval)');
+	// La restriction ajoutée avant le Conflit reste la sienne : toujours annulable.
+	await expect(
+		tom.getByRole('region', { name: 'Passage restreint : moi et le MJ' }).getByRole('button', { name: 'Annuler la restriction' })
+	).toBeVisible();
 
 	await tom.getByRole('button', { name: 'Garder la mienne' }).click();
 	await expect(tom).toHaveURL(noteUrl);
 	await expect(tom.getByRole('heading', { level: 1, name: 'Séance 4 (à Brumeval)' })).toBeVisible();
 	await expect(tom.getByRole('article')).toContainText('On a vu Alia à la forge.');
 	await expect(tom.getByRole('article').getByRole('link', { name: 'Alia' })).toBeVisible();
+	await expect(tom.getByRole('article')).toContainText('🔒 moi et le MJ');
 });

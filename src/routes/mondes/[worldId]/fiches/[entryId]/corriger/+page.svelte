@@ -26,6 +26,7 @@
 		<CorrectionForm
 			text={(sent?.text ?? data.entry.text) as TextDocument}
 			{savedPassages}
+			added={sent?.added}
 			members={knownMembers(data.members, data.entry)}
 			textAuthor={data.entry.author}
 			textVisibility={editableVisibility(data.entry.visibility)}

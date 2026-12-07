@@ -6,6 +6,8 @@
 	import type { KnownMember } from '#lib/members.ts';
 	import type { SavedFrom } from '#lib/server/world-gateway.ts';
 	import {
+		blocksFollow,
+		correctionBlocks,
 		correctionOf,
 		liftRestriction,
 		restrictBlocks,
@@ -26,8 +28,10 @@
 	interface Props {
 		/** Le texte de départ : tel qu'ouvert, ou tel qu'envoyé puis refusé. */
 		text: TextDocument;
-		/** Les étiquettes des passages déjà enregistrés que le Membre voit, par passage : ils ne se lèvent pas ici. */
+		/** Les étiquettes des passages enregistrés que le Membre voit, par passage. */
 		savedPassages: Map<string, string>;
+		/** Les passages ajoutés ici et pas encore enregistrés (après un Conflit) : eux seuls se lèvent ici. */
+		added?: string[];
 		members: KnownMember[];
 		/** L'Auteur et la Visibilité du texte : aucun passage n'est proposé plus large. */
 		textAuthor: Author;
@@ -46,6 +50,7 @@
 	let {
 		text,
 		savedPassages,
+		added: addedBefore = [],
 		members,
 		textAuthor,
 		textVisibility,
@@ -63,17 +68,14 @@
 	let structure = $state(start);
 	const items = $derived(correctionOf(structure));
 	const lineValues: Record<string, string> = $state(
-		Object.fromEntries(
-			correctionOf(start)
-				.flatMap((item) => (item.type === 'passage' ? item.blocks : [item]))
-				.flatMap((block) => block.lines.map((line) => [line.id, line.text]))
-		)
+		Object.fromEntries(correctionBlocks(correctionOf(start)).flatMap((block) => block.lines.map((line) => [line.id, line.text])))
 	);
+	/** Les passages ajoutés par « Restreindre », annulables tant qu'on n'a pas enregistré. */
+	let added = $state(untrack(() => [...addedBefore]));
 	/** Le numéro de chaque ligne, dans l'ordre du texte, pour la nommer. */
 	const lineNumbers = $derived(
 		new Map(
-			items
-				.flatMap((item) => (item.type === 'passage' ? item.blocks : [item]))
+			correctionBlocks(items)
 				.flatMap((block) => block.lines)
 				.map((line, index) => [line.id, index + 1])
 		)
@@ -85,10 +87,7 @@
 	let selecting = $state(false);
 	let selected = $state<string[]>([]);
 	let chosenIds = $state<string[]>([]);
-	const consecutive = $derived(
-		selected.length > 0 &&
-			restrictBlocks(structure, selected, { authorId: '', visibility: { level: 'author_and_gm', memberIds: [] } }) !== null
-	);
+	const consecutive = $derived(blocksFollow(structure, selected));
 
 	const allowed = $derived(me ? allowedPassageMembers(members, me.id, textAuthor.id, textVisibility) : []);
 	const label = (visibility: Visibility) =>
@@ -107,9 +106,18 @@
 	function restrict(visibility: Visibility) {
 		const restricted = restrictBlocks(structure, selected, { authorId: me.id, visibility });
 		if (!restricted) return;
+		const passage = correctionOf(restricted).find(
+			(item) => item.type === 'passage' && item.blocks.some((block) => block.id === selected[0])
+		);
 		structure = restricted;
+		if (passage) added.push(passage.id);
 		selecting = false;
 		selected = [];
+	}
+
+	function cancel(passageId: string) {
+		structure = liftRestriction(structure, passageId);
+		added = added.filter((id) => id !== passageId);
 	}
 
 	function passageTag(id: string, attrs: Record<string, unknown>) {
@@ -147,12 +155,13 @@
 	<div class="lines">
 		{#each items as item (item.id)}
 			{#if item.type === 'passage'}
-				{@const saved = savedPassages.has(item.id)}
+				{@const pending = added.includes(item.id)}
 				<section class="passage" aria-label="Passage restreint : {passageTag(item.id, item.attrs)}">
 					<p class="passage-label">
 						🔒 {passageTag(item.id, item.attrs)}
-						{#if !saved}
-							<button type="button" onclick={() => (structure = liftRestriction(structure, item.id))}>
+						{#if pending}
+							<input type="hidden" name="ajoute" value={item.id} />
+							<button type="button" onclick={() => cancel(item.id)}>
 								Annuler la restriction
 							</button>
 						{/if}

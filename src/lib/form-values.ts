@@ -100,6 +100,8 @@ export function readCorrectionForm(form: FormData) {
 		name: field(form, 'name'),
 		kindId: field(form, 'kindId'),
 		aliases: form.getAll('alias').map(String),
+		/** Les passages ajoutés par « Restreindre », pour qu'ils restent annulables après un refus. */
+		added: form.getAll('ajoute').map(String),
 		...readSavedFrom(form)
 	};
 }
