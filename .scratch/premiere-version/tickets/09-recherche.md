@@ -17,3 +17,10 @@ Source : spec, stories 79 à 89 ; module 4 ; ticket wayfinder 13.
 - [x] Monde courant seulement
 - [x] Tests de fuite (résultats, extraits, compteurs) : Fiche invisible, Note invisible, mot présent seulement dans un passage invisible
 - [x] L'index suit chaque enregistrement
+
+## Comments
+
+- 2026-12-07, implémentation : « tous les mots exigés » s'applique **dans un même nom, Alias, titre ou segment** (une ligne de l'index), pas sur l'élément entier : `Bren forge` ne trouve pas une Fiche nommée Bren dont le texte parle de forge. C'est ce qui garantit qu'un mot visible et un mot caché ne se combinent jamais, et que l'extrait vient d'un seul segment. À rouvrir si le groupe en souffre (combiner les lignes *visibles* d'un même élément resterait sûr).
+- bm25 s'appuie sur les statistiques de toute la table (autres Mondes, éléments et passages invisibles compris) : un contenu caché peut infléchir l'**ordre** de résultats visibles, sans jamais en ajouter, ni changer un extrait ou un nombre. Canal très faible, accepté pour l'instant.
+- Une Note trouvée par son seul titre montre comme extrait le début de son texte hors passage.
+- Le test de fuite pour un **Membre retiré** viendra avec le ticket 17 (le retrait n'existe pas encore dans la porte).

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SearchHitView from '#lib/components/SearchHitView.svelte';
-	import { hitHref } from '#lib/search.ts';
+	import { hitHref, type SearchHit } from '#lib/search.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -11,6 +11,17 @@
 </script>
 
 <svelte:head><title>Recherche{query ? ` : ${query}` : ''} · {data.world.name} · Entremondes</title></svelte:head>
+
+{#snippet hitList(heading: string, label: string, hits: SearchHit[])}
+	{#if hits.length}
+		<h2>{heading}</h2>
+		<ul aria-label={label}>
+			{#each hits as hit (hit.id)}
+				<li><a href={hitHref(data.world.id, hit)}><SearchHitView {hit} /></a></li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
 
 <main>
 	<h1>Recherche</h1>
@@ -25,23 +36,8 @@
 			{data.results.total > 1 ? 'résultats' : 'résultat'} pour «&nbsp;{query}&nbsp;»
 		</p>
 
-		{#if entries.length}
-			<h2>Fiches</h2>
-			<ul aria-label="Fiches trouvées">
-				{#each entries as hit (hit.id)}
-					<li><a href={hitHref(data.world.id, hit)}><SearchHitView {hit} /></a></li>
-				{/each}
-			</ul>
-		{/if}
-
-		{#if notes.length}
-			<h2>Notes</h2>
-			<ul aria-label="Notes trouvées">
-				{#each notes as hit (hit.id)}
-					<li><a href={hitHref(data.world.id, hit)}><SearchHitView {hit} /></a></li>
-				{/each}
-			</ul>
-		{/if}
+		{@render hitList('Fiches', 'Fiches trouvées', entries)}
+		{@render hitList('Notes', 'Notes trouvées', notes)}
 	{/if}
 </main>
 

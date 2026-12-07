@@ -143,11 +143,12 @@ describe("l'extrait", () => {
 		]);
 	});
 
-	it("d'une Note trouvée par son titre : le titre surligné, avec sa date", () => {
+	it("d'une Note trouvée par son titre : le titre surligné, sa date, et le début de son texte", () => {
 		const { note, search, lines } = givenWorldWithMembers();
-		note('lea', 'La forge', { text: doc(p('Rien de neuf.')) });
+		note('lea', 'La forge', { text: doc({ type: 'paragraph' }, p('Rien de neuf.'), p('Sinon la pluie.')) });
+		note('lea', 'Forge vide', { text: doc() });
 
-		expect(lines('tom', 'forge')).toEqual(['Note La [forge]']);
+		expect(lines('tom', 'forge').sort()).toEqual(['Note La [forge] — Rien de neuf.', 'Note [Forge] vide']);
 		expect(search('tom', 'forge').hits[0]).toMatchObject({ type: 'note', createdAt: expect.any(Date) });
 	});
 });
@@ -212,7 +213,7 @@ describe("l'index suit chaque enregistrement", () => {
 		for (const gone of ['bren', 'forgeron', 'forge', 'séance 3', 'port']) expect(lines('sam', gone), gone).toEqual([]);
 		expect(lines('sam', 'aldric')).toEqual(['[Aldric] · Personnage']);
 		expect(lines('sam', 'pêche')).toEqual(['Aldric · Personnage — Il [pêche].']);
-		expect(lines('sam', 'séance 4')).toEqual(['Note [Séance] [4]']);
+		expect(lines('sam', 'séance 4')).toEqual(['Note [Séance] [4] — En mer.']);
 		expect(lines('sam', 'mer')).toEqual(['Note Séance 4 — En [mer].']);
 	});
 });

@@ -235,6 +235,21 @@ function paragraphExcerpt(snippet: string): Highlighted {
 	return highlighted(found.trim());
 }
 
+/** Combien de mots garde l'extrait d'ouverture d'une Note trouvée par son titre. */
+const openingWords = 24;
+
+/**
+ * L'extrait d'une Note trouvée par son seul titre : le début de son premier paragraphe
+ * hors passage, que voit quiconque voit la Note ; `null` s'il n'y en a pas.
+ */
+function openingExcerpt(found: { text: TextDocument; authorId: string; visibility: Visibility }): Highlighted | null {
+	const [outsidePassages] = segmentsOf(found.text, found.authorId, found.visibility);
+	const paragraph = outsidePassages.plainText.split('\n').find((line) => line.trim());
+	if (!paragraph) return null;
+	const words = paragraph.trim().split(/\s+/);
+	return plain(words.length > openingWords ? `${words.slice(0, openingWords).join(' ')}…` : words.join(' '));
+}
+
 /** La clé d'unicité d'un nom (Nom de Membre, Alias, Type) : la casse n'y compte pas. */
 function caseFreeKey(name: string) {
 	return name.normalize('NFC').toLocaleLowerCase('fr');
@@ -426,9 +441,7 @@ export function createWorldGateway(db: Db) {
 
 	/**
 	 * Remplace les segments courants d'une Fiche ou d'une Note par ceux de sa nouvelle
-	 * Version courante, et ses lignes de l'index de recherche avec eux : une par segment,
-	 * avec la Visibilité du segment, et une par libellé (nom, Alias, titre), avec celle de
-	 * l'élément.
+	 * Version courante, et ses lignes de l'index de recherche avec eux.
 	 */
 	function replaceSegments(
 		tx: Tx,
@@ -457,7 +470,23 @@ export function createWorldGateway(db: Db) {
 				}))
 			)
 			.run();
+		replaceIndexRows(tx, worldId, owner, [
+			...labels.map(({ source, body }) => ({ source, body, authorId, visibility })),
+			...segments.map((segment) => ({ source: 'text' as const, body: segment.plainText, ...segment }))
+		]);
+	}
 
+	/**
+	 * Remplace les lignes de l'index de recherche d'une Fiche ou d'une Note : une par
+	 * libellé (nom, Alias, titre), avec la Visibilité de l'élément, et une par segment de
+	 * texte non vide, avec celle du segment.
+	 */
+	function replaceIndexRows(
+		tx: Tx,
+		worldId: string,
+		owner: { entryId: string } | { noteId: string },
+		rows: { source: IndexSource; body: string; authorId: string; visibility: Visibility }[]
+	) {
 		const entryId = 'entryId' in owner ? owner.entryId : null;
 		const noteId = 'noteId' in owner ? owner.noteId : null;
 		tx.run(
@@ -465,13 +494,7 @@ export function createWorldGateway(db: Db) {
 				? sql`DELETE FROM search_index WHERE entry_id = ${entryId}`
 				: sql`DELETE FROM search_index WHERE note_id = ${noteId}`
 		);
-		const rows = [
-			...labels.map(({ source, body }) => ({ source, body, authorId, visibility })),
-			...segments
-				.filter((segment) => segment.plainText.trim())
-				.map((segment) => ({ source: 'text' as const, body: segment.plainText, ...segment }))
-		];
-		for (const row of rows) {
+		for (const row of rows.filter((row) => row.body.trim())) {
 			tx.run(sql`
 				INSERT INTO search_index (body, world_id, entry_id, note_id, source, author_id, visibility, chosen_member_ids)
 				VALUES (${row.body}, ${worldId}, ${entryId}, ${noteId}, ${row.source}, ${row.authorId},
@@ -864,10 +887,11 @@ export function createWorldGateway(db: Db) {
 		search(account: Account, worldId: string, query: string, options: { limit?: number } = {}): SearchResults | null {
 			const reader = readerOf(account, worldId);
 			if (!reader) return null;
+			const nothing: SearchResults = { total: 0, hits: [] };
 			const match = matchQuery(query);
-			if (!match) return { total: 0, hits: [] };
+			if (!match) return nothing;
 			const rows = matchingRows(worldId, match).filter((row) => canSee(reader, row));
-			if (!rows.length) return { total: 0, hits: [] };
+			if (!rows.length) return nothing;
 
 			const entries = new Map(visibleEntries(reader, worldId).map((e) => [e.id, e]));
 			const notes = new Map(visibleNotes(reader, worldId).map((n) => [n.id, n]));
@@ -878,8 +902,8 @@ export function createWorldGateway(db: Db) {
 			const noteHits = new Map<string, { order: number; title: string | null; excerpt: string | null }>();
 			for (const [order, row] of rows.entries()) {
 				if (row.entryId) {
-					const found = entries.get(row.entryId);
-					if (!found) continue;
+					const listed = entries.get(row.entryId);
+					if (!listed) continue;
 					const tier = tiers.indexOf(row.source);
 					if ((entryHits.get(row.entryId)?.tier ?? Infinity) <= tier) continue;
 					entryHits.set(row.entryId, {
@@ -887,9 +911,9 @@ export function createWorldGateway(db: Db) {
 						order,
 						hit: {
 							type: 'entry',
-							id: found.id,
-							name: row.source === 'name' ? highlighted(row.marked) : plain(found.name),
-							kind: found.kind,
+							id: listed.id,
+							name: row.source === 'name' ? highlighted(row.marked) : plain(listed.name),
+							kind: listed.kind,
 							found:
 								row.source === 'alias'
 									? { alias: highlighted(row.marked) }
@@ -899,10 +923,10 @@ export function createWorldGateway(db: Db) {
 						}
 					});
 				} else if (row.noteId && notes.has(row.noteId)) {
-					const seen = noteHits.get(row.noteId) ?? { order, title: null, excerpt: null };
-					if (row.source === 'title') seen.title ??= row.marked;
-					else seen.excerpt ??= row.marked;
-					noteHits.set(row.noteId, seen);
+					const noteHit = noteHits.get(row.noteId) ?? { order, title: null, excerpt: null };
+					if (row.source === 'title') noteHit.title ??= row.marked;
+					else noteHit.excerpt ??= row.marked;
+					noteHits.set(row.noteId, noteHit);
 				}
 			}
 
@@ -911,13 +935,13 @@ export function createWorldGateway(db: Db) {
 				...[...noteHits.entries()]
 					.sort(([, a], [, b]) => a.order - b.order)
 					.map(([noteId, { title, excerpt }]): SearchHit => {
-						const found = notes.get(noteId)!;
+						const listed = notes.get(noteId)!;
 						return {
 							type: 'note',
-							id: found.id,
-							title: title ? highlighted(title) : plain(found.title),
-							createdAt: found.createdAt,
-							excerpt: excerpt ? paragraphExcerpt(excerpt) : null
+							id: listed.id,
+							title: title ? highlighted(title) : plain(listed.title),
+							createdAt: listed.createdAt,
+							excerpt: excerpt ? paragraphExcerpt(excerpt) : openingExcerpt(listed)
 						};
 					})
 			];
