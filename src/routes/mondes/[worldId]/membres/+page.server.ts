@@ -27,11 +27,9 @@ export const actions: Actions = {
 	},
 
 	remove: async ({ request, locals, params }) => {
+		// Le MJ n'a pas de bouton pour se retirer lui-même : seul un envoi forgé arrive à ce refus.
 		const result = gateway.removeMember(requireAccount(locals), params.worldId, await memberIdOf(request));
-		if ('problem' in result) {
-			if (result.problem === 'not-found') error(404, 'Introuvable');
-			return fail(400, { removeProblem: result.problem });
-		}
+		if ('problem' in result) error(result.problem === 'not-found' ? 404 : 400, result.problem === 'not-found' ? 'Introuvable' : 'Refusé');
 	},
 
 	reinstate: async ({ request, locals, params }) => {

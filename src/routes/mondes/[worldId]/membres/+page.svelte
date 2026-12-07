@@ -6,8 +6,8 @@
 	let { data, form }: PageProps = $props();
 
 	const me = $derived(data.members.find((m) => m.isMe));
-	/** Le MJ seul reçoit les Membres retirés : lui seul retire et réintègre. */
-	const isGameMaster = $derived(data.removedMembers !== null);
+	/** Le MJ seul retire et réintègre. */
+	const isGameMaster = $derived(data.world.isGameMaster);
 	/** Le Membre dont le MJ confirme le retrait. */
 	let confirming = $state<string | null>(null);
 </script>
