@@ -1,0 +1,125 @@
+import Database from 'better-sqlite3';
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { copiesToKeep } from './rotation.ts';
+
+export interface BackupPlace {
+	/** Le fichier SQLite de l'application (`DATABASE_URL`). */
+	database: string;
+	/** Le dossier des Illustrations (`ILLUSTRATIONS_DIR`). */
+	illustrations: string;
+	/** Le dossier des sauvegardes, côté Windows (`BACKUP_DIR`). */
+	destination: string;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Le nom d'une copie prise à `date`, heure locale : il se trie comme les dates. */
+function copyName(date: Date) {
+	const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	const time = `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
+	return `entremondes-${day}_${time}.db`;
+}
+
+const copyPattern = /^entremondes-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.db$/;
+
+/** Les copies de la base rangées dans `copies`, avec leur date ; les autres fichiers n'en sont pas. */
+function listCopies(copies: string) {
+	return readdirSync(copies).flatMap((name) => {
+		const match = copyPattern.exec(name);
+		if (!match) return [];
+		const [year, month, day, hours, minutes, seconds] = match.slice(1).map(Number);
+		return [{ name, date: new Date(year, month - 1, day, hours, minutes, seconds) }];
+	});
+}
+
+/** Efface les copies que la rotation ne garde pas. */
+function rotate(copies: string) {
+	const all = listCopies(copies);
+	const kept = new Set(copiesToKeep(all.map(({ date }) => date)));
+	for (const { name, date } of all) if (!kept.has(date)) rmSync(join(copies, name));
+}
+
+/** Une copie cohérente de la base, prise dans une transaction de lecture. */
+function vacuumInto(database: string, copy: string) {
+	const source = new Database(database, { readonly: true, fileMustExist: true });
+	try {
+		source.prepare('vacuum into ?').run(copy);
+	} finally {
+		source.close();
+	}
+}
+
+/** Lève une erreur si `PRAGMA integrity_check` trouve un défaut dans la base `file`. */
+function checkIntegrity(file: string) {
+	const db = new Database(file, { readonly: true, fileMustExist: true });
+	try {
+		const problems = db.pragma('integrity_check', { simple: false }) as {
+			integrity_check: string;
+		}[];
+		const report = problems.map((row) => row.integrity_check);
+		if (report.join() !== 'ok') {
+			throw new Error(`Copie abîmée (integrity_check) : ${report.join(' ; ')}`);
+		}
+	} finally {
+		db.close();
+	}
+}
+
+/**
+ * Sauvegarde la base et les Illustrations dans `destination` :
+ * - `base/` : une copie cohérente de la base par `VACUUM INTO`, même pendant que
+ *   l'application écrit, vérifiée par `PRAGMA integrity_check`. On garde 7 copies quotidiennes et 4 hebdomadaires (voir `copiesToKeep`) ;
+ * - `illustrations/` : le dossier des Illustrations en miroir.
+ *
+ * Lève une erreur si la copie ne peut être prise ou est abîmée : rien n'est alors gardé,
+ * ni effacé.
+ */
+export function backUp({
+	database,
+	illustrations,
+	destination,
+	now = new Date()
+}: BackupPlace & { now?: Date }) {
+	const copies = join(destination, 'base');
+	mkdirSync(copies, { recursive: true });
+	const copy = join(copies, copyName(now));
+	const partial = `${copy}.partielle`;
+	rmSync(partial, { force: true });
+
+	try {
+		vacuumInto(database, partial);
+		checkIntegrity(partial);
+	} catch (e) {
+		rmSync(partial, { force: true });
+		throw e;
+	}
+	renameSync(partial, copy);
+	rotate(copies);
+
+	mirrorIllustrations(illustrations, join(destination, 'illustrations'));
+	return { copy };
+}
+
+/**
+ * Recopie les Illustrations absentes du miroir ou de taille différente. L'application n'en
+ * efface ni n'en réécrit jamais : le miroir n'efface rien non plus.
+ */
+function mirrorIllustrations(illustrations: string, mirror: string) {
+	if (!existsSync(illustrations)) return;
+	cpSync(illustrations, mirror, {
+		recursive: true,
+		filter: (from, to) => {
+			const source = statSync(from);
+			return source.isDirectory() || !existsSync(to) || source.size !== statSync(to).size;
+		}
+	});
+}
+
+/** La copie de la base la plus récente dans `destination`, ou `null` s'il n'y en a pas. */
+export function latestCopy(destination: string) {
+	const copies = join(destination, 'base');
+	if (!existsSync(copies)) return null;
+	const [latest] = listCopies(copies).sort((a, b) => b.date.getTime() - a.date.getTime());
+	return latest ? { file: join(copies, latest.name), date: latest.date } : null;
+}

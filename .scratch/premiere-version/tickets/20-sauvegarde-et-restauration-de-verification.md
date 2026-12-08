@@ -6,9 +6,9 @@ Source : spec, stories 122 (sans le timer), 127 ; module 9 ; ticket wayfinder 11
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Sauvegarde cohérente vérifiée par contrôle d'intégrité ; échec signalé par un code de sortie non nul
-- [ ] Copie des Illustrations
-- [ ] Rotation 7 quotidiennes + 4 hebdomadaires
-- [ ] Le script de restauration démarre sur une copie et permet de se connecter en test
+- [x] Sauvegarde cohérente vérifiée par contrôle d'intégrité ; échec signalé par un code de sortie non nul
+- [x] Copie des Illustrations
+- [x] Rotation 7 quotidiennes + 4 hebdomadaires
+- [x] Le script de restauration démarre sur une copie et permet de se connecter en test

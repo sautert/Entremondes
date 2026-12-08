@@ -18,6 +18,8 @@
 		"test:e2e": "playwright test",
 		"db:generate": "drizzle-kit generate",
 		"db:studio": "drizzle-kit studio",
+		"backup": "node --env-file-if-exists=.env ops/back-up.ts",
+		"restore:check": "node --env-file-if-exists=.env ops/check-restore.ts",
 		"auth:schema": "auth generate --config src/lib/server/auth/cli-config.ts --output src/lib/server/db/auth.schema.ts --yes"
 	},
 	"devDependencies": {
