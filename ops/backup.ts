@@ -106,7 +106,7 @@ export function backUp({
 }
 
 /**
- * La sauvegarde prise par le déploiement de la version `release`, une fois le service
+ * La sauvegarde prise par le déploiement de la livraison `release`, une fois le service
  * arrêté : comme `backUp`, mais rangée dans `avant-deploiement/`, hors rotation, pour
  * qu'une sauvegarde quotidienne du même jour ne l'efface pas. Le retour arrière la restaure.
  */

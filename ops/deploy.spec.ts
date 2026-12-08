@@ -26,7 +26,7 @@ let commit: string;
 let failing: RegExp | undefined;
 
 /**
- * Un faux PC : git clone crée le dossier de la version, `npm run build` y écrit un build
+ * Un faux PC : git clone crée le dossier de la livraison, `npm run build` y écrit un build
  * portant le commit, `systemctl` et la migration ne font que se noter.
  */
 const host: Host = {
@@ -96,7 +96,7 @@ beforeEach(setUp);
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('deploy', () => {
-	it('construit la version dans son propre dossier, la migre, bascule current et redémarre', () => {
+	it('construit la livraison dans son propre dossier, la migre, bascule current et redémarre', () => {
 		const { release } = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30));
 
 		expect(release).toBe('2026-12-08_21-30-00_a1b2c3d');
@@ -121,7 +121,7 @@ describe('deploy', () => {
 		expect(namesIn(database)).toEqual(['Bren', 'Migrée']);
 		expect(existsSync(join(destination, 'base'))).toBe(false);
 	});
-	it("laisse tourner la version en place, sans l'arrêter, quand le build échoue", () => {
+	it("laisse tourner la livraison en place, sans l'arrêter, quand le build échoue", () => {
 		const first = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30)).release;
 		commands = [];
 		failing = /^npm run build/;
@@ -132,7 +132,7 @@ describe('deploy', () => {
 		expect(commands.filter((line) => line.includes('systemctl'))).toEqual([]);
 		expect(existsSync(join(home, 'releases', '2026-12-09_21-30-00_e4f5a6b'))).toBe(false);
 	});
-	it("remet la base d'avant et redémarre la version en place quand une migration échoue", () => {
+	it("remet la base d'avant et redémarre la livraison en place quand une migration échoue", () => {
 		const first = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30)).release;
 		commands = [];
 		failing = /ops\/migrate\.ts/;
@@ -148,7 +148,7 @@ describe('deploy', () => {
 			'sudo systemctl start entremondes'
 		]);
 	});
-	it("redémarre la version en place, sans migrer, quand la sauvegarde d'avant échoue", () => {
+	it("redémarre la livraison en place, sans migrer, quand la sauvegarde d'avant échoue", () => {
 		const first = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30)).release;
 		commands = [];
 		rmSync(illustrations, { recursive: true });
@@ -162,14 +162,14 @@ describe('deploy', () => {
 			'sudo systemctl start entremondes'
 		]);
 	});
-	it("garde l'erreur de la migration quand la version en place ne redémarre pas non plus", () => {
+	it("garde l'erreur de la migration quand la livraison en place ne redémarre pas non plus", () => {
 		deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30));
 		failing = /ops\/migrate\.ts|systemctl start/;
 
 		expect(() => deployCommit('e4f5a6b', new Date(2026, 11, 9, 21, 30))).toThrow(/^node a échoué/);
 	});
 
-	it('ne garde que les trois dernières versions', () => {
+	it('ne garde que les trois dernières livraisons', () => {
 		const releases = ['a1', 'b2', 'c3', 'd4', 'e5'].map(
 			(sha, day) => deployCommit(sha, new Date(2026, 11, day + 1, 21, 30)).release
 		);
@@ -179,7 +179,7 @@ describe('deploy', () => {
 });
 
 describe('rollBack', () => {
-	it("revient à la version précédente sur la base d'avant le déploiement", () => {
+	it("revient à la livraison précédente sur la base d'avant le déploiement", () => {
 		const first = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30)).release;
 		const before = namesIn(database);
 		const second = deployCommit('e4f5a6b', new Date(2026, 11, 9, 21, 30)).release;
@@ -202,7 +202,7 @@ describe('rollBack', () => {
 			'sudo systemctl start entremondes'
 		]);
 	});
-	it("refuse, sans arrêter le service, quand aucune version n'a été remplacée", () => {
+	it("refuse, sans arrêter le service, quand aucune livraison n'a été remplacée", () => {
 		const first = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30)).release;
 		commands = [];
 
@@ -212,7 +212,7 @@ describe('rollBack', () => {
 		expect(commands).toEqual([]);
 	});
 
-	it('remonte une version de plus à chaque retour arrière', () => {
+	it('remonte une livraison de plus à chaque retour arrière', () => {
 		const first = deployCommit('a1b2c3d', new Date(2026, 11, 7, 21, 30)).release;
 		const second = deployCommit('e4f5a6b', new Date(2026, 11, 8, 21, 30)).release;
 		deployCommit('c7d8e9f', new Date(2026, 11, 9, 21, 30));

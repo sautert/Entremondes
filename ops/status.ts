@@ -19,11 +19,11 @@ function serviceLine(host: Host, home: string) {
 			'--property=ActiveState,SubState,ActiveEnterTimestamp'
 		])
 	);
-	const version = `version ${currentRelease(home) ?? 'aucune (jamais déployé)'}`;
+	const release = `livraison ${currentRelease(home) ?? 'aucune (jamais déployé)'}`;
 	if (shown.get('ActiveState') === 'active') {
-		return { ok: true, line: `actif depuis ${shown.get('ActiveEnterTimestamp')}, ${version}` };
+		return { ok: true, line: `actif depuis ${shown.get('ActiveEnterTimestamp')}, ${release}` };
 	}
-	return { ok: false, line: `${shown.get('ActiveState')} (${shown.get('SubState')}), ${version}` };
+	return { ok: false, line: `${shown.get('ActiveState')} (${shown.get('SubState')}), ${release}` };
 }
 
 function tunnelLine(host: Host, port: number) {
@@ -61,7 +61,7 @@ function backupLine(backups: string, now: Date) {
 }
 
 /**
- * L'état d'Entremondes sur le PC : le service et sa version, le tunnel Funnel et la date de
+ * L'état d'Entremondes sur le PC : le service et sa livraison, le tunnel Funnel et la date de
  * la dernière sauvegarde réussie. `healthy` est faux si l'un des trois demande à regarder.
  */
 export function status({

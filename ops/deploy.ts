@@ -28,10 +28,10 @@ export interface Installation {
 
 const service = 'entremondes';
 
-/** Le nombre de versions gardées dans `releases/`, la version servie comprise. */
+/** Le nombre de livraisons gardées dans `releases/`, la livraison servie comprise. */
 export const keptReleases = 3;
 
-/** Efface les versions les plus anciennes au-delà de `keptReleases`, jamais la version servie. */
+/** Efface les livraisons les plus anciennes au-delà de `keptReleases`, jamais la livraison servie. */
 function pruneReleases(home: string) {
 	const served = currentRelease(home);
 	const releases = readdirSync(join(home, 'releases')).sort().reverse();
@@ -42,7 +42,7 @@ function pruneReleases(home: string) {
 }
 
 /**
- * Démarre le service. `reset-failed` d'abord : une version qui plantait au démarrage a pu
+ * Démarre le service. `reset-failed` d'abord : une livraison qui plantait au démarrage a pu
  * épuiser la limite de redémarrages de systemd, qui refuserait sinon de le relancer.
  */
 function start(host: Host) {
@@ -63,7 +63,7 @@ function restartAfter(host: Host, failure: unknown): never {
 	throw failure;
 }
 
-/** Un déploiement réussi : la version mise en place, celle qu'elle remplace et la copie d'avant. */
+/** Un déploiement réussi : la livraison mise en place, celle qu'elle remplace et la copie d'avant. */
 interface Deployment {
 	release: string;
 	previous: string | null;
@@ -84,13 +84,13 @@ function writeHistory(home: string, history: Deployment[]) {
 	renameSync(next, historyFile(home));
 }
 
-/** La version servie par le lien `current`, ou `null` avant le premier déploiement. */
+/** La livraison servie par le lien `current`, ou `null` avant le premier déploiement. */
 export function currentRelease(home: string) {
 	const link = join(home, 'current');
 	return existsSync(link) ? basename(readlinkSync(link)) : null;
 }
 
-/** Le nom d'une version : sa date de déploiement, heure locale, puis son commit. Se trie par date. */
+/** Le nom d'une livraison : sa date de déploiement, heure locale, puis son commit. Se trie par date. */
 const releaseName = (date: Date, commit: string) => `${timestamp(date)}_${commit}`;
 
 /** Fait pointer le lien `current` sur `release` d'un seul coup (renommage d'un nouveau lien). */
@@ -103,12 +103,12 @@ function switchCurrent(home: string, release: string) {
 
 /**
  * Déploie le commit courant du dépôt `source` :
- * 1. build dans `releases/<version>/`, pendant que la version en place tourne encore ;
+ * 1. build dans `releases/<livraison>/`, pendant que la livraison en place tourne encore ;
  * 2. arrêt du service, puis sauvegarde d'avant déploiement (rien ne s'écrit plus après) ;
  * 3. migrations, bascule du lien `current`, redémarrage.
  *
- * Un échec au build laisse tourner la version en place. Un échec après l'arrêt remet la
- * base d'avant et redémarre la version en place.
+ * Un échec au build laisse tourner la livraison en place. Un échec après l'arrêt remet la
+ * base d'avant et redémarre la livraison en place.
  */
 export function deploy({
 	home,
@@ -129,7 +129,7 @@ export function deploy({
 		host.run('npm', ['ci'], dir);
 		host.run('npm', ['run', 'build'], dir);
 	} catch (e) {
-		// Le service n'a pas été touché : il suffit d'effacer la version inachevée.
+		// Le service n'a pas été touché : il suffit d'effacer la livraison inachevée.
 		rmSync(dir, { recursive: true, force: true });
 		throw e;
 	}
@@ -142,8 +142,8 @@ export function deploy({
 		host.run('node', ['--env-file=.env', 'ops/migrate.ts'], dir);
 		switchCurrent(home, release);
 	} catch (e) {
-		// Rien n'a été écrit depuis l'arrêt : la version en place repart sur la base d'avant,
-		// et la version ratée disparaît (elle ne doit pas compter parmi les versions gardées).
+		// Rien n'a été écrit depuis l'arrêt : la livraison en place repart sur la base d'avant,
+		// et la livraison ratée disparaît (elle ne doit pas compter parmi les livraisons gardées).
 		rmSync(dir, { recursive: true, force: true });
 		if (backup) restoreCopy(backup, place.database);
 		restartAfter(host, e);
@@ -155,7 +155,7 @@ export function deploy({
 }
 
 /**
- * Annule le dernier déploiement : remet la version qu'il a remplacée et la base telle
+ * Annule le dernier déploiement : remet la livraison qu'il a remplacée et la base telle
  * qu'elle était juste avant lui. Ce qui a été écrit depuis est perdu.
  */
 export function rollBack({ home, place, host }: Installation) {
@@ -163,7 +163,7 @@ export function rollBack({ home, place, host }: Installation) {
 	const last = history.at(-1);
 	if (!last?.previous) throw new Error('aucun déploiement à annuler.');
 	if (!existsSync(join(home, 'releases', last.previous))) {
-		throw new Error(`la version précédente ${last.previous} n'existe plus.`);
+		throw new Error(`la livraison précédente ${last.previous} n'existe plus.`);
 	}
 	if (!existsSync(last.backup)) throw new Error(`la copie ${last.backup} n'existe plus.`);
 

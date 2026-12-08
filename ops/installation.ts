@@ -2,8 +2,8 @@
 // d'Entremondes sur le PC. Son dossier est ENTREMONDES_HOME (par défaut ~/entremondes) :
 //
 //   shared/.env          la configuration de production (voir .env.example)
-//   releases/<version>/  une version construite par `npm run deploy`
-//   current              lien vers la version servie
+//   releases/<livraison>/  une livraison construite par `npm run deploy`
+//   current              lien vers la livraison servie
 //   deploiements.json    les déploiements réussis, pour `npm run rollback`
 //   systemd/             les unités systemd préparées par `npm run units`
 import { execFileSync } from 'node:child_process';
@@ -32,7 +32,7 @@ export function required(name: string) {
 	return value;
 }
 
-/** Un chemin de la configuration, qui doit être absolu : un chemin relatif suivrait la version. */
+/** Un chemin de la configuration, qui doit être absolu : un chemin relatif suivrait la livraison. */
 function absolute(name: string) {
 	const value = required(name);
 	if (!isAbsolute(value)) fail(`${name} doit être un chemin absolu dans ${sharedEnv} : ${value}`);

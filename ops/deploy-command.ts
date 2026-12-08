@@ -1,5 +1,5 @@
 // La commande de déploiement : `npm run deploy`, lancée depuis le dépôt à déployer, sur le PC.
-// Déploie le commit courant (HEAD) : build dans ENTREMONDES_HOME/releases/<version>/,
+// Déploie le commit courant (HEAD) : build dans ENTREMONDES_HOME/releases/<livraison>/,
 // arrêt du service, sauvegarde d'avant déploiement, migrations, bascule, redémarrage.
 import { execFileSync } from 'node:child_process';
 import { deploy } from './deploy.ts';
@@ -16,7 +16,7 @@ if (changes.trim()) {
 
 try {
 	const { release, backup } = deploy({ ...installation(), source });
-	console.log(`Version ${release} en service.`);
+	console.log(`Livraison ${release} en service.`);
 	console.log(`Sauvegarde d'avant déploiement : ${backup}`);
 	console.log('En cas de problème : npm run rollback');
 } catch (e) {

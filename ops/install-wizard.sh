@@ -232,7 +232,7 @@ pause "Continuer ?"
 # ── 2 ─────────────────────────────────────────────────────────────────────
 stage "Dossiers et configuration"
 mkdir -p "$APP_HOME/shared" "$APP_HOME/data/illustrations"
-say "La configuration de production vit dans $ENV_FILE, hors des versions."
+say "La configuration de production vit dans $ENV_FILE, hors des livraisons."
 write_env DATABASE_URL "$APP_HOME/data/entremondes.db"
 write_env ILLUSTRATIONS_DIR "$APP_HOME/data/illustrations"
 write_env BODY_SIZE_LIMIT "20M"

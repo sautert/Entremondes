@@ -43,12 +43,12 @@ Entremondes tourne sous systemd dans une distribution WSL dédiée et Tailscale 
 joignable (ADR 0003). Tout vit dans `ENTREMONDES_HOME` (par défaut `~/entremondes`) :
 
 ```
-shared/.env          la configuration de production (voir .env.example)
-data/                la base et les Illustrations (chemins absolus dans shared/.env)
-releases/<version>/  les trois dernières versions construites par npm run deploy
-current              lien vers la version servie
-deploiements.json    les déploiements réussis, pour npm run rollback
-systemd/             les unités préparées par npm run units
+shared/.env            la configuration de production (voir .env.example)
+data/                  la base et les Illustrations (chemins absolus dans shared/.env)
+releases/<livraison>/  les trois dernières livraisons construites par npm run deploy
+current                lien vers la livraison servie
+deploiements.json      les déploiements réussis, pour npm run rollback
+systemd/               les unités préparées par npm run units
 ```
 
 L'adresse publique n'est écrite que dans `ORIGIN` (`shared/.env`) et dans l'URL de
@@ -88,24 +88,24 @@ Journaux : `journalctl -u entremondes`, `journalctl -u entremondes-backup`.
 Jamais pendant une séance. Depuis le clone, sur le commit à déployer :
 
 1. build dans `releases/<date>_<commit>/` (`npm ci`, `npm run build`), pendant que la
-   version en place tourne encore : si le build échoue, rien d'autre ne change ;
+   livraison en place tourne encore : si le build échoue, rien d'autre ne change ;
 2. arrêt du service, puis sauvegarde d'avant déploiement dans
    `BACKUP_DIR/avant-deploiement/`, hors rotation : une sauvegarde quotidienne du même jour
    ne l'efface pas. Prise service arrêté, rien ne s'écrit plus après elle ;
 3. migrations Drizzle, bascule du lien `current`, redémarrage.
 
-Si la sauvegarde ou les migrations échouent, la base d'avant est remise et la version en
-place redémarre. Seules les trois dernières versions sont gardées. Les copies d'avant
+Si la sauvegarde ou les migrations échouent, la base d'avant est remise et la livraison en
+place redémarre. Seules les trois dernières livraisons sont gardées. Les copies d'avant
 déploiement ne sont jamais effacées.
 
 ### Revenir en arrière : `npm run rollback`
 
-Remet la version d'avant le dernier déploiement et la base sauvegardée juste avant lui. Ce
+Remet la livraison d'avant le dernier déploiement et la base sauvegardée juste avant lui. Ce
 qui a été écrit depuis le déploiement est perdu. On peut remonter plusieurs déploiements,
-tant que leur version est encore dans `releases/`.
+tant que leur livraison est encore dans `releases/`.
 
 ### L'état : `npm run status`
 
-Affiche l'état du service et sa version, celui du tunnel (Funnel ouvert et menant au port
+Affiche l'état du service et sa livraison, celui du tunnel (Funnel ouvert et menant au port
 d'Entremondes) et la date de la dernière sauvegarde réussie. Code de sortie non nul si l'un
 des trois demande à être regardé (sauvegarde de plus de 48 h comprise).

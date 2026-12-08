@@ -58,11 +58,11 @@ const now = new Date(2026, 11, 8, 22);
 const check = () => status({ home, backups, port: 3000, host, now });
 
 describe('status', () => {
-	it('affiche le service, sa version, le tunnel et la dernière sauvegarde réussie', () => {
+	it('affiche le service, sa livraison, le tunnel et la dernière sauvegarde réussie', () => {
 		const { lines, healthy } = check();
 
 		expect(lines).toEqual([
-			'Service : actif depuis Tue 2026-12-08 21:30:05 CET, version 2026-12-08_21-30-00_a1b2c3d',
+			'Service : actif depuis Tue 2026-12-08 21:30:05 CET, livraison 2026-12-08_21-30-00_a1b2c3d',
 			'Tunnel : ouvert, https://pc.exemple.ts.net vers le port 3000',
 			'Dernière sauvegarde réussie : 08/12/2026 05:00 (il y a 17 h)'
 		]);
@@ -72,7 +72,7 @@ describe('status', () => {
 		service = 'ActiveState=failed\nSubState=failed\nActiveEnterTimestamp=\n';
 
 		expect(check()).toMatchObject({
-			lines: { 0: 'Service : failed (failed), version 2026-12-08_21-30-00_a1b2c3d' },
+			lines: { 0: 'Service : failed (failed), livraison 2026-12-08_21-30-00_a1b2c3d' },
 			healthy: false
 		});
 	});
