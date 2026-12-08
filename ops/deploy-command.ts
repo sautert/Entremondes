@@ -6,7 +6,10 @@ import { deploy } from './deploy.ts';
 import { fail, installation } from './installation.ts';
 
 const source = process.cwd();
-const changes = execFileSync('git', ['status', '--porcelain'], { cwd: source, encoding: 'utf8' });
+const changes = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], {
+	cwd: source,
+	encoding: 'utf8'
+});
 if (changes.trim()) {
 	console.warn('Attention : des changements ne sont pas commités, ils ne seront pas déployés.');
 }
