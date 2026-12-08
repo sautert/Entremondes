@@ -319,7 +319,7 @@ pause
 # ── 6 ─────────────────────────────────────────────────────────────────────
 stage "Droits de déploiement"
 systemctl_path=$(command -v systemctl)
-rule="$USER ALL=(root) NOPASSWD: $systemctl_path stop entremondes, $systemctl_path start entremondes"
+rule="$USER ALL=(root) NOPASSWD: $systemctl_path stop entremondes, $systemctl_path reset-failed entremondes, $systemctl_path start entremondes"
 say "npm run deploy et npm run rollback arrêtent puis relancent le service. Cette règle"
 say "sudo le leur permet sans mot de passe, et rien d'autre :"
 note "    $rule"

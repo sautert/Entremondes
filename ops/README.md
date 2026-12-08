@@ -65,8 +65,9 @@ redirection déclarée chez Discord : passer à Cloudflare Tunnel ne touche pas 
    `~/entremondes-source`).
 4. Depuis le clone : `ops/install-wizard.sh`. Il écrit `shared/.env`, branche Tailscale et
    Funnel, l'application et le webhook Discord, la règle sudo du déploiement, les unités
-   systemd, fait le premier déploiement, donne la tâche Windows qui garde la distribution
-   allumée et vérifie le tout. On peut le relancer : il garde les valeurs déjà saisies.
+   systemd, fait le premier déploiement, donne la tâche Windows qui allume la distribution
+   à l'ouverture de session (pas avant : il faut ouvrir sa session Windows) et la garde
+   allumée, puis vérifie le tout. On peut le relancer : il garde les valeurs déjà saisies.
 
 ### Unités systemd : `npm run units`
 

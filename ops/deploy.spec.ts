@@ -109,6 +109,7 @@ describe('deploy', () => {
 			`npm run build (${dir})`,
 			'sudo systemctl stop entremondes',
 			`node --env-file=.env ops/migrate.ts (${dir})`,
+			'sudo systemctl reset-failed entremondes',
 			'sudo systemctl start entremondes'
 		]);
 	});
@@ -140,8 +141,10 @@ describe('deploy', () => {
 
 		expect(readlinkSync(join(home, 'current'))).toBe(join('releases', first));
 		expect(namesIn(database)).toEqual(['Bren', 'Migrée']);
+		expect(existsSync(join(home, 'releases', '2026-12-09_21-30-00_e4f5a6b'))).toBe(false);
 		expect(commands.filter((line) => line.includes('systemctl'))).toEqual([
 			'sudo systemctl stop entremondes',
+			'sudo systemctl reset-failed entremondes',
 			'sudo systemctl start entremondes'
 		]);
 	});
@@ -155,9 +158,17 @@ describe('deploy', () => {
 		expect(readlinkSync(join(home, 'current'))).toBe(join('releases', first));
 		expect(commands.filter((line) => !line.startsWith('git') && !line.startsWith('npm'))).toEqual([
 			'sudo systemctl stop entremondes',
+			'sudo systemctl reset-failed entremondes',
 			'sudo systemctl start entremondes'
 		]);
 	});
+	it("garde l'erreur de la migration quand la version en place ne redémarre pas non plus", () => {
+		deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30));
+		failing = /ops\/migrate\.ts|systemctl start/;
+
+		expect(() => deployCommit('e4f5a6b', new Date(2026, 11, 9, 21, 30))).toThrow(/^node a échoué/);
+	});
+
 	it('ne garde que les trois dernières versions', () => {
 		const releases = ['a1', 'b2', 'c3', 'd4', 'e5'].map(
 			(sha, day) => deployCommit(sha, new Date(2026, 11, day + 1, 21, 30)).release
@@ -187,6 +198,7 @@ describe('rollBack', () => {
 		expect(namesIn(database)).toEqual(before);
 		expect(commands).toEqual([
 			'sudo systemctl stop entremondes',
+			'sudo systemctl reset-failed entremondes',
 			'sudo systemctl start entremondes'
 		]);
 	});

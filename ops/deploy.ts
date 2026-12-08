@@ -10,7 +10,7 @@ import {
 	writeFileSync
 } from 'node:fs';
 import { basename, join } from 'node:path';
-import { backUpBeforeDeploy, restoreCopy, type BackupPlace } from './backup.ts';
+import { backUpBeforeDeploy, restoreCopy, timestamp, type BackupPlace } from './backup.ts';
 
 /** Ce que le déploiement demande au PC : lancer une commande, qui lève une erreur si elle échoue. */
 export interface Host {
@@ -41,6 +41,28 @@ function pruneReleases(home: string) {
 	}
 }
 
+/**
+ * Démarre le service. `reset-failed` d'abord : une version qui plantait au démarrage a pu
+ * épuiser la limite de redémarrages de systemd, qui refuserait sinon de le relancer.
+ */
+function start(host: Host) {
+	host.run('sudo', ['systemctl', 'reset-failed', service]);
+	host.run('sudo', ['systemctl', 'start', service]);
+}
+
+/** Redémarre le service après l'échec `failure`, puis relance `failure`, sans la masquer. */
+function restartAfter(host: Host, failure: unknown): never {
+	try {
+		start(host);
+	} catch (e) {
+		const why = (error: unknown) => (error instanceof Error ? error.message : String(error));
+		throw new Error(`${why(failure)} ; le redémarrage a échoué aussi : ${why(e)}`, {
+			cause: failure
+		});
+	}
+	throw failure;
+}
+
 /** Un déploiement réussi : la version mise en place, celle qu'elle remplace et la copie d'avant. */
 interface Deployment {
 	release: string;
@@ -68,14 +90,8 @@ export function currentRelease(home: string) {
 	return existsSync(link) ? basename(readlinkSync(link)) : null;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /** Le nom d'une version : sa date de déploiement, heure locale, puis son commit. Se trie par date. */
-function releaseName(date: Date, commit: string) {
-	const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-	const time = `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
-	return `${day}_${time}_${commit}`;
-}
+const releaseName = (date: Date, commit: string) => `${timestamp(date)}_${commit}`;
 
 /** Fait pointer le lien `current` sur `release` d'un seul coup (renommage d'un nouveau lien). */
 function switchCurrent(home: string, release: string) {
@@ -119,20 +135,21 @@ export function deploy({
 	}
 
 	const previous = currentRelease(home);
-	host.run('sudo', ['systemctl', 'stop', service]);
 	let backup: string | undefined;
 	try {
+		host.run('sudo', ['systemctl', 'stop', service]);
 		backup = backUpBeforeDeploy(place, release).copy;
 		host.run('node', ['--env-file=.env', 'ops/migrate.ts'], dir);
 		switchCurrent(home, release);
 	} catch (e) {
-		// Rien n'a été écrit depuis l'arrêt : la version en place repart sur la base d'avant.
+		// Rien n'a été écrit depuis l'arrêt : la version en place repart sur la base d'avant,
+		// et la version ratée disparaît (elle ne doit pas compter parmi les versions gardées).
+		rmSync(dir, { recursive: true, force: true });
 		if (backup) restoreCopy(backup, place.database);
-		host.run('sudo', ['systemctl', 'start', service]);
-		throw e;
+		restartAfter(host, e);
 	}
 	writeHistory(home, [...readHistory(home), { release, previous, backup }]);
-	host.run('sudo', ['systemctl', 'start', service]);
+	start(host);
 	pruneReleases(home);
 	return { release, backup };
 }
@@ -155,8 +172,9 @@ export function rollBack({ home, place, host }: Installation) {
 		restoreCopy(last.backup, place.database);
 		switchCurrent(home, last.previous);
 		writeHistory(home, history.slice(0, -1));
-	} finally {
-		host.run('sudo', ['systemctl', 'start', service]);
+	} catch (e) {
+		restartAfter(host, e);
 	}
+	start(host);
 	return { release: last.previous, abandoned: last.release };
 }

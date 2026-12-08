@@ -23,12 +23,15 @@ export interface BackupPlace {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Le nom d'une copie prise à `date`, heure locale : il se trie comme les dates. */
-function copyName(date: Date) {
+/** `date` en heure locale, sous la forme `AAAA-MM-JJ_HH-MM-SS` : se trie comme les dates. */
+export function timestamp(date: Date) {
 	const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 	const time = `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
-	return `entremondes-${day}_${time}.db`;
+	return `${day}_${time}`;
 }
+
+/** Le nom d'une copie prise à `date`. */
+const copyName = (date: Date) => `entremondes-${timestamp(date)}.db`;
 
 const copyPattern = /^entremondes-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.db$/;
 
