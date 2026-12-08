@@ -1,0 +1,21 @@
+# Entremondes, l'application. Démarre avec la distribution WSL et redémarre après une panne ;
+# si elle retombe 5 fois en 10 minutes, systemd abandonne et l'alerte Discord part.
+[Unit]
+Description=Entremondes
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+OnFailure=entremondes-alert@%n.service
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@HOME@/current
+Environment=NODE_ENV=production
+ExecStart=@NODE@ --env-file=.env build/index.js
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

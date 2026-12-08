@@ -1,6 +1,15 @@
 import Database from 'better-sqlite3';
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+	copyFileSync,
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	statSync
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import { copiesToKeep } from './rotation.ts';
 
 export interface BackupPlace {
@@ -42,7 +51,10 @@ function rotate(copies: string) {
 
 /** Une copie cohérente de la base, prise dans une transaction de lecture. */
 function vacuumInto(database: string, copy: string) {
-	const source = new Database(database, { readonly: true, fileMustExist: true });
+	const source = new Database(database, {
+		readonly: true,
+		fileMustExist: true
+	});
 	try {
 		source.prepare('vacuum into ?').run(copy);
 	} finally {
@@ -84,8 +96,29 @@ export function backUp({
 	now = new Date()
 }: BackupPlace & { now?: Date }) {
 	const copies = join(destination, 'base');
-	mkdirSync(copies, { recursive: true });
 	const copy = join(copies, copyName(now));
+	takeCopy({ database, illustrations, destination }, copy);
+	rotate(copies);
+	return { copy };
+}
+
+/**
+ * La sauvegarde prise par le déploiement de la version `release`, une fois le service
+ * arrêté : comme `backUp`, mais rangée dans `avant-deploiement/`, hors rotation, pour
+ * qu'une sauvegarde quotidienne du même jour ne l'efface pas. Le retour arrière la restaure.
+ */
+export function backUpBeforeDeploy(place: BackupPlace, release: string) {
+	const copy = join(place.destination, 'avant-deploiement', `entremondes-avant-${release}.db`);
+	takeCopy(place, copy);
+	return { copy };
+}
+
+/**
+ * Écrit dans `copy` une copie vérifiée de la base, puis recopie les Illustrations. La copie
+ * n'a son nom définitif qu'une fois tout réussi ; sinon, rien n'est laissé.
+ */
+function takeCopy({ database, illustrations, destination }: BackupPlace, copy: string) {
+	mkdirSync(dirname(copy), { recursive: true });
 	const partial = `${copy}.partielle`;
 	rmSync(partial, { force: true });
 
@@ -98,10 +131,7 @@ export function backUp({
 		rmSync(partial, { force: true });
 		throw e;
 	}
-	// Une copie n'a son nom définitif (et ne compte pour la rotation) qu'une fois tout réussi.
 	renameSync(partial, copy);
-	rotate(copies);
-	return { copy };
 }
 
 /**
@@ -124,4 +154,15 @@ export function latestCopy(destination: string) {
 	if (!existsSync(copies)) return null;
 	const [latest] = listCopies(copies).sort((a, b) => b.date.getTime() - a.date.getTime());
 	return latest ? { file: join(copies, latest.name), date: latest.date } : null;
+}
+
+/**
+ * Remet la copie `copy` à la place de la base `database`, application arrêtée : la copie
+ * est d'abord écrite à côté, puis renommée d'un seul coup, journal WAL de l'ancienne effacé.
+ */
+export function restoreCopy(copy: string, database: string) {
+	const next = `${database}.restauration`;
+	copyFileSync(copy, next);
+	for (const journal of ['-wal', '-shm']) rmSync(`${database}${journal}`, { force: true });
+	renameSync(next, database);
 }

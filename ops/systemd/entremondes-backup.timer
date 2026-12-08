@@ -1,0 +1,11 @@
+# Une sauvegarde par jour. Persistent=true : si le PC était éteint à l'heure dite, elle est
+# rattrapée au démarrage suivant.
+[Unit]
+Description=Sauvegarde quotidienne d'Entremondes
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

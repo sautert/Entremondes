@@ -1,0 +1,162 @@
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	readlinkSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync
+} from 'node:fs';
+import { basename, join } from 'node:path';
+import { backUpBeforeDeploy, restoreCopy, type BackupPlace } from './backup.ts';
+
+/** Ce que le déploiement demande au PC : lancer une commande, qui lève une erreur si elle échoue. */
+export interface Host {
+	/** Lance `command` dans le dossier `cwd` et rend ce qu'elle écrit. */
+	run(command: string, args: string[], cwd?: string): string;
+}
+
+export interface Installation {
+	/** Le dossier d'Entremondes sur le PC : `releases/`, `current`, `shared/.env`. */
+	home: string;
+	/** La base, les Illustrations et le dossier des sauvegardes. */
+	place: BackupPlace;
+	host: Host;
+}
+
+const service = 'entremondes';
+
+/** Le nombre de versions gardées dans `releases/`, la version servie comprise. */
+export const keptReleases = 3;
+
+/** Efface les versions les plus anciennes au-delà de `keptReleases`, jamais la version servie. */
+function pruneReleases(home: string) {
+	const served = currentRelease(home);
+	const releases = readdirSync(join(home, 'releases')).sort().reverse();
+	for (const release of releases.slice(keptReleases)) {
+		if (release !== served)
+			rmSync(join(home, 'releases', release), { recursive: true, force: true });
+	}
+}
+
+/** Un déploiement réussi : la version mise en place, celle qu'elle remplace et la copie d'avant. */
+interface Deployment {
+	release: string;
+	previous: string | null;
+	backup: string;
+}
+
+const historyFile = (home: string) => join(home, 'deploiements.json');
+
+/** Les déploiements réussis, du plus ancien au plus récent. */
+function readHistory(home: string): Deployment[] {
+	const file = historyFile(home);
+	return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+}
+
+function writeHistory(home: string, history: Deployment[]) {
+	const next = `${historyFile(home)}.suivant`;
+	writeFileSync(next, JSON.stringify(history, null, '\t') + '\n');
+	renameSync(next, historyFile(home));
+}
+
+/** La version servie par le lien `current`, ou `null` avant le premier déploiement. */
+export function currentRelease(home: string) {
+	const link = join(home, 'current');
+	return existsSync(link) ? basename(readlinkSync(link)) : null;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Le nom d'une version : sa date de déploiement, heure locale, puis son commit. Se trie par date. */
+function releaseName(date: Date, commit: string) {
+	const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	const time = `${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
+	return `${day}_${time}_${commit}`;
+}
+
+/** Fait pointer le lien `current` sur `release` d'un seul coup (renommage d'un nouveau lien). */
+function switchCurrent(home: string, release: string) {
+	const next = join(home, 'current.suivant');
+	rmSync(next, { force: true });
+	symlinkSync(join('releases', release), next);
+	renameSync(next, join(home, 'current'));
+}
+
+/**
+ * Déploie le commit courant du dépôt `source` :
+ * 1. build dans `releases/<version>/`, pendant que la version en place tourne encore ;
+ * 2. arrêt du service, puis sauvegarde d'avant déploiement (rien ne s'écrit plus après) ;
+ * 3. migrations, bascule du lien `current`, redémarrage.
+ *
+ * Un échec au build laisse tourner la version en place. Un échec après l'arrêt remet la
+ * base d'avant et redémarre la version en place.
+ */
+export function deploy({
+	home,
+	source,
+	place,
+	host,
+	now = new Date()
+}: Installation & { source: string; now?: Date }) {
+	const commit = host.run('git', ['-C', source, 'rev-parse', '--short', 'HEAD']).trim();
+	const release = releaseName(now, commit);
+	const dir = join(home, 'releases', release);
+	mkdirSync(join(home, 'releases'), { recursive: true });
+
+	try {
+		host.run('git', ['clone', '--quiet', source, dir]);
+		host.run('git', ['-C', dir, 'checkout', '--quiet', '--detach', commit]);
+		symlinkSync(join(home, 'shared', '.env'), join(dir, '.env'));
+		host.run('npm', ['ci'], dir);
+		host.run('npm', ['run', 'build'], dir);
+	} catch (e) {
+		// Le service n'a pas été touché : il suffit d'effacer la version inachevée.
+		rmSync(dir, { recursive: true, force: true });
+		throw e;
+	}
+
+	const previous = currentRelease(home);
+	host.run('sudo', ['systemctl', 'stop', service]);
+	let backup: string | undefined;
+	try {
+		backup = backUpBeforeDeploy(place, release).copy;
+		host.run('node', ['--env-file=.env', 'ops/migrate.ts'], dir);
+		switchCurrent(home, release);
+	} catch (e) {
+		// Rien n'a été écrit depuis l'arrêt : la version en place repart sur la base d'avant.
+		if (backup) restoreCopy(backup, place.database);
+		host.run('sudo', ['systemctl', 'start', service]);
+		throw e;
+	}
+	writeHistory(home, [...readHistory(home), { release, previous, backup }]);
+	host.run('sudo', ['systemctl', 'start', service]);
+	pruneReleases(home);
+	return { release, backup };
+}
+
+/**
+ * Annule le dernier déploiement : remet la version qu'il a remplacée et la base telle
+ * qu'elle était juste avant lui. Ce qui a été écrit depuis est perdu.
+ */
+export function rollBack({ home, place, host }: Installation) {
+	const history = readHistory(home);
+	const last = history.at(-1);
+	if (!last?.previous) throw new Error('aucun déploiement à annuler.');
+	if (!existsSync(join(home, 'releases', last.previous))) {
+		throw new Error(`la version précédente ${last.previous} n'existe plus.`);
+	}
+	if (!existsSync(last.backup)) throw new Error(`la copie ${last.backup} n'existe plus.`);
+
+	host.run('sudo', ['systemctl', 'stop', service]);
+	try {
+		restoreCopy(last.backup, place.database);
+		switchCurrent(home, last.previous);
+		writeHistory(home, history.slice(0, -1));
+	} finally {
+		host.run('sudo', ['systemctl', 'start', service]);
+	}
+	return { release: last.previous, abandoned: last.release };
+}

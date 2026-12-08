@@ -8,15 +8,16 @@ Source : spec, stories 121 à 126, 128 ; module 9 ; ADR 0003 ; ticket wayfinder 
 
 **Blocked by:** 03, 20
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Unités systemd du service et du timer de sauvegarde
-- [ ] Commande de déploiement et retour arrière
-- [ ] Commande `status`
-- [ ] Webhook Discord sur échec de sauvegarde ou panne durable
-- [ ] Aucune adresse publique dans le code
-- [ ] Étapes manuelles d'installation décrites (ou assistant fourni)
+- [x] Unités systemd du service et du timer de sauvegarde
+- [x] Commande de déploiement et retour arrière
+- [x] Commande `status`
+- [x] Webhook Discord sur échec de sauvegarde ou panne durable
+- [x] Aucune adresse publique dans le code
+- [x] Étapes manuelles d'installation décrites (ou assistant fourni)
 
 ## Comments
 
 - Revue du ticket 20 : `npm run backup` range ses copies dans `BACKUP_DIR/base/` et la rotation ne garde que la dernière copie de chaque jour. Une sauvegarde rattrapée par le timer après un déploiement, le même jour, effacerait donc la copie d'avant déploiement (et celle qui reste serait déjà migrée). La copie d'avant déploiement doit être rangée à part, hors rotation. `latestCopy(BACKUP_DIR)` (ops/backup.ts) donne la date de la dernière sauvegarde réussie pour `status` ; `npm run backup` rend un code non nul en cas d'échec, pour le webhook.
+- Implémentation : le déploiement construit d'abord (service encore en marche), puis arrête le service avant la sauvegarde d'avant déploiement, et non avant le build comme dans l'ordre du ticket : rien ne s'écrit entre la sauvegarde et les migrations, et un build raté ne coupe pas le service. Les copies d'avant déploiement vont dans `BACKUP_DIR/avant-deploiement/`, hors rotation. Non vérifié sur le vrai PC : unités systemd (pas de systemd ici), sortie réelle de `tailscale funnel status`, tâche Windows de l'assistant.

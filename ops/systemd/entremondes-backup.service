@@ -1,0 +1,10 @@
+# La sauvegarde quotidienne (npm run backup), lancée par entremondes-backup.timer.
+[Unit]
+Description=Sauvegarde d'Entremondes
+OnFailure=entremondes-alert@%n.service
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@HOME@/current
+ExecStart=@NODE@ --env-file=.env ops/backup-command.ts

@@ -20,6 +20,10 @@
 		"db:studio": "drizzle-kit studio",
 		"backup": "node --env-file-if-exists=.env ops/backup-command.ts",
 		"restore:check": "node --env-file-if-exists=.env ops/restore-check.ts",
+		"deploy": "node ops/deploy-command.ts",
+		"rollback": "node ops/rollback-command.ts",
+		"status": "node ops/status-command.ts",
+		"units": "node ops/units-command.ts",
 		"auth:schema": "auth generate --config src/lib/server/auth/cli-config.ts --output src/lib/server/db/auth.schema.ts --yes"
 	},
 	"devDependencies": {

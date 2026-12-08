@@ -36,3 +36,75 @@ s'arrête là ; sinon il laisse l'application ouverte jusqu'à Ctrl-C. Il utilis
 `npm run build` pour vérifier le code actuel.
 
 À faire à la mise en service, puis tous les trois mois.
+
+## Sur le PC
+
+Entremondes tourne sous systemd dans une distribution WSL dédiée et Tailscale Funnel le rend
+joignable (ADR 0003). Tout vit dans `ENTREMONDES_HOME` (par défaut `~/entremondes`) :
+
+```
+shared/.env          la configuration de production (voir .env.example)
+data/                la base et les Illustrations (chemins absolus dans shared/.env)
+releases/<version>/  les trois dernières versions construites par npm run deploy
+current              lien vers la version servie
+deploiements.json    les déploiements réussis, pour npm run rollback
+systemd/             les unités préparées par npm run units
+```
+
+L'adresse publique n'est écrite que dans `ORIGIN` (`shared/.env`) et dans l'URL de
+redirection déclarée chez Discord : passer à Cloudflare Tunnel ne touche pas au code.
+
+### Installation
+
+À la main, une fois, puis l'assistant fait le reste :
+
+1. Dans PowerShell, créer la distribution : `wsl --install -d Ubuntu --name Entremondes`.
+2. Dans la distribution, activer systemd : `[boot]` puis `systemd=true` dans
+   `/etc/wsl.conf`, puis `wsl --terminate Entremondes` depuis PowerShell et rouvrir.
+3. Installer git et Node 24 ou plus, puis cloner le dépôt (par exemple dans
+   `~/entremondes-source`).
+4. Depuis le clone : `ops/install-wizard.sh`. Il écrit `shared/.env`, branche Tailscale et
+   Funnel, l'application et le webhook Discord, la règle sudo du déploiement, les unités
+   systemd, fait le premier déploiement, donne la tâche Windows qui garde la distribution
+   allumée et vérifie le tout. On peut le relancer : il garde les valeurs déjà saisies.
+
+### Unités systemd : `npm run units`
+
+Remplit les modèles de `ops/systemd/` et les écrit dans `ENTREMONDES_HOME/systemd/`, à
+copier dans `/etc/systemd/system/` :
+
+- `entremondes.service` : démarre avec la distribution et redémarre après une panne
+  (`Restart=on-failure`). S'il retombe 5 fois en 10 minutes, systemd abandonne.
+- `entremondes-backup.timer` : `npm run backup` chaque jour à 5 h ; `Persistent=true` la
+  rattrape au démarrage si le PC était éteint.
+- `entremondes-alert@.service` : l'alerte Discord (`DISCORD_WEBHOOK_URL`, un salon privé),
+  lancée quand la sauvegarde échoue ou que le service est abandonné.
+
+Journaux : `journalctl -u entremondes`, `journalctl -u entremondes-backup`.
+
+### Déployer : `npm run deploy`
+
+Jamais pendant une séance. Depuis le clone, sur le commit à déployer :
+
+1. build dans `releases/<date>_<commit>/` (`npm ci`, `npm run build`), pendant que la
+   version en place tourne encore : si le build échoue, rien d'autre ne change ;
+2. arrêt du service, puis sauvegarde d'avant déploiement dans
+   `BACKUP_DIR/avant-deploiement/`, hors rotation : une sauvegarde quotidienne du même jour
+   ne l'efface pas. Prise service arrêté, rien ne s'écrit plus après elle ;
+3. migrations Drizzle, bascule du lien `current`, redémarrage.
+
+Si la sauvegarde ou les migrations échouent, la base d'avant est remise et la version en
+place redémarre. Seules les trois dernières versions sont gardées. Les copies d'avant
+déploiement ne sont jamais effacées.
+
+### Revenir en arrière : `npm run rollback`
+
+Remet la version d'avant le dernier déploiement et la base sauvegardée juste avant lui. Ce
+qui a été écrit depuis le déploiement est perdu. On peut remonter plusieurs déploiements,
+tant que leur version est encore dans `releases/`.
+
+### L'état : `npm run status`
+
+Affiche l'état du service et sa version, celui du tunnel (Funnel ouvert et menant au port
+d'Entremondes) et la date de la dernière sauvegarde réussie. Code de sortie non nul si l'un
+des trois demande à être regardé (sauvegarde de plus de 48 h comprise).
