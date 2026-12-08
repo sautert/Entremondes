@@ -24,7 +24,13 @@ défaut la plus récente de `BACKUP_DIR`, avec la connexion de test. La sauvegar
 touchée : le script travaille sur une copie dans un dossier temporaire, effacé à l'arrêt.
 
 Il affiche ce que contient la copie (Mondes, Membres, Fiches…), signale les Illustrations
-citées mais absentes du miroir, puis se connecte lui-même en test. Avec `--check`, il
+citées mais absentes du miroir, puis se connecte lui-même en test.
+
+Dans la copie de travail seulement, les personnes fictives de la connexion de test prêtent
+leur nom aux vrais comptes : Camille au compte MJ du plus de Mondes, puis Léa, Tom et Sam
+aux suivants. Le script affiche qui est qui (« Camille → MJ « Folar » dans … ») : se
+connecter en test sous ce nom ouvre la session de ce compte, qui voit ses Mondes tels
+qu'ils ont été sauvegardés. Le script vérifie lui-même que l'accueil les liste. Avec `--check`, il
 s'arrête là ; sinon il laisse l'application ouverte jusqu'à Ctrl-C. Il utilise le build de
 `build/` tel quel (sa date s'affiche), construit seulement s'il manque : refaire
 `npm run build` pour vérifier le code actuel.
