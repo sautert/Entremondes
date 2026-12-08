@@ -41,7 +41,7 @@ const host: Host = {
 		}
 		if (command === 'node' && args.includes('ops/migrate.ts')) {
 			const db = new Database(database);
-			db.exec("insert into fiche values ('Migrée')");
+			db.exec("create table if not exists fiche (nom text); insert into fiche values ('Migrée')");
 			db.close();
 		}
 		// Une commande qui échoue a pu faire une partie de son travail.
@@ -117,9 +117,28 @@ describe('deploy', () => {
 		const { release, backup } = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30));
 
 		expect(backup).toBe(join(destination, 'avant-deploiement', `entremondes-avant-${release}.db`));
-		expect(namesIn(backup)).toEqual(['Bren']);
+		expect(namesIn(backup!)).toEqual(['Bren']);
 		expect(namesIn(database)).toEqual(['Bren', 'Migrée']);
 		expect(existsSync(join(destination, 'base'))).toBe(false);
+	});
+	it("crée la base au premier déploiement, sans sauvegarde d'avant puisqu'il n'y a rien à sauver", () => {
+		rmSync(database);
+
+		const { release, backup } = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30));
+
+		expect(backup).toBeNull();
+		expect(namesIn(database)).toEqual(['Migrée']);
+		expect(readlinkSync(join(home, 'current'))).toBe(join('releases', release));
+		expect(existsSync(join(destination, 'avant-deploiement'))).toBe(false);
+	});
+	it('ne laisse pas de base à moitié migrée quand le premier déploiement échoue', () => {
+		rmSync(database);
+		failing = /ops\/migrate\.ts/;
+
+		expect(() => deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30))).toThrow(/^node a échoué/);
+
+		expect(readdirSync(join(home, 'data'))).toEqual(['illustrations']);
+		expect(existsSync(join(home, 'current'))).toBe(false);
 	});
 	it("laisse tourner la livraison en place, sans l'arrêter, quand le build échoue", () => {
 		const first = deployCommit('a1b2c3d', new Date(2026, 11, 8, 21, 30)).release;

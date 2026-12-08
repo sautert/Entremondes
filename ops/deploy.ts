@@ -63,11 +63,14 @@ function restartAfter(host: Host, failure: unknown): never {
 	throw failure;
 }
 
-/** Un déploiement réussi : la livraison mise en place, celle qu'elle remplace et la copie d'avant. */
+/**
+ * Un déploiement réussi : la livraison mise en place, celle qu'elle remplace et la copie
+ * d'avant (`null` au premier déploiement, qui crée la base).
+ */
 interface Deployment {
 	release: string;
 	previous: string | null;
-	backup: string;
+	backup: string | null;
 }
 
 const historyFile = (home: string) => join(home, 'deploiements.json');
@@ -90,6 +93,11 @@ export function currentRelease(home: string) {
 	return existsSync(link) ? basename(readlinkSync(link)) : null;
 }
 
+/** Efface la base `database` et son journal WAL. */
+function removeDatabase(database: string) {
+	for (const file of ['', '-wal', '-shm']) rmSync(`${database}${file}`, { force: true });
+}
+
 /** Le nom d'une livraison : sa date de déploiement, heure locale, puis son commit. Se trie par date. */
 const releaseName = (date: Date, commit: string) => `${timestamp(date)}_${commit}`;
 
@@ -109,6 +117,9 @@ function switchCurrent(home: string, release: string) {
  *
  * Un échec au build laisse tourner la livraison en place. Un échec après l'arrêt remet la
  * base d'avant et redémarre la livraison en place.
+ *
+ * Au premier déploiement, la base n'existe pas encore : les migrations la créent, et il n'y
+ * a pas de sauvegarde d'avant. Un échec efface alors la base à moitié créée.
  */
 export function deploy({
 	home,
@@ -135,10 +146,11 @@ export function deploy({
 	}
 
 	const previous = currentRelease(home);
-	let backup: string | undefined;
+	const fresh = !existsSync(place.database);
+	let backup: string | null = null;
 	try {
 		host.run('sudo', ['systemctl', 'stop', service]);
-		backup = backUpBeforeDeploy(place, release).copy;
+		if (!fresh) backup = backUpBeforeDeploy(place, release).copy;
 		host.run('node', ['--env-file=.env', 'ops/migrate.ts'], dir);
 		switchCurrent(home, release);
 	} catch (e) {
@@ -146,6 +158,7 @@ export function deploy({
 		// et la livraison ratée disparaît (elle ne doit pas compter parmi les livraisons gardées).
 		rmSync(dir, { recursive: true, force: true });
 		if (backup) restoreCopy(backup, place.database);
+		if (fresh) removeDatabase(place.database);
 		restartAfter(host, e);
 	}
 	writeHistory(home, [...readHistory(home), { release, previous, backup }]);
@@ -165,7 +178,7 @@ export function rollBack({ home, place, host }: Installation) {
 	if (!existsSync(join(home, 'releases', last.previous))) {
 		throw new Error(`la livraison précédente ${last.previous} n'existe plus.`);
 	}
-	if (!existsSync(last.backup)) throw new Error(`la copie ${last.backup} n'existe plus.`);
+	if (!last.backup || !existsSync(last.backup)) throw new Error(`la copie ${last.backup} n'existe plus.`);
 
 	host.run('sudo', ['systemctl', 'stop', service]);
 	try {

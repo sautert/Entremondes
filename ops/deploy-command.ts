@@ -17,8 +17,12 @@ if (changes.trim()) {
 try {
 	const { release, backup } = deploy({ ...installation(), source });
 	console.log(`Livraison ${release} en service.`);
-	console.log(`Sauvegarde d'avant déploiement : ${backup}`);
-	console.log('En cas de problème : npm run rollback');
+	if (backup) {
+		console.log(`Sauvegarde d'avant déploiement : ${backup}`);
+		console.log('En cas de problème : npm run rollback');
+	} else {
+		console.log("Premier déploiement : base créée, pas de sauvegarde d'avant.");
+	}
 } catch (e) {
 	fail(`Déploiement échoué : ${e instanceof Error ? e.message : e}`);
 }
