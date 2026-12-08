@@ -8,9 +8,9 @@
 // Le script se connecte lui-même en test. Avec `--check`, il s'arrête là (code de sortie
 // non nul en cas d'échec) ; sinon il laisse l'application ouverte jusqu'à Ctrl-C.
 import Database from 'better-sqlite3';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { latestCopy } from './backup.ts';
@@ -42,24 +42,43 @@ if (!existsSync(copy)) fail(`${copy} n'existe pas.`);
 const mirror = join(dirname(copy), '..', 'illustrations');
 
 const work = mkdtempSync(join(tmpdir(), 'entremondes-restauration-'));
+// À toute sortie, échec ou exception compris : arrêter l'application et effacer la copie de travail.
+let app: ChildProcess | undefined;
+process.on('exit', () => {
+	if (app && app.exitCode === null && app.signalCode === null) app.kill();
+	rmSync(work, { recursive: true, force: true });
+});
+process.on('SIGINT', () => process.exit(0));
+process.on('SIGTERM', () => process.exit(0));
+
 const database = join(work, 'entremondes.db');
 const illustrations = join(work, 'illustrations');
 copyFileSync(copy, database);
 if (existsSync(mirror)) cpSync(mirror, illustrations, { recursive: true });
 else console.warn(`Pas de miroir des Illustrations à côté de la copie (${mirror}).`);
 
-/** Ce que contient la copie, lu avant que l'application ne la migre. */
+/**
+ * Ce que contient la copie, lu avant que l'application ne la migre : une copie d'avant une
+ * migration peut ne pas encore avoir toutes les tables, comptées alors à zéro.
+ */
 function inventory() {
 	const db = new Database(database, { readonly: true });
 	try {
+		const tables = new Set(
+			db.prepare("select name from sqlite_master where type = 'table'").pluck().all()
+		);
 		const count = (table: string) =>
-			db.prepare(`select count(*) from "${table}"`).pluck().get() as number;
-		const files = db
-			.prepare(
-				'select distinct illustration_file from entry_revision where illustration_file is not null'
-			)
-			.pluck()
-			.all() as string[];
+			tables.has(table)
+				? (db.prepare(`select count(*) from "${table}"`).pluck().get() as number)
+				: 0;
+		const files = tables.has('entry_revision')
+			? (db
+					.prepare(
+						'select distinct illustration_file from entry_revision where illustration_file is not null'
+					)
+					.pluck()
+					.all() as string[])
+			: [];
 		return {
 			counts: {
 				Mondes: count('world'),
@@ -89,8 +108,17 @@ if (!existsSync('build/index.js')) {
 	if (spawnSync('npm', ['run', 'build'], { stdio: 'inherit' }).status !== 0)
 		fail('le build a échoué.');
 }
+// Le build de `build/` sert tel quel : le refaire (npm run build) pour vérifier le code actuel.
+console.log(`Build : build/, du ${statSync('build/index.js').mtime.toLocaleString('fr-FR')}`);
 
-const app = spawn(process.execPath, ['build'], {
+// Un autre serveur sur le port serait vérifié à la place de la copie.
+const portTaken = await fetch(origin).then(
+	() => true,
+	() => false
+);
+if (portTaken) fail(`le port ${port} est déjà occupé.`);
+
+app = spawn(process.execPath, ['build'], {
 	stdio: ['ignore', 'inherit', 'inherit'],
 	env: {
 		...process.env,
@@ -106,16 +134,13 @@ const app = spawn(process.execPath, ['build'], {
 		DISCORD_CLIENT_SECRET: ''
 	}
 });
+/** L'application a répondu : un arrêt ensuite n'est plus un échec de démarrage. */
+let started = false;
 let appExited = false;
-app.on('exit', () => (appExited = true));
-
-function stop(code: number) {
-	if (!appExited) app.kill();
-	rmSync(work, { recursive: true, force: true });
-	process.exit(code);
-}
-process.on('SIGINT', () => stop(0));
-process.on('SIGTERM', () => stop(0));
+app.on('exit', () => {
+	appExited = true;
+	if (started) fail("l'application s'est arrêtée.");
+});
 
 /** Attend que l'application réponde, ou qu'elle s'arrête d'elle-même. */
 async function waitForApp() {
@@ -159,9 +184,9 @@ try {
 	await waitForApp();
 	await signInAsTestPersona();
 } catch (e) {
-	console.error(`Restauration échouée : ${e instanceof Error ? e.message : e}`);
-	stop(1);
+	fail(e instanceof Error ? e.message : String(e));
 }
+started = true;
 
 console.log(
 	`L'application démarre sur ${basename(copy)} et la connexion de test ouvre une session.`
@@ -171,7 +196,7 @@ else
 	console.error(
 		`Illustrations citées mais absentes du miroir (${missing.length}) : ${missing.join(', ')}`
 	);
-if (checkOnly) stop(missing.length > 0 ? 1 : 0);
+if (checkOnly) process.exit(missing.length > 0 ? 1 : 0);
 console.log(
 	`Ouvrir ${origin}/connexion et se connecter en test. Ctrl-C pour arrêter et tout effacer.`
 );

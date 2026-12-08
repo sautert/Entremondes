@@ -16,3 +16,7 @@ Source : spec, stories 121 à 126, 128 ; module 9 ; ADR 0003 ; ticket wayfinder 
 - [ ] Webhook Discord sur échec de sauvegarde ou panne durable
 - [ ] Aucune adresse publique dans le code
 - [ ] Étapes manuelles d'installation décrites (ou assistant fourni)
+
+## Comments
+
+- Revue du ticket 20 : `npm run backup` range ses copies dans `BACKUP_DIR/base/` et la rotation ne garde que la dernière copie de chaque jour. Une sauvegarde rattrapée par le timer après un déploiement, le même jour, effacerait donc la copie d'avant déploiement (et celle qui reste serait déjà migrée). La copie d'avant déploiement doit être rangée à part, hors rotation. `latestCopy(BACKUP_DIR)` (ops/backup.ts) donne la date de la dernière sauvegarde réussie pour `status` ; `npm run backup` rend un code non nul en cas d'échec, pour le webhook.

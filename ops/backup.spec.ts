@@ -93,6 +93,24 @@ describe('backUp', () => {
 		]);
 	});
 
+	it("échoue sans laisser de copie ni effacer les anciennes quand le dossier des Illustrations n'existe pas", () => {
+		const copies = join(destination, 'base');
+		mkdirSync(copies, { recursive: true });
+		const earlier = [1, 2, 3, 4, 5, 6, 7].map((day) => `entremondes-2026-12-0${day}_03-00-00.db`);
+		for (const name of earlier) writeFileSync(join(copies, name), '');
+
+		expect(() =>
+			backUp({
+				database,
+				illustrations: join(root, 'mal-configuré'),
+				destination,
+				now: new Date(2026, 11, 8, 3)
+			})
+		).toThrow();
+
+		expect(readdirSync(copies).sort()).toEqual(earlier);
+	});
+
 	it('échoue sans laisser de copie ni effacer les anciennes quand la base est abîmée', () => {
 		const copies = join(destination, 'base');
 		mkdirSync(copies, { recursive: true });

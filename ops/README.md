@@ -14,7 +14,8 @@ Copie la base (`DATABASE_URL`) et le dossier des Illustrations (`ILLUSTRATIONS_D
   dernières semaines (du lundi au dimanche) qui en ont une. Les autres sont effacées.
 - `illustrations/` : le dossier des Illustrations en miroir. Rien n'y est effacé.
 
-En cas d'échec, rien n'est gardé ni effacé, et le code de sortie est non nul.
+En cas d'échec (base abîmée, dossier des Illustrations introuvable…), aucune copie de la
+base n'est gardée ni effacée, et le code de sortie est non nul.
 
 ## Vérifier une restauration : `npm run restore:check -- [copie] [--check]`
 
@@ -25,6 +26,7 @@ touchée : le script travaille sur une copie dans un dossier temporaire, effacé
 Il affiche ce que contient la copie (Mondes, Membres, Fiches…), signale les Illustrations
 citées mais absentes du miroir, puis se connecte lui-même en test. Avec `--check`, il
 s'arrête là ; sinon il laisse l'application ouverte jusqu'à Ctrl-C. Il utilise le build de
-`build/`, construit au besoin.
+`build/` tel quel (sa date s'affiche), construit seulement s'il manque : refaire
+`npm run build` pour vérifier le code actuel.
 
 À faire à la mise en service, puis tous les trois mois.

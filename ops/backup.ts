@@ -69,11 +69,13 @@ function checkIntegrity(file: string) {
 /**
  * Sauvegarde la base et les Illustrations dans `destination` :
  * - `base/` : une copie cohérente de la base par `VACUUM INTO`, même pendant que
- *   l'application écrit, vérifiée par `PRAGMA integrity_check`. On garde 7 copies quotidiennes et 4 hebdomadaires (voir `copiesToKeep`) ;
+ *   l'application écrit, vérifiée par `PRAGMA integrity_check`. On garde 7 copies
+ *   quotidiennes et 4 hebdomadaires (voir `copiesToKeep`) ;
  * - `illustrations/` : le dossier des Illustrations en miroir.
  *
- * Lève une erreur si la copie ne peut être prise ou est abîmée : rien n'est alors gardé,
- * ni effacé.
+ * Lève une erreur si la copie ne peut être prise ou est abîmée, ou si les Illustrations
+ * ne peuvent être recopiées (dossier introuvable compris) : aucune copie de la base n'est
+ * alors gardée, ni effacée.
  */
 export function backUp({
 	database,
@@ -90,14 +92,15 @@ export function backUp({
 	try {
 		vacuumInto(database, partial);
 		checkIntegrity(partial);
+		// Les Illustrations après la base : celles qu'elle cite sont toutes déjà écrites.
+		mirrorIllustrations(illustrations, join(destination, 'illustrations'));
 	} catch (e) {
 		rmSync(partial, { force: true });
 		throw e;
 	}
+	// Une copie n'a son nom définitif (et ne compte pour la rotation) qu'une fois tout réussi.
 	renameSync(partial, copy);
 	rotate(copies);
-
-	mirrorIllustrations(illustrations, join(destination, 'illustrations'));
 	return { copy };
 }
 
@@ -106,7 +109,6 @@ export function backUp({
  * efface ni n'en réécrit jamais : le miroir n'efface rien non plus.
  */
 function mirrorIllustrations(illustrations: string, mirror: string) {
-	if (!existsSync(illustrations)) return;
 	cpSync(illustrations, mirror, {
 		recursive: true,
 		filter: (from, to) => {

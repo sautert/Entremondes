@@ -1,4 +1,4 @@
-/** Le nombre de jours, puis de semaines, dont on garde une copie. */
+/** Le nombre de jours dont on garde une copie, puis de semaines. */
 export const dailyCopies = 7;
 export const weeklyCopies = 4;
 
