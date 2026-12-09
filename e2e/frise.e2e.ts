@@ -138,6 +138,12 @@ test('l’ordre manuel : monter et descendre un fait parmi ceux de son rang, sur
 	await page.getByRole('button', { name: 'Monter « Le traité »' }).click();
 	await expect(facts).toHaveText([/La fondation/, /Le traité/, /La révolte/]);
 
+	// Un filtre de période peut cacher un voisin de même rang : pas de flèches tant qu'il est actif.
+	await page.goto(`${worldUrl}/frise?de=300`);
+	await expect(facts).toHaveText([/Le traité/, /La révolte/]);
+	await expect(page.getByRole('button', { name: /^Monter|^Descendre/ })).toHaveCount(0);
+	await expect(page.getByText('Pour changer l’ordre des faits, affiche toute la Frise.')).toBeVisible();
+
 	// Sur téléphone, on consulte seulement.
 	await page.setViewportSize(phone);
 	await page.goto(`${worldUrl}/frise`);

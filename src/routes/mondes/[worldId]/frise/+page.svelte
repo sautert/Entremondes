@@ -16,7 +16,7 @@
 	);
 	/** Les lignes sous leurs repères de siècle ; seuls les siècles qui en ont un figurent. */
 	const sections = $derived(
-		byCentury(rows, (row) => ('currentDate' in row ? row.currentDate.year : row.dating.start.year))
+		byCentury(rows, (row) => (row.kind === 'today' ? row.bound.year : row.fact.dating.start.year))
 	);
 
 	/** Les réglages tels qu'affichés : ce qui vient d'être refusé, sinon ceux du Monde. */
@@ -31,10 +31,16 @@
 		}
 	);
 
-	/** Deux faits voisins au même rang : l'ordre manuel peut les échanger. La Date en cours n'en sépare jamais. */
+	/**
+	 * Deux faits voisins au même rang : l'ordre manuel peut les échanger. La Date en cours n'en
+	 * sépare jamais. Sous un filtre de période, un voisin de même rang peut être caché : pas de flèches.
+	 */
 	type Row = (typeof rows)[number];
 	const sameRank = (a: Row | undefined, b: Row | undefined) =>
-		!!a && !!b && 'dating' in a && 'dating' in b && compareBounds(a.dating.start, b.dating.start) === 0;
+		!filtered &&
+		a?.kind === 'fact' &&
+		b?.kind === 'fact' &&
+		compareBounds(a.fact.dating.start, b.fact.dating.start) === 0;
 
 	// Le filtre de période. Sans JavaScript, le formulaire GET suffit (un champ vide est ignoré) ;
 	// avec, un champ vide n'entre pas dans l'adresse.
@@ -125,6 +131,9 @@
 		<button type="submit">Filtrer</button>
 		{#if filtered}<a href="{base}/frise">Toute la Frise</a>{/if}
 	</form>
+	{#if filtered && sections.length}
+		<p class="hint desktop-only">Pour changer l’ordre des faits, affiche toute la Frise.</p>
+	{/if}
 
 	{#if sections.length}
 		<nav class="centuries" aria-label="Siècles">
@@ -137,15 +146,16 @@
 			<section aria-labelledby={century.anchor}>
 				<h2 id={century.anchor}>{centuryLabel(century, eras)}</h2>
 				<ol>
-					{#each rows as row, i ('currentDate' in row ? 'aujourd-hui' : row.id)}
-						{#if 'currentDate' in row}
-							<li class="today">Aujourd’hui · {formatBound(row.currentDate, eras)}</li>
+					{#each rows as row, i (row.kind === 'today' ? 'aujourd-hui' : row.fact.id)}
+						{#if row.kind === 'today'}
+							<li class="today">Aujourd’hui · {formatBound(row.bound, eras)}</li>
 						{:else}
-							<li id={factAnchor(row.id)}>
-								<span class="date">{formatDating(row.dating, eras)}</span>
-								<a href="{base}/fiches/{row.id}">{row.name}</a>
-								<span class="kind">{row.kind.name}</span>
-								{@render reorder(row, sameRank(rows[i - 1], row), sameRank(row, rows[i + 1]))}
+							{@const fact = row.fact}
+							<li id={factAnchor(fact.id)}>
+								<span class="date">{formatDating(fact.dating, eras)}</span>
+								<a href="{base}/fiches/{fact.id}">{fact.name}</a>
+								<span class="kind">{fact.kind.name}</span>
+								{@render reorder(fact, sameRank(rows[i - 1], row), sameRank(row, rows[i + 1]))}
 							</li>
 						{/if}
 					{/each}

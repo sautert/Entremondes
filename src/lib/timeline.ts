@@ -65,24 +65,23 @@ export function periodFilter(params: URLSearchParams): PeriodFilter {
 	return { from: year('de'), to: year('a') };
 }
 
-/** La ligne « Aujourd'hui » de la Frise : la Date en cours du Monde. */
-export interface CurrentDateRow {
-	currentDate: DatingBound;
-}
+/** Une ligne de la Frise : un fait, ou la ligne « Aujourd'hui » de la Date en cours du Monde. */
+export type TimelineRow<Fact> = { kind: 'fact'; fact: Fact } | { kind: 'today'; bound: DatingBound };
 
 /**
- * Insère la Date en cours (si elle est réglée) parmi des faits déjà triés, à son rang :
- * après les faits du même rang, avant ceux qui viennent après.
+ * Les lignes de la Frise : des faits déjà triés, et la Date en cours (si elle est réglée) à
+ * son rang, après les faits du même rang, avant ceux qui viennent après.
  */
 export function withCurrentDate<Fact>(
 	facts: Fact[],
 	startOf: (fact: Fact) => DatingBound,
 	currentDate: DatingBound | null
-): (Fact | CurrentDateRow)[] {
-	if (!currentDate) return facts;
+): TimelineRow<Fact>[] {
+	const rows = facts.map((fact): TimelineRow<Fact> => ({ kind: 'fact', fact }));
+	if (!currentDate) return rows;
 	const after = facts.findIndex((fact) => compareBounds(startOf(fact), currentDate) > 0);
 	const at = after === -1 ? facts.length : after;
-	return [...facts.slice(0, at), { currentDate }, ...facts.slice(at)];
+	return [...rows.slice(0, at), { kind: 'today', bound: currentDate }, ...rows.slice(at)];
 }
 
 /** La Date en cours si la période filtrée la contient (comme un instant), sinon `null`. */

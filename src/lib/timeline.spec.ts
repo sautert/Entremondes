@@ -132,8 +132,8 @@ describe('la Date en cours sur la Frise', () => {
 		{ name: 'La bataille', start: at(612, 5, 12) },
 		{ name: 'La comète', start: at(700) }
 	];
-	const lines = (rows: ({ name: string } | { currentDate: unknown })[]) =>
-		rows.map((r) => ('currentDate' in r ? 'Aujourd’hui' : r.name));
+	const lines = (rows: ({ kind: 'fact'; fact: { name: string } } | { kind: 'today' })[]) =>
+		rows.map((r) => (r.kind === 'today' ? 'Aujourd’hui' : r.fact.name));
 
 	it('se range à son rang, après les faits du même rang', () => {
 		const rows = withCurrentDate(facts, (f) => f.start, at(612, 5, 12));
@@ -146,7 +146,8 @@ describe('la Date en cours sur la Frise', () => {
 			'Aujourd’hui',
 			'La comète'
 		]);
-		expect(rows[4]).toEqual({ currentDate: at(612, 5, 12) });
+		expect(rows[4]).toEqual({ kind: 'today', bound: at(612, 5, 12) });
+		expect(rows[3]).toEqual({ kind: 'fact', fact: facts[3] });
 	});
 
 	it('une année seule vient en tête de son année, avant ses mois', () => {
