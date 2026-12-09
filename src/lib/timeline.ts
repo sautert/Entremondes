@@ -1,5 +1,6 @@
-// La page Frise (spec Frise) : ses repères de siècle et ses ancres. Pur.
-import { formatBound, type Dating } from './dating.ts';
+// La page Frise (spec Frise) : ses repères de siècle, ses ancres, la ligne de la Date en cours
+// et le filtre de période. Pur.
+import { compareBounds, formatBound, noEraLabels, type Dating, type DatingBound, type EraLabels } from './dating.ts';
 
 /** Un siècle de la Frise : les années de `start` à `end`, et l'ancre de son repère. */
 export interface Century {
@@ -28,9 +29,9 @@ export function byCentury<Row>(rows: Row[], yearOf: (row: Row) => number): { cen
 	return sections;
 }
 
-/** Un repère de siècle tel qu'on le lit : « 300 – 399 », « -200 – -101 ». */
-export function centuryLabel({ start, end }: Century): string {
-	const year = (y: number) => formatBound({ year: y, month: null, day: null, approximate: false });
+/** Un repère de siècle tel qu'on le lit : « 300 – 399 », « -200 – -101 », « 200 av. C. – 101 av. C. ». */
+export function centuryLabel({ start, end }: Century, eras: EraLabels = noEraLabels): string {
+	const year = (y: number) => formatBound({ year: y, month: null, day: null, approximate: false }, eras);
 	return `${year(start)} – ${year(end)}`;
 }
 
@@ -62,4 +63,29 @@ export function periodFilter(params: URLSearchParams): PeriodFilter {
 		return /^-?\d+$/.test(value) ? Number(value) : null;
 	};
 	return { from: year('de'), to: year('a') };
+}
+
+/** La ligne « Aujourd'hui » de la Frise : la Date en cours du Monde. */
+export interface CurrentDateRow {
+	currentDate: DatingBound;
+}
+
+/**
+ * Insère la Date en cours (si elle est réglée) parmi des faits déjà triés, à son rang :
+ * après les faits du même rang, avant ceux qui viennent après.
+ */
+export function withCurrentDate<Fact>(
+	facts: Fact[],
+	startOf: (fact: Fact) => DatingBound,
+	currentDate: DatingBound | null
+): (Fact | CurrentDateRow)[] {
+	if (!currentDate) return facts;
+	const after = facts.findIndex((fact) => compareBounds(startOf(fact), currentDate) > 0);
+	const at = after === -1 ? facts.length : after;
+	return [...facts.slice(0, at), { currentDate }, ...facts.slice(at)];
+}
+
+/** La Date en cours si la période filtrée la contient (comme un instant), sinon `null`. */
+export function currentDateWithin(currentDate: DatingBound | null, period: PeriodFilter): DatingBound | null {
+	return currentDate && overlaps({ form: 'instant', start: currentDate }, period) ? currentDate : null;
 }

@@ -1,14 +1,34 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { formatDating } from '#lib/dating.ts';
-	import { byCentury, centuryLabel, factAnchor } from '#lib/timeline.ts';
+	import { formatBound, formatDating, monthNames } from '#lib/dating.ts';
+	import { datingProblems } from '#lib/entry-problems.ts';
+	import { byCentury, centuryLabel, currentDateWithin, factAnchor, withCurrentDate } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const base = $derived(`/mondes/${data.world.id}`);
-	/** Les faits sous leurs repères de siècle ; seuls les siècles qui en ont un figurent. */
-	const sections = $derived(byCentury(data.facts, (fact) => fact.dating.start.year));
+	const eras = $derived(data.world.eraLabels);
+	/** Les faits, et la Date en cours à son rang si elle est dans la période filtrée. */
+	const rows = $derived(
+		withCurrentDate(data.facts, (fact) => fact.dating.start, currentDateWithin(data.world.currentDate, data.period))
+	);
+	/** Les lignes sous leurs repères de siècle ; seuls les siècles qui en ont un figurent. */
+	const sections = $derived(
+		byCentury(rows, (row) => ('currentDate' in row ? row.currentDate.year : row.dating.start.year))
+	);
+
+	/** Les réglages tels qu'affichés : ce qui vient d'être refusé, sinon ceux du Monde. */
+	const shown = $derived(
+		form?.typed ?? {
+			eraLabels: { positive: eras.positive ?? '', negative: eras.negative ?? '' },
+			currentDate: {
+				year: data.world.currentDate ? String(data.world.currentDate.year) : '',
+				month: data.world.currentDate?.month ? String(data.world.currentDate.month) : '',
+				day: data.world.currentDate?.day ? String(data.world.currentDate.day) : ''
+			}
+		}
+	);
 
 	// Le filtre de période. Sans JavaScript, le formulaire GET suffit (un champ vide est ignoré) ;
 	// avec, un champ vide n'entre pas dans l'adresse.
@@ -30,6 +50,54 @@
 <main>
 	<h1>Frise</h1>
 
+	{#if data.world.isGameMaster}
+		<details class="settings desktop-only" open={!!form?.problem}>
+			<summary>Réglages de la Frise</summary>
+			<form method="post" action="?/reglages">
+				<fieldset>
+					<legend>Libellés d’ère</legend>
+					<label>
+						Années à partir de 0
+						<input name="ereApres" size="10" placeholder="ap. C." value={shown.eraLabels.positive} />
+					</label>
+					<label>
+						Années avant 0
+						<input name="ereAvant" size="10" placeholder="av. C." value={shown.eraLabels.negative} />
+					</label>
+				</fieldset>
+				<fieldset>
+					<legend>Date en cours</legend>
+					<label>
+						Année
+						<input name="dateAnnee" inputmode="numeric" size="6" value={shown.currentDate.year} />
+					</label>
+					<label>
+						Mois
+						<select name="dateMois" value={shown.currentDate.month}>
+							<option value="">—</option>
+							{#each monthNames as month, i (month)}
+								<option value={String(i + 1)}>{month}</option>
+							{/each}
+						</select>
+					</label>
+					<label>
+						Jour
+						<input name="dateJour" inputmode="numeric" size="2" value={shown.currentDate.day} />
+					</label>
+				</fieldset>
+				{#if form?.problem}
+					<p class="problem" role="alert">{datingProblems[form.problem]}</p>
+				{/if}
+				<div class="actions">
+					<button type="submit">Enregistrer les réglages</button>
+					{#if data.world.currentDate}
+						<button type="submit" formaction="?/effacerDate">Effacer la Date en cours</button>
+					{/if}
+				</div>
+			</form>
+		</details>
+	{/if}
+
 	<form class="period" role="search" aria-label="Période" method="GET" onsubmit={filter}>
 		<label>De l’an <input type="number" step="1" name="de" value={data.period.from ?? ''} /></label>
 		<label>à l’an <input type="number" step="1" name="a" value={data.period.to ?? ''} /></label>
@@ -40,20 +108,24 @@
 	{#if sections.length}
 		<nav class="centuries" aria-label="Siècles">
 			{#each sections as { century } (century.anchor)}
-				<a href="#{century.anchor}">{centuryLabel(century)}</a>
+				<a href="#{century.anchor}">{centuryLabel(century, eras)}</a>
 			{/each}
 		</nav>
 
 		{#each sections as { century, rows } (century.anchor)}
 			<section aria-labelledby={century.anchor}>
-				<h2 id={century.anchor}>{centuryLabel(century)}</h2>
+				<h2 id={century.anchor}>{centuryLabel(century, eras)}</h2>
 				<ol>
-					{#each rows as fact (fact.id)}
-						<li id={factAnchor(fact.id)}>
-							<span class="date">{formatDating(fact.dating)}</span>
-							<a href="{base}/fiches/{fact.id}">{fact.name}</a>
-							<span class="kind">{fact.kind.name}</span>
-						</li>
+					{#each rows as row ('currentDate' in row ? 'aujourd-hui' : row.id)}
+						{#if 'currentDate' in row}
+							<li class="today">Aujourd’hui · {formatBound(row.currentDate, eras)}</li>
+						{:else}
+							<li id={factAnchor(row.id)}>
+								<span class="date">{formatDating(row.dating, eras)}</span>
+								<a href="{base}/fiches/{row.id}">{row.name}</a>
+								<span class="kind">{row.kind.name}</span>
+							</li>
+						{/if}
 					{/each}
 				</ol>
 			</section>
@@ -85,6 +157,50 @@
 	}
 	.hint {
 		color: var(--text-muted);
+	}
+	.settings {
+		margin-bottom: 1.5rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+	}
+	.settings summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+	.settings form {
+		display: grid;
+		gap: 0.75rem;
+		margin-top: 0.75rem;
+	}
+	.settings fieldset {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0.5rem;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+	}
+	.settings label {
+		display: grid;
+		gap: 0.25rem;
+	}
+	.settings .actions {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.problem {
+		margin: 0;
+		color: var(--danger);
+	}
+	/* La Date en cours : un repère, pas un fait. */
+	li.today {
+		font-weight: 650;
+		color: var(--world);
+	}
+	li.today::before {
+		border-radius: 2px;
+		transform: rotate(45deg);
 	}
 	.centuries {
 		display: flex;

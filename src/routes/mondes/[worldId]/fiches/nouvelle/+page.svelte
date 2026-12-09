@@ -36,6 +36,7 @@
 		{#snippet children(restored)}
 			<EntryForm
 				kinds={data.world.kinds}
+				eraLabels={data.world.eraLabels}
 				members={knownMembers(data.members)}
 				author={me}
 				initial={initialFrom(restored)}

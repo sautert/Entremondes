@@ -10,7 +10,7 @@
 	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { entryProblems } from '#lib/entry-problems.ts';
 	import { tick, untrack } from 'svelte';
-	import type { DatingFields } from '#lib/dating.ts';
+	import type { DatingFields, EraLabels } from '#lib/dating.ts';
 	import DatingField from './DatingField.svelte';
 	import KindField from './KindField.svelte';
 	import TextEditor from './TextEditor.svelte';
@@ -18,6 +18,8 @@
 
 	interface Props {
 		kinds: Kind[];
+		/** Les libellés d'ère du Monde, pour l'aperçu de la Datation. */
+		eraLabels: EraLabels;
 		members: KnownMember[];
 		/** L'Auteur de la Fiche (pour une nouvelle Fiche : soi). */
 		author: Author;
@@ -44,6 +46,7 @@
 
 	let {
 		kinds,
+		eraLabels,
 		members,
 		author,
 		initial,
@@ -83,7 +86,7 @@
 
 	<KindField id="entry-kind" {kinds} initial={start.kindId} initialNewKind={start.newKind} />
 
-	<DatingField initial={start.dating} />
+	<DatingField initial={start.dating} {eraLabels} />
 
 	<fieldset>
 		<legend>Alias</legend>

@@ -19,7 +19,15 @@ export const world = sqliteTable('world', {
 	createdBy: text('created_by')
 		.notNull()
 		.references(() => user.id),
-	createdAt: createdAt()
+	createdAt: createdAt(),
+	/** Le libellé d'ère des années ≥ 0 (« ap. C. »), réglé par le MJ ; `null` : sans libellé. */
+	eraLabelPositive: text('era_label_positive'),
+	/** Le libellé d'ère des années < 0 (« av. C. »), réglé par le MJ ; `null` : « -120 ». */
+	eraLabelNegative: text('era_label_negative'),
+	/** La Date en cours du Monde, réglée par le MJ : son année (`null` : pas de Date en cours), son mois et son jour facultatifs. */
+	currentYear: integer('current_year'),
+	currentMonth: integer('current_month'),
+	currentDay: integer('current_day')
 });
 
 export const member = sqliteTable(

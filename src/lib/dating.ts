@@ -35,29 +35,46 @@ export const monthNames = [
 	'décembre'
 ] as const;
 
-/** Une borne sans son « vers » : « 1er janvier 612 », « 3 mai 312 », « mai 312 », « 312 », « -120 ». */
-function formatExact({ year, month, day }: DatingBound): string {
-	const shownDay = day === 1 ? '1er' : day;
-	return [shownDay, month && monthNames[month - 1], year].filter((part) => part !== null).join(' ');
+/**
+ * Les libellés d'ère du Monde, réglés par le MJ : `positive` pour les années ≥ 0 (« ap. C. »),
+ * `negative` pour les années < 0 (« av. C. ») ; `null` : ce côté s'affiche sans libellé.
+ */
+export interface EraLabels {
+	positive: string | null;
+	negative: string | null;
 }
 
-/** Une borne telle qu'on la lit : « 3 mai 312 », « vers 250 ». */
-export function formatBound(bound: DatingBound): string {
-	return `${bound.approximate ? 'vers ' : ''}${formatExact(bound)}`;
+export const noEraLabels: EraLabels = { positive: null, negative: null };
+
+/** Une année : « 312 ap. C. », « 120 av. C. » avec des libellés d'ère ; « 312 », « -120 » sans. */
+function formatYear(year: number, eras: EraLabels): string {
+	const label = year < 0 ? eras.negative : eras.positive;
+	return label ? `${Math.abs(year)} ${label}` : String(year);
+}
+
+/** Une borne sans son « vers » : « 1er janvier 612 », « 3 mai 312 », « mai 312 », « 312 », « -120 ». */
+function formatExact({ year, month, day }: DatingBound, eras: EraLabels): string {
+	const shownDay = day === 1 ? '1er' : day;
+	return [shownDay, month && monthNames[month - 1], formatYear(year, eras)].filter((part) => part !== null).join(' ');
+}
+
+/** Une borne telle qu'on la lit : « 3 mai 312 », « vers 250 », « vers 120 av. C. ». */
+export function formatBound(bound: DatingBound, eras: EraLabels = noEraLabels): string {
+	return `${bound.approximate ? 'vers ' : ''}${formatExact(bound, eras)}`;
 }
 
 /**
  * Une Datation telle qu'on la lit : « 3 mai 312 », « vers 250 – 312 », « depuis 312 ».
  * Une période en cours approximative se lit « depuis environ 312 ».
  */
-export function formatDating(dating: Dating): string {
+export function formatDating(dating: Dating, eras: EraLabels = noEraLabels): string {
 	switch (dating.form) {
 		case 'instant':
-			return formatBound(dating.start);
+			return formatBound(dating.start, eras);
 		case 'period':
-			return `${formatBound(dating.start)} – ${formatBound(dating.end)}`;
+			return `${formatBound(dating.start, eras)} – ${formatBound(dating.end, eras)}`;
 		case 'ongoing':
-			return `depuis ${dating.start.approximate ? 'environ ' : ''}${formatExact(dating.start)}`;
+			return `depuis ${dating.start.approximate ? 'environ ' : ''}${formatExact(dating.start, eras)}`;
 	}
 }
 

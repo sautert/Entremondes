@@ -5,7 +5,8 @@
 		formatDating,
 		monthNames,
 		type BoundFields,
-		type DatingFields
+		type DatingFields,
+		type EraLabels
 	} from '#lib/dating.ts';
 	import { datingProblems } from '#lib/entry-problems.ts';
 	import { untrack } from 'svelte';
@@ -13,9 +14,11 @@
 	interface Props {
 		/** Les champs au départ : la Datation de la Fiche ouverte, ou ce qui a été envoyé. */
 		initial: DatingFields;
+		/** Les libellés d'ère du Monde, pour l'aperçu. */
+		eraLabels: EraLabels;
 	}
 
-	let { initial }: Props = $props();
+	let { initial, eraLabels }: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : les valeurs de départ ne changent pas.
 	const fields: DatingFields = $state(untrack(() => $state.snapshot(initial)));
@@ -73,7 +76,7 @@
 			{#if problem}
 				<span class="problem">{datingProblems[problem]}</span>
 			{:else if dating}
-				Aperçu : <strong data-testid="apercu-datation">{formatDating(dating)}</strong>
+				Aperçu : <strong data-testid="apercu-datation">{formatDating(dating, eraLabels)}</strong>
 			{/if}
 		</p>
 	{/if}

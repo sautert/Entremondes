@@ -72,7 +72,7 @@
 			{#if data.entry.dating}
 				<p class="dating">
 					<a href="/mondes/{data.world.id}/frise#{factAnchor(data.entry.id)}" title="Voir sur la Frise">
-						{formatDating(data.entry.dating)}
+						{formatDating(data.entry.dating, data.world.eraLabels)}
 					</a>
 				</p>
 			{/if}

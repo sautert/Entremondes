@@ -50,7 +50,11 @@
 			fields={[
 				{ element: 'name', label: 'Nom', value: theirs.name },
 				{ element: 'kind', label: 'Type', value: theirs.kind.name },
-				{ element: 'dating', label: 'Datation', value: theirs.dating ? formatDating(theirs.dating) : 'aucune' },
+				{
+					element: 'dating',
+					label: 'Datation',
+					value: theirs.dating ? formatDating(theirs.dating, data.world.eraLabels) : 'aucune'
+				},
 				{ element: 'aliases', label: 'Alias', value: theirs.aliases.join(', ') },
 				{ element: 'illustration', label: 'Illustration', value: theirs.illustration ? 'oui' : 'aucune' },
 				{ element: 'visibility', label: 'Visibilité', value: visibilityLabel(theirs.visibility, theirs.author, meId) }
