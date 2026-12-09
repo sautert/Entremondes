@@ -44,6 +44,25 @@ describe("l'affichage d'une Datation", () => {
 		expect(formatDating({ form: 'instant', start: bound(-120) })).toBe('-120');
 		expect(formatDating({ form: 'instant', start: bound(0, 2, 29) })).toBe('29 février 0');
 	});
+
+	it('avec des libellés d’ère : la valeur absolue de l’année, suivie du libellé de son côté', () => {
+		const eras = { positive: 'ap. C.', negative: 'av. C.' };
+		expect(formatDating({ form: 'instant', start: bound(-120) }, eras)).toBe('120 av. C.');
+		expect(formatDating({ form: 'instant', start: bound(312, 5, 3) }, eras)).toBe('3 mai 312 ap. C.');
+		expect(formatDating({ form: 'instant', start: bound(0) }, eras)).toBe('0 ap. C.');
+		expect(formatDating({ form: 'period', start: bound(-250, null, null, true), end: bound(12) }, eras)).toBe(
+			'vers 250 av. C. – 12 ap. C.'
+		);
+		expect(formatDating({ form: 'ongoing', start: bound(-5) }, eras)).toBe('depuis 5 av. C.');
+	});
+
+	it('avec un seul libellé d’ère, l’autre côté s’affiche comme sans libellé', () => {
+		expect(formatDating({ form: 'instant', start: bound(-120) }, { positive: 'ap. C.', negative: null })).toBe('-120');
+		expect(formatDating({ form: 'instant', start: bound(312) }, { positive: null, negative: 'av. C.' })).toBe('312');
+		expect(formatDating({ form: 'instant', start: bound(-120) }, { positive: null, negative: 'av. C.' })).toBe(
+			'120 av. C.'
+		);
+	});
 });
 
 describe('le rang de deux bornes', () => {

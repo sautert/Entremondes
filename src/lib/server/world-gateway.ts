@@ -34,7 +34,14 @@ import {
 	type TextChange
 } from './text-model.ts';
 import { emptyText, type TextDocument } from '../text/document.ts';
-import { compareBounds, datingProblem, type Dating, type DatingBound, type DatingProblem } from '../dating.ts';
+import {
+	compareBounds,
+	datingProblem,
+	type Dating,
+	type DatingBound,
+	type DatingProblem,
+	type EraLabels
+} from '../dating.ts';
 import type { Highlighted, SearchHit, SearchResults } from '../search.ts';
 import {
 	defaultVisibility,
@@ -83,7 +90,19 @@ export interface OpenedWorld extends WorldSummary {
 	noteKinds: Kind[];
 	/** Le Membre que la personne est dans ce Monde. */
 	myMemberId: string;
+	/** Les libellés d'ère, pour tout affichage d'une date. */
+	eraLabels: EraLabels;
+	/** La Date en cours, qui figure sur la Frise ; jamais « vers ». */
+	currentDate: DatingBound | null;
 }
+
+/** Les réglages de la Frise, que le MJ seul fait : les libellés d'ère (tels que tapés) et la Date en cours. */
+export interface TimelineSettingsInput {
+	eraLabels: { positive: string; negative: string };
+	currentDate: { year: number; month: number | null; day: number | null } | null;
+}
+
+export type SetTimelineSettingsResult = { ok: true } | { problem: 'not-found' | DatingProblem };
 
 export type CreateWorldResult = { id: string } | { problem: 'world-name-required' | MemberNameProblem };
 
@@ -3005,12 +3024,51 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		openWorld(account: Account, worldId: string): OpenedWorld | null {
 			const found = worldsOf(account, eq(world.id, worldId)).get();
 			if (!found) return null;
+			const settings = db.select().from(world).where(eq(world.id, worldId)).get()!;
 			return {
 				...found,
 				kinds: kindsOf(kind, worldId),
 				noteKinds: kindsOf(noteKind, worldId),
-				myMemberId: activeMemberOf(account, worldId)!.id
+				myMemberId: activeMemberOf(account, worldId)!.id,
+				eraLabels: { positive: settings.eraLabelPositive, negative: settings.eraLabelNegative },
+				currentDate:
+					settings.currentYear === null
+						? null
+						: {
+								year: settings.currentYear,
+								month: settings.currentMonth,
+								day: settings.currentDay,
+								approximate: false
+							}
 			};
+		},
+
+		/**
+		 * Le MJ règle les libellés d'ère et la Date en cours du Monde (`null` l'efface).
+		 * Un réglage du Monde, sans Version ; la Date en cours se vérifie comme une Datation.
+		 */
+		setTimelineSettings(account: Account, worldId: string, input: TimelineSettingsInput): SetTimelineSettingsResult {
+			if (!isGameMasterOf(account, worldId)) return { problem: 'not-found' };
+			const date = input.currentDate && {
+				year: input.currentDate.year,
+				month: input.currentDate.month,
+				day: input.currentDate.day,
+				approximate: false
+			};
+			const problem = date && datingProblem({ form: 'instant', start: date });
+			if (problem) return { problem };
+			const label = (typed: string) => typed.trim() || null;
+			db.update(world)
+				.set({
+					eraLabelPositive: label(input.eraLabels.positive),
+					eraLabelNegative: label(input.eraLabels.negative),
+					currentYear: date?.year ?? null,
+					currentMonth: date?.month ?? null,
+					currentDay: date?.day ?? null
+				})
+				.where(eq(world.id, worldId))
+				.run();
+			return { ok: true };
 		},
 
 		/** Le jeton de l'Invitation du Monde, pour son MJ seulement ; `null` pour tout autre. */

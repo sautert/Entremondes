@@ -114,3 +114,46 @@ describe('la Datation sur une base existante', () => {
 		expect(gateway.openEntry(camille, 'monde-1', 'fiche-1')?.dating).toEqual(dating);
 	});
 });
+
+describe('les réglages de la Frise sur une base existante', () => {
+	it('les Mondes existants n’ont ni libellé d’ère ni Date en cours, et leur MJ peut les régler', () => {
+		const { client, upgrade } = databaseAt('0013_datation');
+		client.exec(`
+			INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+				VALUES ('compte-camille', 'Camille', 'camille@test', 1, 0, 0);
+			INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+				VALUES ('compte-lea', 'Léa', 'lea@test', 1, 0, 0);
+			INSERT INTO world (id, name, invite_token, created_by) VALUES ('monde-1', 'Les Terres Brisées', 'jeton-1', 'compte-camille');
+			INSERT INTO member (id, world_id, user_id, name, name_key, is_game_master)
+				VALUES ('membre-1', 'monde-1', 'compte-camille', 'Camille', 'camille', 1);
+			INSERT INTO member (id, world_id, user_id, name, name_key, is_game_master)
+				VALUES ('membre-2', 'monde-1', 'compte-lea', 'Léa', 'léa', 0);
+			INSERT INTO kind (id, world_id, name, position) VALUES ('type-1', 'monde-1', 'Événement', 0);
+			INSERT INTO entry (id, world_id, author_id, current_revision_id) VALUES ('fiche-1', 'monde-1', 'membre-1', 'version-1');
+			INSERT INTO entry_revision (id, entry_id, author_id, nature, name, kind_id, aliases, text, dating)
+				VALUES ('version-1', 'fiche-1', 'membre-1', 'save', 'La Chute de Valmor', 'type-1', '[]', '${emptyDoc}',
+					'{"form":"instant","start":{"year":-120,"month":null,"day":null,"approximate":true}}');
+		`);
+
+		const gateway = upgrade();
+
+		const camille = { id: 'compte-camille' };
+		const lea = { id: 'compte-lea' };
+		expect(gateway.openWorld(lea, 'monde-1')).toMatchObject({
+			name: 'Les Terres Brisées',
+			eraLabels: { positive: null, negative: null },
+			currentDate: null
+		});
+		expect(gateway.timeline(lea, 'monde-1')?.map((f) => f.name)).toEqual(['La Chute de Valmor']);
+		expect(
+			gateway.setTimelineSettings(camille, 'monde-1', {
+				eraLabels: { positive: 'ap. C.', negative: 'av. C.' },
+				currentDate: { year: 612, month: 5, day: 12 }
+			})
+		).toEqual({ ok: true });
+		expect(gateway.openWorld(lea, 'monde-1')).toMatchObject({
+			eraLabels: { positive: 'ap. C.', negative: 'av. C.' },
+			currentDate: { year: 612, month: 5, day: 12, approximate: false }
+		});
+	});
+});
