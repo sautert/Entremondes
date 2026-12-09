@@ -560,6 +560,9 @@ export interface TimelineFact extends ListedEntry {
 	dating: Dating;
 }
 
+/** Le sens d'un déplacement sur la Frise : vers le haut (plus tôt) ou vers le bas. */
+export type TimelineDirection = 'up' | 'down';
+
 /** Les compteurs de la liste des Fiches, pour un lecteur. */
 export interface EntryCounts {
 	total: number;
@@ -869,36 +872,45 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	}
 
 	/**
-	 * Depuis quand chaque fait de la Frise occupe son rang : l'ordre d'écriture (rowid) de la
-	 * plus ancienne de ses dernières Versions dont le début de Datation est à ce même rang,
-	 * sans remonter avant un retour de la Corbeille (la Fiche y reçoit son rang à nouveau).
-	 * Sert à départager les faits de même rang ; rien n'en est rendu.
+	 * Les faits de la Frise que le lecteur voit, triés par le début de leur Datation, puis à
+	 * rang égal par leur place (l'ordre manuel), avec cette place, qui ne doit pas être rendue.
 	 */
-	function rankedSince(facts: { id: string; dating: Dating }[]) {
-		const since = new Map<string, number>();
-		if (!facts.length) return since;
-		const starts = new Map(facts.map((f) => [f.id, f.dating.start]));
-		const revisions = db
-			.select({
-				entryId: entryRevision.entryId,
-				nature: entryRevision.nature,
-				dating: entryRevision.dating,
-				order: sql<number>`rowid`
-			})
-			.from(entryRevision)
-			.where(inArray(entryRevision.entryId, [...starts.keys()]))
-			.orderBy(desc(sql`rowid`))
-			.all();
-		const settled = new Set<string>();
-		for (const { entryId, nature, dating, order } of revisions) {
-			if (settled.has(entryId)) continue;
-			if (!dating || compareBounds(dating.start, starts.get(entryId)!) !== 0) settled.add(entryId);
-			else {
-				since.set(entryId, order);
-				if (nature === 'recovery') settled.add(entryId);
-			}
-		}
-		return since;
+	function timelineFacts(reader: Reader, worldId: string) {
+		const facts = visibleEntries(reader, worldId).flatMap(({ dating, ...e }) =>
+			dating ? [{ ...listedEntry(e), dating }] : []
+		);
+		const places = new Map(
+			db
+				.select({ id: entry.id, place: entry.timelinePlace })
+				.from(entry)
+				.where(
+					inArray(
+						entry.id,
+						facts.map((f) => f.id)
+					)
+				)
+				.all()
+				.map(({ id, place }) => [id, place ?? 0])
+		);
+		return facts
+			.map((fact) => ({ fact, place: places.get(fact.id)! }))
+			.sort((a, b) => compareBounds(a.fact.dating.start, b.fact.dating.start) || a.place - b.place);
+	}
+
+	/**
+	 * Donne à la Fiche une place sur la Frise après toutes celles du Monde : elle reçoit un
+	 * rang, et s'y range après les faits qui l'occupent déjà.
+	 */
+	function placeLastOnTimeline(tx: Tx, worldId: string, entryId: string) {
+		const { last } = tx
+			.select({ last: sql<number | null>`max(${entry.timelinePlace})` })
+			.from(entry)
+			.where(eq(entry.worldId, worldId))
+			.get()!;
+		tx.update(entry)
+			.set({ timelinePlace: (last ?? 0) + 1 })
+			.where(eq(entry.id, entryId))
+			.run();
 	}
 
 	/** La Fiche, si le lecteur la voit ; `undefined` si elle est invisible ou n'existe pas. */
@@ -1247,6 +1259,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				.run();
 		}
 		tx.update(entry).set({ currentRevisionId: id }).where(eq(entry.id, entryId)).run();
+		const { dating } = checked;
+		if (dating && (!previous?.dating || compareBounds(previous.dating.start, dating.start) !== 0))
+			placeLastOnTimeline(tx, worldId, entryId);
 		replaceEntrySegments(tx, worldId, entryId, entryAuthorId, { ...checked, text: current, visibility });
 		return id;
 	}
@@ -2169,6 +2184,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 						.set({ currentRevisionId: revision.id, ...deleted })
 						.where(eq(entry.id, found.id))
 						.run();
+					if (nature === 'recovery' && revision.dating) placeLastOnTimeline(tx, worldId, found.id);
 					const owner = { entryId: found.id };
 					if (nature === 'deletion') removeSegments(tx, owner);
 					else replaceEntrySegments(tx, worldId, found.id, found.authorId, withVisibility(revision)!);
@@ -2814,16 +2830,41 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		/**
 		 * La Frise : les Fiches datées que le lecteur voit, hors Corbeille, de la plus ancienne
 		 * à la plus récente, rangées par le début de leur Datation (`compareBounds`) ; à rang
-		 * égal, dans l'ordre où elles ont reçu ce rang. `null` pour qui n'est pas Membre.
+		 * égal, par l'ordre manuel, sinon dans l'ordre où elles ont reçu ce rang. `null` pour
+		 * qui n'est pas Membre.
 		 */
 		timeline(account: Account, worldId: string): TimelineFact[] | null {
 			const reader = readerOf(account, worldId);
 			if (!reader) return null;
-			const facts = visibleEntries(reader, worldId).flatMap(({ dating, ...e }) =>
-				dating ? [{ ...listedEntry(e), dating }] : []
-			);
-			const since = rankedSince(facts);
-			return facts.sort((a, b) => compareBounds(a.dating.start, b.dating.start) || since.get(a.id)! - since.get(b.id)!);
+			return timelineFacts(reader, worldId).map(({ fact }) => fact);
+		},
+
+		/**
+		 * L'ordre manuel : monte (`up`) ou descend (`down`) le fait `entryId` d'un cran parmi
+		 * les faits de même rang que le lecteur voit, en échangeant sa place avec celle de son
+		 * voisin visible. Les faits qu'il ne voit pas gardent leur place ; aucune Version n'est
+		 * créée. Refusé, sans dire pourquoi, si le fait n'est pas sur sa Frise ou si ce voisin
+		 * manque ; `null` pour qui n'est pas Membre.
+		 */
+		moveOnTimeline(
+			account: Account,
+			worldId: string,
+			entryId: string,
+			direction: TimelineDirection
+		): { ok: true } | { problem: 'refused' } | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			return db.transaction((tx) => {
+				const facts = timelineFacts(reader, worldId);
+				const at = facts.findIndex(({ fact }) => fact.id === entryId);
+				const moved = facts[at];
+				const neighbour = at < 0 ? undefined : facts[direction === 'up' ? at - 1 : at + 1];
+				if (!moved || !neighbour || compareBounds(moved.fact.dating.start, neighbour.fact.dating.start) !== 0)
+					return { problem: 'refused' as const };
+				tx.update(entry).set({ timelinePlace: neighbour.place }).where(eq(entry.id, moved.fact.id)).run();
+				tx.update(entry).set({ timelinePlace: moved.place }).where(eq(entry.id, neighbour.fact.id)).run();
+				return { ok: true as const };
+			});
 		},
 
 		/**
