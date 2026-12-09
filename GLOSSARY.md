@@ -43,8 +43,8 @@ Un élément nommé d'un **Monde** (un personnage, un lieu, une faction…), dé
 _À éviter_ : entrée, entité, page, article
 
 **Type** (_Kind_) :
-La catégorie d'une **Fiche** (Personnage, Lieu, Faction, Objet, Événement…), choisie dans une liste de départ que le **Monde** peut enrichir.
-_À éviter_ : catégorie, classe
+La catégorie d'une **Fiche** (Personnage, Lieu, Faction, Objet, Événement…) ou d'une **Note** (Séance, Théorie, Réflexion perso, Autre…), choisie dans une liste de départ que le **Monde** peut enrichir ; les **Fiches** et les **Notes** ont chacune leur propre liste, et chacune n'a qu'un seul **Type**. Le **Type** d'une **Note** dit la nature du texte, jamais qui peut la voir : c'est le rôle de la **Visibilité**.
+_À éviter_ : catégorie, classe, étiquette
 
 **Alias** (_Alias_) :
 Un autre nom sous lequel une **Fiche** est connue (« le Forgeron » pour Bren).
@@ -55,7 +55,7 @@ L'image facultative d'une **Fiche** (portrait d'un personnage, vue d'un lieu), q
 _À éviter_ : image, avatar, photo
 
 **Note** (_Note_) :
-Un document libre d'un **Monde** (compte rendu de séance, théorie…) qui n'est pas consacré à une seule **Fiche** mais en **mentionne** plusieurs.
+Un document libre d'un **Monde**, classé par un **Type** (compte rendu de séance, théorie…), qui n'est pas consacré à une seule **Fiche** mais en **mentionne** plusieurs.
 _À éviter_ : article, journal, entrée
 
 **Mention** (_Mention_) :
