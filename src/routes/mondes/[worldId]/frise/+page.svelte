@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { formatDating } from '#lib/dating.ts';
 	import { byCentury, centuryLabel, factAnchor } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
@@ -8,12 +9,33 @@
 	const base = $derived(`/mondes/${data.world.id}`);
 	/** Les faits sous leurs repères de siècle ; seuls les siècles qui en ont un figurent. */
 	const sections = $derived(byCentury(data.facts, (fact) => fact.dating.start.year));
+
+	// Le filtre de période. Sans JavaScript, le formulaire GET suffit (un champ vide est ignoré) ;
+	// avec, un champ vide n'entre pas dans l'adresse.
+	const filtered = $derived(data.period.from !== null || data.period.to !== null);
+
+	function filter(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+		event.preventDefault();
+		const params = new URLSearchParams();
+		for (const [name, value] of new FormData(event.currentTarget)) {
+			if (typeof value === 'string' && value.trim()) params.set(name, value.trim());
+		}
+		const query = params.toString();
+		goto(`${base}/frise${query ? `?${query}` : ''}`, { reset: false });
+	}
 </script>
 
 <svelte:head><title>Frise · {data.world.name} · Entremondes</title></svelte:head>
 
 <main>
 	<h1>Frise</h1>
+
+	<form class="period" role="search" aria-label="Période" method="GET" onsubmit={filter}>
+		<label>De l’an <input type="number" step="1" name="de" value={data.period.from ?? ''} /></label>
+		<label>à l’an <input type="number" step="1" name="a" value={data.period.to ?? ''} /></label>
+		<button type="submit">Filtrer</button>
+		{#if filtered}<a href="{base}/frise">Toute la Frise</a>{/if}
+	</form>
 
 	{#if sections.length}
 		<nav class="centuries" aria-label="Siècles">
@@ -37,7 +59,7 @@
 			</section>
 		{/each}
 	{:else}
-		<p>Aucun fait sur la Frise pour l’instant.</p>
+		<p>{filtered ? 'Aucun fait sur la Frise dans cette période.' : 'Aucun fait sur la Frise pour l’instant.'}</p>
 		<p class="hint">
 			Pour y placer une Fiche, donne-lui une date&nbsp;: «&nbsp;Place sur la Frise&nbsp;», dans le formulaire de la
 			Fiche.
@@ -50,6 +72,16 @@
 		max-width: 40rem;
 		margin: 2rem auto;
 		padding: 0 1rem;
+	}
+	.period {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		margin-bottom: 1.25rem;
+	}
+	.period input {
+		width: 6rem;
 	}
 	.hint {
 		color: var(--text-muted);

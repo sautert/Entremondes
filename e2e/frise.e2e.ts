@@ -72,3 +72,47 @@ test('la Frise : vide, puis les faits dans l’ordre, par siècle, avec un aller
 	await expect(page).toHaveURL(`${worldUrl}/frise`);
 	await expect(facts).toHaveCount(3);
 });
+
+test('la Frise filtrée par période, à sa propre adresse, aussi sur téléphone', async ({ page }) => {
+	const worldUrl = await signInAndCreateWorld(page, 'Camille', 'Les Chroniques du filtre');
+	await createDatedEntry(page, worldUrl, 'La fondation', -120);
+	await createDatedEntry(page, worldUrl, 'La Chute de Valmor', 250);
+	await createDatedEntry(page, worldUrl, 'Le siège de Valmor', 312, 'mai');
+	await createDatedEntry(page, worldUrl, 'Le couronnement', 612);
+
+	await page.goto(`${worldUrl}/frise`);
+	const facts = page.getByRole('main').getByRole('region').getByRole('listitem');
+	const centuries = page.getByRole('navigation', { name: 'Siècles' }).getByRole('link');
+	await expect(facts).toHaveCount(4);
+
+	// « De l'an X à l'an Y » : le filtre a sa propre adresse.
+	const filter = page.getByRole('search', { name: 'Période' });
+	await filter.getByLabel('De l’an').fill('200');
+	await filter.getByLabel('à l’an').fill('399');
+	await filter.getByRole('button', { name: 'Filtrer' }).click();
+	await expect(page).toHaveURL(`${worldUrl}/frise?de=200&a=399`);
+	await expect(facts).toHaveText([/La Chute de Valmor/, /Le siège de Valmor/]);
+	await expect(centuries).toHaveText(['200 – 299', '300 – 399']);
+
+	// Une seule borne suffit ; une valeur non entière est ignorée.
+	await page.goto(`${worldUrl}/frise?de=300&a=abc`);
+	await expect(facts).toHaveText([/Le siège de Valmor/, /Le couronnement/]);
+	await expect(page.getByRole('search', { name: 'Période' }).getByLabel('De l’an')).toHaveValue('300');
+
+	// Un filtre sans résultat a son message.
+	await page.goto(`${worldUrl}/frise?de=1000`);
+	await expect(page.getByText('Aucun fait sur la Frise dans cette période.')).toBeVisible();
+	await expect(centuries).toHaveCount(0);
+
+	// Tout voir de nouveau.
+	await page.getByRole('link', { name: 'Toute la Frise' }).click();
+	await expect(page).toHaveURL(`${worldUrl}/frise`);
+	await expect(facts).toHaveCount(4);
+
+	// Sur téléphone aussi.
+	await page.setViewportSize(phone);
+	await filter.getByLabel('à l’an').fill('0');
+	await filter.getByRole('button', { name: 'Filtrer' }).click();
+	await expect(page).toHaveURL(`${worldUrl}/frise?a=0`);
+	await expect(facts).toHaveText([/La fondation/]);
+});
