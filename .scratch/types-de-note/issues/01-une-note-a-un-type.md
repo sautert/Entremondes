@@ -1,6 +1,6 @@
 # Une Note a un Type
 
-Status: ready-for-agent
+Status: resolved
 
 Voir `../spec.md`.
 
