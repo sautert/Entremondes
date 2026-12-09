@@ -12,6 +12,10 @@ export default defineConfig({
 			adapter: adapter()
 		})
 	],
+	server: {
+		// IPv4 : sous WSL2, Windows relaie `localhost` vers 127.0.0.1 ; Vite écouterait sinon sur ::1 seulement.
+		host: '127.0.0.1'
+	},
 	test: {
 		expect: { requireAssertions: true },
 		// Au-delà de la moitié des cœurs, des tests du gateway dépassent leurs 5 s sous la charge.
