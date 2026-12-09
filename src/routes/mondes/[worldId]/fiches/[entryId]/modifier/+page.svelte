@@ -4,6 +4,7 @@
 	import ConflictView from '#lib/components/ConflictView.svelte';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
+	import { datingFields, formatDating } from '#lib/dating.ts';
 	import { readEntryForm, shownValues } from '#lib/form-values.ts';
 	import { draftKey as keyFor } from '#lib/local-drafts.ts';
 	import type { PageProps } from './$types';
@@ -20,6 +21,7 @@
 			: {
 					name: data.entry.name,
 					kindId: data.entry.kind.id,
+					dating: datingFields(data.entry.dating),
 					aliases: data.entry.aliases,
 					text: data.entry.text,
 					visibility: editableVisibility(data.entry.visibility)
@@ -70,6 +72,7 @@
 				fields={[
 					{ element: 'name', label: 'Nom', value: theirs.name },
 					{ element: 'kind', label: 'Type', value: theirs.kind.name },
+					{ element: 'dating', label: 'Datation', value: theirs.dating ? formatDating(theirs.dating) : 'aucune' },
 					{ element: 'aliases', label: 'Alias', value: theirs.aliases.join(', ') },
 					{ element: 'illustration', label: 'Illustration', value: theirs.illustration ? 'oui' : 'aucune' },
 					{ element: 'visibility', label: 'Visibilité', value: visibilityLabel(theirs.visibility, theirs.author, meId) }

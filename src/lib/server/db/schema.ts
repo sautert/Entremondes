@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import type { Dating } from '../../dating.ts';
 import type { TextDocument } from '../../text/document.ts';
 import type { VisibilityLevel } from '../../visibility.ts';
 import type { WorldColor } from '../../world-colors.ts';
@@ -143,6 +144,8 @@ export const entryRevision = sqliteTable(
 		 * fichier ni la Visibilité ne changent, nouvelle sinon.
 		 */
 		illustrationAddress: text('illustration_address'),
+		/** La Datation (spec Frise), qui place la Fiche sur la Frise ; `null` sans Datation. */
+		dating: text('dating', { mode: 'json' }).$type<Dating>(),
 		createdAt: createdAt()
 	},
 	(t) => [index('entry_revision_entry_id_idx').on(t.entryId)]

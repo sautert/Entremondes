@@ -77,3 +77,40 @@ describe('les Types de Note sur une base existante', () => {
 		expect(gateway.listNoteHistory(camille, 'monde-1', 'note-1')).toHaveLength(2);
 	});
 });
+
+describe('la Datation sur une base existante', () => {
+	it('les Fiches existantes n’ont pas de Datation, et restent lisibles et modifiables', () => {
+		const { client, upgrade } = databaseAt('0012_types-de-note');
+		client.exec(`
+			INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+				VALUES ('compte-camille', 'Camille', 'camille@test', 1, 0, 0);
+			INSERT INTO world (id, name, invite_token, created_by) VALUES ('monde-1', 'Les Terres Brisées', 'jeton-1', 'compte-camille');
+			INSERT INTO member (id, world_id, user_id, name, name_key, is_game_master)
+				VALUES ('membre-1', 'monde-1', 'compte-camille', 'Camille', 'camille', 1);
+			INSERT INTO kind (id, world_id, name, position) VALUES ('type-1', 'monde-1', 'Événement', 0);
+			INSERT INTO entry (id, world_id, author_id, current_revision_id) VALUES ('fiche-1', 'monde-1', 'membre-1', 'version-2');
+			INSERT INTO entry_revision (id, entry_id, author_id, nature, name, kind_id, aliases, text)
+				VALUES ('version-1', 'fiche-1', 'membre-1', 'save', 'La Chute', 'type-1', '[]', '${emptyDoc}');
+			INSERT INTO entry_revision (id, entry_id, author_id, nature, name, kind_id, aliases, text)
+				VALUES ('version-2', 'fiche-1', 'membre-1', 'save', 'La Chute de Valmor', 'type-1', '[]', '${emptyDoc}');
+		`);
+
+		const gateway = upgrade();
+
+		const camille = { id: 'compte-camille' };
+		const opened = gateway.openEntry(camille, 'monde-1', 'fiche-1');
+		expect(opened).toMatchObject({ name: 'La Chute de Valmor', dating: null });
+		expect(gateway.openEntryRevision(camille, 'monde-1', 'fiche-1', 'version-1')).toMatchObject({ dating: null });
+		expect(gateway.listEntryHistory(camille, 'monde-1', 'fiche-1')?.map((v) => v.changed)).toEqual([['name'], null]);
+		const dating = { form: 'instant', start: { year: 250, month: null, day: null, approximate: true } } as const;
+		gateway.saveEntry(camille, 'monde-1', 'fiche-1', {
+			name: opened!.name,
+			kindId: opened!.kind.id,
+			aliases: [],
+			text: opened!.text,
+			dating,
+			baseRevisionId: opened!.revisionId
+		});
+		expect(gateway.openEntry(camille, 'monde-1', 'fiche-1')?.dating).toEqual(dating);
+	});
+});

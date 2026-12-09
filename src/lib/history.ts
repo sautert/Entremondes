@@ -7,6 +7,7 @@ import type { RevisionNature } from './server/world-gateway.ts';
 const elementNames: Record<string, string> = {
 	name: 'nom',
 	kind: 'Type',
+	dating: 'Datation',
 	aliases: 'Alias',
 	illustration: 'Illustration',
 	visibility: 'Visibilité',

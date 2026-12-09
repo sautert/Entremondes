@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDateTime } from '#lib/dates.ts';
+	import { formatDating } from '#lib/dating.ts';
 	import { natureLabel } from '#lib/history.ts';
 	import { visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
@@ -33,6 +34,7 @@
 	{/if}
 	<header>
 		<h1>{revision.name}</h1>
+		{#if revision.dating}<p class="dating">{formatDating(revision.dating)}</p>{/if}
 		<p>{revision.kind.name}</p>
 		<p class="visibility">Visible par&nbsp;: {visibilityLabel(revision.visibility, revision.author, meId)}</p>
 	</header>
@@ -69,6 +71,7 @@
 						fields={[
 							{ element: 'name', label: 'Nom', value: theirs.name },
 							{ element: 'kind', label: 'Type', value: theirs.kind.name },
+							{ element: 'dating', label: 'Datation', value: theirs.dating ? formatDating(theirs.dating) : 'aucune' },
 							{ element: 'aliases', label: 'Alias', value: theirs.aliases.join(', ') },
 							{ element: 'illustration', label: 'Illustration', value: theirs.illustration ? 'oui' : 'aucune' },
 							{

@@ -10,6 +10,8 @@
 	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { entryProblems } from '#lib/entry-problems.ts';
 	import { tick, untrack } from 'svelte';
+	import type { DatingFields } from '#lib/dating.ts';
+	import DatingField from './DatingField.svelte';
 	import KindField from './KindField.svelte';
 	import TextEditor from './TextEditor.svelte';
 	import VisibilityField from './VisibilityField.svelte';
@@ -24,6 +26,7 @@
 			name: string;
 			kindId: string;
 			newKind?: string;
+			dating: DatingFields;
 			aliases: string[];
 			text: JSONContent;
 			visibility: Visibility;
@@ -79,6 +82,8 @@
 	</label>
 
 	<KindField id="entry-kind" {kinds} initial={start.kindId} initialNewKind={start.newKind} />
+
+	<DatingField initial={start.dating} />
 
 	<fieldset>
 		<legend>Alias</legend>

@@ -34,6 +34,7 @@ import {
 	type TextChange
 } from './text-model.ts';
 import { emptyText, type TextDocument } from '../text/document.ts';
+import { datingProblem, type Dating, type DatingBound, type DatingProblem } from '../dating.ts';
 import type { Highlighted, SearchHit, SearchResults } from '../search.ts';
 import {
 	defaultVisibility,
@@ -127,11 +128,17 @@ export interface EntryInput {
 	text: unknown;
 	/** La Visibilité : « tout le Monde » à la création, inchangée à l'enregistrement, si absente. */
 	visibility?: Visibility;
+	/**
+	 * La Datation, `null` pour aucune ; si absente, aucune à la création, et inchangée à
+	 * l'enregistrement (le formulaire « Corriger » du téléphone ne l'envoie jamais).
+	 */
+	dating?: Dating | null;
 	/** Le Membre a été averti qu'il ne verra plus la Fiche, et confirme (« tu ne le verras plus »). */
 	confirmSelfExclusion?: boolean;
 }
 
-export type EntryProblem = 'entry-name-required' | 'kind-required' | 'invalid-text' | 'invalid-visibility';
+export type EntryProblem =
+	'entry-name-required' | 'kind-required' | 'invalid-text' | 'invalid-visibility' | DatingProblem;
 
 /**
  * Changer l'Illustration rend la nouvelle Version de la Fiche. Un fichier illisible, vide ou
@@ -237,7 +244,7 @@ export interface TrashedNote extends Deletion {
 }
 
 /** Les éléments d'une Fiche qui comptent chacun à part pour le Conflit ; le texte n'en est qu'un. */
-export const entryElements = ['name', 'kind', 'aliases', 'illustration', 'visibility', 'text'] as const;
+export const entryElements = ['name', 'kind', 'dating', 'aliases', 'illustration', 'visibility', 'text'] as const;
 export type EntryElement = (typeof entryElements)[number];
 
 /** Les éléments d'une Note qui comptent chacun à part pour le Conflit. */
@@ -275,7 +282,7 @@ export interface TheirText {
 
 export type EntryConflict = Conflict<
 	EntryElement,
-	TheirText & { name: string; kind: Kind; aliases: string[]; illustration: string | null }
+	TheirText & { name: string; kind: Kind; dating: Dating | null; aliases: string[]; illustration: string | null }
 >;
 export type NoteConflict = Conflict<NoteElement, TheirText & { title: string; kind: Kind }>;
 export type RelationConflict = Conflict<
@@ -348,6 +355,7 @@ export interface OpenedNoteRevision extends OpenedRevision<NoteElement> {
 export interface OpenedEntryRevision extends OpenedRevision<EntryElement> {
 	name: string;
 	kind: Kind;
+	dating: Dating | null;
 	aliases: string[];
 	/** Le texte : seulement les passages visibles pour le lecteur à l'époque et aujourd'hui. */
 	text: TextDocument;
@@ -382,6 +390,8 @@ export interface OpenedEntry {
 	id: string;
 	name: string;
 	kind: Kind;
+	/** Sa place sur la Frise ; `null` sans Datation. */
+	dating: Dating | null;
 	aliases: string[];
 	/** Le texte tel que le lecteur le voit : sans aucune trace des passages qu'il ne voit pas. */
 	text: TextDocument;
@@ -632,6 +642,18 @@ function cleanAliases(aliases: string[]) {
 const byName = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
 /** Une Fiche telle qu'une liste la montre : sans rien de plus que son nom et son Type. */
+/** Une borne telle qu'on la garde : ses quatre parties, rien d'autre. */
+function keptBound({ year, month, day, approximate }: DatingBound): DatingBound {
+	return { year, month, day, approximate: approximate === true };
+}
+
+/** Une Datation bien formée (`datingProblem`) telle qu'on la garde, sans rien d'autre que ses bornes. */
+function keptDating(dating: Dating): Dating {
+	return dating.form === 'period'
+		? { form: 'period', start: keptBound(dating.start), end: keptBound(dating.end) }
+		: { form: dating.form, start: keptBound(dating.start) };
+}
+
 function listedEntry({ id, name, kind }: ListedEntry): ListedEntry {
 	return { id, name, kind };
 }
@@ -794,6 +816,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				name: entryRevision.name,
 				kind: { id: kind.id, name: kind.name },
 				aliases: entryRevision.aliases,
+				dating: entryRevision.dating,
 				text: entryRevision.text,
 				illustrationFile: entryRevision.illustrationFile,
 				illustrationAddress: entryRevision.illustrationAddress,
@@ -1092,18 +1115,19 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/**
 	 * Vérifie ce qu'un Membre envoie pour une Fiche d'Auteur `authorId`, et le rend prêt à
-	 * enregistrer ; sans Visibilité envoyée, la Fiche garde `visibility`.
+	 * enregistrer ; sans Visibilité ni Datation envoyées, la Fiche garde `visibility` et `dating`.
 	 */
 	function checkEntryInput(
 		worldId: string,
 		authorId: string,
 		visibility: Visibility,
+		dating: Dating | null,
 		input: EntryInput,
 		saver: Reader,
 		stored?: TextDocument,
 		restoring?: Restoring
 	):
-		| (Omit<EntryInput, 'text'> & { text: TextDocument; visibility: Visibility })
+		| (Omit<EntryInput, 'text' | 'dating'> & { text: TextDocument; visibility: Visibility; dating: Dating | null })
 		| { problem: EntryProblem | 'not-found' } {
 		const name = input.name.trim();
 		if (!name) return { problem: 'entry-name-required' };
@@ -1113,9 +1137,18 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			.where(and(eq(kind.worldId, worldId), eq(kind.id, input.kindId)))
 			.get();
 		if (!kindFound) return { problem: 'kind-required' };
+		const submittedDating = input.dating === undefined ? dating : input.dating;
+		const datingRefused = submittedDating && datingProblem(submittedDating);
+		if (datingRefused) return { problem: datingRefused };
 		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored, restoring);
 		if ('problem' in checked) return checked;
-		return { name, kindId: kindFound.id, aliases: cleanAliases(input.aliases), ...checked };
+		return {
+			name,
+			kindId: kindFound.id,
+			aliases: cleanAliases(input.aliases),
+			dating: submittedDating && keptDating(submittedDating),
+			...checked
+		};
 	}
 
 	type CheckedEntry = Exclude<ReturnType<typeof checkEntryInput>, { problem: unknown }>;
@@ -1166,7 +1199,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	 * son Illustration ; le reste est repris de la Version courante `found`.
 	 */
 	function saveIllustrationFile(saver: Reader, worldId: string, found: CurrentEntry, illustrationFile: string | null) {
-		const { name, kind, aliases, text, visibility } = found;
+		const { name, kind, aliases, dating, text, visibility } = found;
 		return db.transaction((tx) =>
 			insertEntryRevision(
 				tx,
@@ -1178,6 +1211,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					name,
 					kindId: kind.id,
 					aliases,
+					dating,
 					text,
 					visibility,
 					illustrationFile
@@ -1279,6 +1313,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		e: {
 			name: string;
 			kindId: string;
+			dating: Dating | null;
 			aliases: string[];
 			illustrationFile: string | null;
 			visibility: Visibility;
@@ -1288,6 +1323,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return {
 			name: e.name,
 			kind: e.kindId,
+			dating: e.dating ? canonicalJson(e.dating) : '',
 			aliases: canonicalJson(e.aliases),
 			illustration: e.illustrationFile ?? '',
 			visibility: visibilityKey(e.visibility),
@@ -1839,9 +1875,27 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 		// L'envoi lu deux fois : sur la Version ouverte, pour savoir ce que le Membre a
 		// modifié ; sur la Version courante, pour y réinjecter les passages qu'il ne voit pas.
-		const mine = checkEntryInput(worldId, found.authorId, opened.visibility, input, saver, opened.text, restoring);
+		const mine = checkEntryInput(
+			worldId,
+			found.authorId,
+			opened.visibility,
+			opened.dating,
+			input,
+			saver,
+			opened.text,
+			restoring
+		);
 		if ('problem' in mine) return mine;
-		const onCurrent = checkEntryInput(worldId, found.authorId, found.visibility, input, saver, found.text, restoring);
+		const onCurrent = checkEntryInput(
+			worldId,
+			found.authorId,
+			found.visibility,
+			found.dating,
+			input,
+			saver,
+			found.text,
+			restoring
+		);
 		if ('problem' in onCurrent) return onCurrent;
 		const illustrationFile = restoring ? restoring.illustrationFile : opened.illustrationFile;
 
@@ -1861,6 +1915,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					theirs: {
 						name: found.name,
 						kind: found.kind,
+						dating: found.dating,
 						aliases: found.aliases,
 						illustration: found.illustrationAddress,
 						...theirText(saver, worldId, opened.text, found)
@@ -1873,6 +1928,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const saved = {
 			name: ours('name') ? mine.name : current.name,
 			kindId: ours('kind') ? mine.kindId : current.kindId,
+			dating: ours('dating') ? mine.dating : current.dating,
 			aliases: ours('aliases') ? mine.aliases : current.aliases,
 			text: ours('text') ? onCurrent.text : current.text,
 			visibility: ours('visibility') ? mine.visibility : current.visibility,
@@ -2390,7 +2446,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		createEntry(account: Account, worldId: string, input: EntryInput): CreateEntryResult {
 			const author = readerOf(account, worldId);
 			if (!author) return { problem: 'not-found' };
-			const checked = checkEntryInput(worldId, author.memberId, defaultVisibility, input, author);
+			const checked = checkEntryInput(worldId, author.memberId, defaultVisibility, null, input, author);
 			if ('problem' in checked) return checked;
 			const entryId = randomId();
 			// La Fiche et sa première Version se citent l'une l'autre : la clé étrangère de la
@@ -2478,11 +2534,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!reader) return null;
 			const found = visibleEntry(reader, worldId, entryId);
 			if (!found) return null;
-			const { id, name, kind, aliases, text, illustrationAddress, revisionId, authorId, visibility } = found;
+			const { id, name, kind, dating, aliases, text, illustrationAddress, revisionId, authorId, visibility } = found;
 			return {
 				id,
 				name,
 				kind,
+				dating,
 				aliases,
 				...shownText(reader, worldId, text),
 				illustration: illustrationAddress,
@@ -2525,6 +2582,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				latestRevisionId: history.versions[0].revisionId,
 				name: revision.name,
 				kind: kindOf(kind, revision.kindId),
+				dating: revision.dating,
 				aliases: revision.aliases,
 				...shownText(reader, worldId, filterText(revision.text, history.sees)),
 				hasIllustration: revision.illustrationFile !== null,
@@ -2562,12 +2620,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver || !history) return { problem: 'not-found' };
 			const revision = history.versions.find((v) => v.revisionId === input.revisionId)?.revision;
 			if (!revision) return { problem: 'unknown-revision' };
-			const { name, kindId, aliases, visibility } = revision;
+			const { name, kindId, dating, aliases, visibility } = revision;
 			return saveEntryOver(
 				saver,
 				worldId,
 				history.found,
-				{ ...input, name, kindId, aliases, visibility, text: filterText(revision.text, history.sees) },
+				{ ...input, name, kindId, dating, aliases, visibility, text: filterText(revision.text, history.sees) },
 				{ ...restoringFrom(revision.text, history.sees), illustrationFile: revision.illustrationFile }
 			);
 		},

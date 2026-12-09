@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDate, formatDateTime } from '#lib/dates.ts';
+	import { formatDating } from '#lib/dating.ts';
 	import { changedLabel, natureLabel } from '#lib/history.ts';
 	import { visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
@@ -67,6 +68,9 @@
 				{data.entry.kind.name}
 			</a>
 			<h1>{data.entry.name}</h1>
+			{#if data.entry.dating}
+				<p class="dating">{formatDating(data.entry.dating)}</p>
+			{/if}
 		</div>
 	</header>
 
@@ -327,6 +331,16 @@
 		line-height: 1.05;
 	}
 	.illustrated h1 {
+		color: #fff;
+		text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+	}
+	.dating {
+		margin: 0.4rem 0 0;
+		font-family: var(--font-display);
+		font-size: 1.25rem;
+		color: var(--text-muted);
+	}
+	.illustrated .dating {
 		color: #fff;
 		text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
 	}

@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { datingFromFields } from '../dating.ts';
 import { readEntryForm, shownValues } from '../form-values.ts';
 import { gateway } from './app.ts';
 import { refusedSave } from './form-fields.ts';
@@ -28,6 +29,7 @@ export async function submitEntryForm(
 		name: values.name,
 		kindId: values.kindId,
 		aliases: values.aliases,
+		dating: datingFromFields(values.dating),
 		text: values.text,
 		visibility: values.visibility,
 		confirmSelfExclusion: values.confirmSelfExclusion,

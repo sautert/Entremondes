@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import type { BoundFields, DatingFields } from './dating.ts';
 import type { SavedFrom } from './server/world-gateway.ts';
 import type { Visibility, VisibilityLevel } from './visibility.ts';
 
@@ -37,12 +38,28 @@ export function parseText(text: string): JSONContent | null {
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
 
+/** Les champs d'une borne de la Datation (`DatingField`) : `debut` ou `fin`. */
+function readBoundFields(form: FormData, prefix: 'debut' | 'fin'): BoundFields {
+	return {
+		year: field(form, `${prefix}Annee`),
+		month: field(form, `${prefix}Mois`),
+		day: field(form, `${prefix}Jour`),
+		approximate: form.has(`${prefix}Vers`)
+	};
+}
+
+/** Les champs de la Datation (`DatingField`), tels que tapés. */
+export function readDatingFields(form: FormData): DatingFields {
+	return { form: field(form, 'datation'), start: readBoundFields(form, 'debut'), end: readBoundFields(form, 'fin') };
+}
+
 /** Ce qu'envoie le formulaire d'une Fiche. */
 export function readEntryForm(form: FormData) {
 	return {
 		name: field(form, 'name'),
 		kindId: field(form, 'kindId'),
 		newKind: field(form, 'newKind'),
+		dating: readDatingFields(form),
 		aliases: form.getAll('alias').map(String),
 		text: parseText(field(form, 'text')),
 		...readVisibilityFields(form),
@@ -88,7 +105,7 @@ export const correctionLinePrefix = 'ligne:';
  * Ce qu'envoie le formulaire « Corriger » (téléphone) : le texte tel qu'ouvert, avec les
  * passages ajoutés (`text`), et chaque ligne corrigée en texte simple, par identifiant.
  * Pour une Note, ses titre et Type (tel qu'ouvert) ; pour une Fiche, ses nom, Type et Alias tels qu'ouverts.
- * Jamais de Visibilité : elle ne change pas sur téléphone.
+ * Jamais de Visibilité ni de Datation : elles ne changent pas sur téléphone.
  */
 export function readCorrectionForm(form: FormData) {
 	const lines: Record<string, string> = {};

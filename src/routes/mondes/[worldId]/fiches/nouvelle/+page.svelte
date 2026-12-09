@@ -2,6 +2,7 @@
 	import { knownMembers } from '#lib/members.ts';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import LocalDraftGate from '#lib/components/LocalDraftGate.svelte';
+	import { datingFields } from '#lib/dating.ts';
 	import { readEntryForm, shownValues } from '#lib/form-values.ts';
 	import { draftKey as keyFor } from '#lib/local-drafts.ts';
 	import { defaultVisibility } from '#lib/visibility.ts';
@@ -15,7 +16,14 @@
 		const sent = form?.values ?? (restored && shownValues(readEntryForm(restored)));
 		return sent
 			? { ...sent, text: sent.text ?? data.text }
-			: { name: '', kindId: data.kindId, aliases: [], text: data.text, visibility: defaultVisibility };
+			: {
+					name: '',
+					kindId: data.kindId,
+					dating: datingFields(null),
+					aliases: [],
+					text: data.text,
+					visibility: defaultVisibility
+				};
 	}
 	const me = $derived(data.members.find((m) => m.isMe)!);
 </script>
