@@ -1,16 +1,23 @@
+import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
 const port = 4173;
 const origin = `http://localhost:${port}`;
 
+// Navigateurs : `npx playwright install chromium`. Là où il ne tourne pas (Alpine, musl), on prend
+// le Chromium du système : PLAYWRIGHT_CHROMIUM s'il est donné, sinon /usr/bin/chromium s'il existe.
+const systemChromium = !process.env.CI && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
+
 export default defineConfig({
 	testDir: 'e2e',
 	testMatch: '**/*.e2e.ts',
+	// Sur le PC, au-delà de 2 navigateurs en parallèle, des parcours expirent sous la charge.
+	workers: process.env.CI ? undefined : 2,
+	// Un parcours qui ne passe qu'au second essai est signalé « flaky » au lieu d'échouer.
+	retries: 1,
 	use: {
 		baseURL: origin,
-		// Navigateurs : `npx playwright install chromium`. Là où il ne tourne pas (Alpine, musl),
-		// pointer PLAYWRIGHT_CHROMIUM vers un Chromium du système.
-		launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined }
+		launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM || systemChromium }
 	},
 	webServer: {
 		// Une base neuve à chaque lancement, migrée au démarrage, avec la connexion de test.

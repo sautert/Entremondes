@@ -5,6 +5,10 @@ L'application est en **Svelte 5** et **SvelteKit 3** (choix et raisons : `docs/a
 - écris les composants avec les **runes** (`$state`, `$derived`, `$effect`, `$props`), les événements en attributs (`onclick`) et les contenus passés en snippets (`{#snippet}`, `{@render}`) ;
 - avant d'utiliser une API de SvelteKit, vérifie-la dans la doc de la v3 (svelte.dev/docs/kit) ou dans les types de `@sveltejs/kit` installés.
 
+## Vérifier
+
+Avant de rendre la main, et pour préparer un worktree : `docs/agents/verification.md`.
+
 ## Agent skills
 
 ### Issue tracker

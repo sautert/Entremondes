@@ -1,0 +1,10 @@
+# Généré : par drizzle-kit (`npm run db:generate`), par `npm run auth:schema`, par les builds
+drizzle/
+src/lib/server/db/auth.schema.ts
+package-lock.json
+build/
+.svelte-kit/
+test-results/
+# La prose (spec, tickets, ADR, glossaire) garde la mise en forme de ses auteurs
+*.md
+.claude/
