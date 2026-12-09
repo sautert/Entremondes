@@ -1,6 +1,6 @@
 # Frise
 
-Status: ready-for-agent
+Status: resolved
 
 Source : la séance de questions du 2026-12-09, le [glossaire](../../GLOSSARY.md) (**Frise**, **Datation**, **Date en cours**) et l'[ADR 0006](../../docs/adr/0006-la-frise-est-faite-de-fiches-datees.md). Dans le code, on emploie l'équivalent anglais que donne le glossaire (_Timeline_, _Dating_, _Current date_).
 
