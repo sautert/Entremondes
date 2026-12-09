@@ -7,14 +7,15 @@ export default defineConfig({
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
-				runes: ({ filename }) =>
-					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
 			adapter: adapter()
 		})
 	],
 	test: {
 		expect: { requireAssertions: true },
+		// Au-delà de la moitié des cœurs, des tests du gateway dépassent leurs 5 s sous la charge.
+		maxWorkers: '50%',
 		projects: [
 			{
 				extends: './vite.config.ts',
