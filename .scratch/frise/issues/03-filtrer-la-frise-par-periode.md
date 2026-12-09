@@ -1,6 +1,6 @@
 # Filtrer la Frise par période
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 
 Voir `../spec.md` (section La page Frise).
