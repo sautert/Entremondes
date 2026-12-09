@@ -1,6 +1,6 @@
 # Types de Note
 
-Status: ready-for-agent
+Status: resolved
 
 ## Pourquoi
 

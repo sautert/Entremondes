@@ -1,6 +1,6 @@
 # Filtrer les Notes par Type
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 Voir `../spec.md`.
