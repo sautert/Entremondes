@@ -104,7 +104,7 @@ test("une Note a un Type : choisi à sa création, changé pour un nouveau Type,
 	await page.keyboard.type('Sans doute Bren.');
 	await page.getByRole('button', { name: 'Créer la Note' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Qui est le Corbeau ?' })).toBeVisible();
-	await expect(page.locator('main header')).toContainText('Théorie');
+	await expect(page.locator('main header')).toContainText('Note · Théorie');
 	const noteUrl = page.url();
 
 	// Modifier : un nouveau Type de Note, ajouté depuis le formulaire.
@@ -114,7 +114,7 @@ test("une Note a un Type : choisi à sa création, changé pour un nouveau Type,
 	await page.getByLabel('Nom du nouveau Type').fill('Rêve');
 	await page.getByRole('button', { name: 'Enregistrer' }).click();
 	await expect(page).toHaveURL(noteUrl);
-	await expect(page.locator('main header')).toContainText('Rêve');
+	await expect(page.locator('main header')).toContainText('Note · Rêve');
 
 	// L'adresse propose un Type (celui du filtre de la page Notes).
 	await page.getByRole('link', { name: 'Modifier' }).click();
@@ -125,6 +125,19 @@ test("une Note a un Type : choisi à sa création, changé pour un nouveau Type,
 	// Les Types de Fiche ne connaissent pas les Types de Note.
 	await page.goto(`${worldUrl}/fiches/nouvelle`);
 	await expect(page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Rêve' })).toHaveCount(0);
+
+	// L'adresse ne propose qu'un Type de Note de ce Monde : ni un Type de Fiche, ni n'importe quoi, ni celui d'un autre Monde.
+	const chosen = page.getByLabel('Type', { exact: true }).locator('option:checked');
+	const lieu = await page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Lieu' }).getAttribute('value');
+	await page.goto(`${worldUrl}/notes/nouvelle?type=${lieu}`);
+	await expect(chosen).toHaveText('Choisir un Type');
+	await page.goto(`${worldUrl}/notes/nouvelle?type=n-importe-quoi`);
+	await expect(chosen).toHaveText('Choisir un Type');
+	await page.goto('/');
+	await page.getByLabel('Nom du Monde').fill('Les Marches Grises');
+	await page.getByRole('button', { name: 'Créer le Monde' }).click();
+	await page.goto(`${page.url()}/notes/nouvelle?type=${reve}`);
+	await expect(chosen).toHaveText('Choisir un Type');
 });
 
 test('filtrer les Notes par Type : chaque Type avec le compte des seules Notes visibles, et « Nouvelle Note » propose le Type filtré', async ({
@@ -178,6 +191,20 @@ test('filtrer les Notes par Type : chaque Type avec le compte des seules Notes v
 	await page.goto(`${worldUrl}/notes`);
 	await filter.selectOption({ label: 'Autre (0)' });
 	await expect(page.getByText("Aucune Note de ce Type pour l'instant.")).toBeVisible();
+
+	// Un Type inconnu des Types de Note du Monde (un Type de Fiche, n'importe quoi) ne filtre rien.
+	await page.goto(`${worldUrl}/fiches/nouvelle`);
+	const lieu = await page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Lieu' }).getAttribute('value');
+	for (const type of [lieu, 'n-importe-quoi']) {
+		await page.goto(`${worldUrl}/notes?type=${type}`);
+		await expect(page.getByRole('heading', { level: 1, name: 'Notes (2)' })).toBeVisible();
+		await expect(filter.locator('option:checked')).toHaveText('Tous les Types (2)');
+		await expect(notes).toHaveCount(2);
+		await expect(page.getByRole('link', { name: 'Nouvelle Note' })).toHaveAttribute(
+			'href',
+			`${new URL(worldUrl).pathname}/notes/nouvelle`
+		);
+	}
 
 	// La MJ voit la Note secrète, et la compte.
 	await signInAs(page, 'Camille');

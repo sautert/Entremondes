@@ -6,6 +6,8 @@
 	let { data }: PageProps = $props();
 
 	const base = $derived(`/mondes/${data.world.id}/notes`);
+	/** Le paramètre d'adresse d'un Type (`?type=`), pour filtrer ou le proposer ; rien sans Type. */
+	const typeQuery = (kindId: string | undefined) => (kindId ? `?type=${encodeURIComponent(kindId)}` : '');
 	const kindName = $derived(data.world.noteKinds.find((k) => k.id === data.kindId)?.name);
 	const shown = $derived(kindName ? (data.counts.byKind[data.kindId!] ?? 0) : data.counts.total);
 </script>
@@ -22,10 +24,7 @@
 				id="kind-filter"
 				name="type"
 				value={data.kindId ?? ''}
-				onchange={(e) => {
-					const type = e.currentTarget.value;
-					goto(type ? `${base}?type=${encodeURIComponent(type)}` : base, { reset: false });
-				}}
+				onchange={(e) => goto(`${base}${typeQuery(e.currentTarget.value)}`, { reset: false })}
 			>
 				<option value="">Tous les Types ({data.counts.total})</option>
 				{#each data.world.noteKinds as kind (kind.id)}
@@ -36,9 +35,7 @@
 		</form>
 
 		<p class="desktop-only">
-			<a class="new" href="{base}/nouvelle{data.kindId ? `?type=${encodeURIComponent(data.kindId)}` : ''}"
-				>Nouvelle Note</a
-			>
+			<a class="new" href="{base}/nouvelle{typeQuery(data.kindId)}">Nouvelle Note</a>
 		</p>
 	</div>
 
