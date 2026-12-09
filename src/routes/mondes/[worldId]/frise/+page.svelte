@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { formatDating } from '#lib/dating.ts';
+	import { page } from '$app/state';
+	import { compareBounds, formatDating, type Dating } from '#lib/dating.ts';
 	import { byCentury, centuryLabel, factAnchor } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
 
@@ -8,9 +9,28 @@
 	const base = $derived(`/mondes/${data.world.id}`);
 	/** Les faits sous leurs repères de siècle ; seuls les siècles qui en ont un figurent. */
 	const sections = $derived(byCentury(data.facts, (fact) => fact.dating.start.year));
+
+	/** Deux faits voisins au même rang : l'ordre manuel peut les échanger. */
+	const sameRank = (a: { dating: Dating } | undefined, b: { dating: Dating } | undefined) =>
+		!!a && !!b && compareBounds(a.dating.start, b.dating.start) === 0;
 </script>
 
 <svelte:head><title>Frise · {data.world.name} · Entremondes</title></svelte:head>
+
+<!-- L'ordre manuel, sur ordinateur : seulement vers un voisin visible de même rang. -->
+{#snippet reorder(fact: { id: string; name: string }, up: boolean, down: boolean)}
+	{#if up || down}
+		<form method="POST" action="{base}/frise/deplacer{page.url.search}" class="reorder desktop-only">
+			<input type="hidden" name="entryId" value={fact.id} />
+			{#if up}
+				<button name="direction" value="monter" aria-label="Monter « {fact.name} »" title="Monter">↑</button>
+			{/if}
+			{#if down}
+				<button name="direction" value="descendre" aria-label="Descendre « {fact.name} »" title="Descendre">↓</button>
+			{/if}
+		</form>
+	{/if}
+{/snippet}
 
 <main>
 	<h1>Frise</h1>
@@ -26,11 +46,12 @@
 			<section aria-labelledby={century.anchor}>
 				<h2 id={century.anchor}>{centuryLabel(century)}</h2>
 				<ol>
-					{#each rows as fact (fact.id)}
+					{#each rows as fact, i (fact.id)}
 						<li id={factAnchor(fact.id)}>
 							<span class="date">{formatDating(fact.dating)}</span>
 							<a href="{base}/fiches/{fact.id}">{fact.name}</a>
 							<span class="kind">{fact.kind.name}</span>
+							{@render reorder(fact, sameRank(rows[i - 1], fact), sameRank(fact, rows[i + 1]))}
 						</li>
 					{/each}
 				</ol>
@@ -118,6 +139,26 @@
 	li a {
 		font-size: 1.1rem;
 		font-weight: 600;
+	}
+	.reorder {
+		display: inline-flex;
+		gap: 0.2rem;
+		margin-left: 0.4rem;
+		vertical-align: 0.15em;
+	}
+	.reorder button {
+		padding: 0 0.45rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-pill);
+		background: none;
+		color: var(--text-muted);
+		font-size: 0.8rem;
+		line-height: 1.4;
+		cursor: pointer;
+	}
+	.reorder button:hover {
+		border-color: var(--world);
+		color: var(--world);
 	}
 	.kind {
 		display: inline-block;

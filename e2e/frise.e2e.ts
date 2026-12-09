@@ -72,3 +72,31 @@ test('la Frise : vide, puis les faits dans l’ordre, par siècle, avec un aller
 	await expect(page).toHaveURL(`${worldUrl}/frise`);
 	await expect(facts).toHaveCount(3);
 });
+
+test('l’ordre manuel : monter et descendre un fait parmi ceux de son rang, sur ordinateur seulement', async ({
+	page
+}) => {
+	const worldUrl = await signInAndCreateWorld(page, 'Camille', 'Les Annales de Port-Sel');
+	await createDatedEntry(page, worldUrl, 'La fondation', 250);
+	await createDatedEntry(page, worldUrl, 'Le traité', 312);
+	await createDatedEntry(page, worldUrl, 'La révolte', 312);
+
+	await page.goto(`${worldUrl}/frise`);
+	const facts = page.getByRole('main').getByRole('region').getByRole('listitem');
+	// Seulement là où un voisin de même rang le permet.
+	await expect(facts.getByRole('button')).toHaveCount(2);
+	await expect(page.getByRole('button', { name: 'Descendre « Le traité »' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Monter « La révolte »' })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Monter « La révolte »' }).click();
+	await expect(facts).toHaveText([/La fondation/, /La révolte/, /Le traité/]);
+	await expect(page).toHaveURL(new RegExp(`${worldUrl}/frise#fait-`));
+	await page.getByRole('button', { name: 'Monter « Le traité »' }).click();
+	await expect(facts).toHaveText([/La fondation/, /Le traité/, /La révolte/]);
+
+	// Sur téléphone, on consulte seulement.
+	await page.setViewportSize(phone);
+	await page.goto(`${worldUrl}/frise`);
+	await expect(facts).toHaveCount(3);
+	await expect(page.getByRole('button', { name: /^Monter|^Descendre/ })).toHaveCount(0);
+});

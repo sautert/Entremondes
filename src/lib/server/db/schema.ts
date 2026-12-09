@@ -96,6 +96,12 @@ export const entry = sqliteTable(
 		/** La suppression douce : quand, et par quel Membre ; `null` tant qu'elle est là. */
 		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
 		deletedById: text('deleted_by_id').references(() => member.id),
+		/**
+		 * Sa place sur la Frise parmi les faits de même rang (le plus petit en tête) : l'ordre
+		 * manuel. Hors de la Version ; une Fiche qui reçoit un rang prend une place après toutes
+		 * celles du Monde. `null` pour une Fiche qui n'a jamais été datée.
+		 */
+		timelinePlace: integer('timeline_place'),
 		createdAt: createdAt()
 	},
 	(t) => [index('entry_world_id_idx').on(t.worldId)]
