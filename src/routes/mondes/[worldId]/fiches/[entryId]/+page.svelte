@@ -172,7 +172,7 @@
 
 	<div id="panneau-notes" role="tabpanel" aria-labelledby="onglet-notes" hidden={tab !== 'notes'}>
 		{#if data.entry.mentionedIn.length}
-			<ol class="notes-by-date" aria-label="Notes qui la mentionnent">
+			<ol class="notes-by-date thread" aria-label="Notes qui la mentionnent">
 				{#each data.entry.mentionedIn as note (note.id)}
 					<li>
 						<time datetime={note.createdAt.toISOString()}>{formatDate(note.createdAt)}</time>
@@ -611,39 +611,6 @@
 	.new a:hover {
 		border-color: var(--world);
 		color: var(--world);
-	}
-
-	/* Les Notes qui la mentionnent, par date, sur un fil. */
-	.notes-by-date {
-		margin: 0;
-		padding: 0 0 0 1.25rem;
-		border-left: 2px solid var(--world-soft);
-		list-style: none;
-	}
-	.notes-by-date li {
-		position: relative;
-		padding: 0.4rem 0 0.9rem;
-	}
-	.notes-by-date li::before {
-		content: '';
-		position: absolute;
-		left: -1.25rem;
-		top: 0.85rem;
-		width: 0.75rem;
-		height: 0.75rem;
-		margin-left: -0.45rem;
-		border-radius: 50%;
-		background: var(--world);
-		box-shadow: 0 0 0 4px var(--bg);
-	}
-	.notes-by-date time {
-		display: block;
-		font-size: 0.85rem;
-		color: var(--text-muted);
-	}
-	.notes-by-date a {
-		font-size: 1.1rem;
-		font-weight: 600;
 	}
 
 	/* L'historique d'une Relation, sous les cartes. */

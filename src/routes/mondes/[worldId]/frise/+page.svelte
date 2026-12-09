@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { boundFields, compareBounds, formatBound, formatDating, monthNames, noBoundFields } from '#lib/dating.ts';
+	import { boundFields, compareBounds, formatBound, formatDating, noBoundFields } from '#lib/dating.ts';
+	import MonthSelect from '#lib/components/MonthSelect.svelte';
 	import { datingProblems } from '#lib/dating-problems.ts';
 	import { byCentury, centuryLabel, currentDateWithin, factAnchor, withCurrentDate } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
@@ -96,12 +97,7 @@
 					</label>
 					<label>
 						Mois
-						<select name="dateMois" value={shown.currentDate.month}>
-							<option value="">—</option>
-							{#each monthNames as month, i (month)}
-								<option value={String(i + 1)}>{month}</option>
-							{/each}
-						</select>
+						<MonthSelect name="dateMois" value={shown.currentDate.month} />
 					</label>
 					<label>
 						Jour
@@ -141,7 +137,7 @@
 		{#each sections as { century, rows } (century.anchor)}
 			<section aria-labelledby={century.anchor}>
 				<h2 id={century.anchor}>{centuryLabel(century, eras)}</h2>
-				<ol>
+				<ol class="thread">
 					{#each rows as row, i (row.kind === 'today' ? 'aujourd-hui' : row.fact.id)}
 						{#if row.kind === 'today'}
 							<li class="today">Aujourd’hui · {formatBound(row.bound, eras)}</li>
@@ -259,41 +255,13 @@
 		color: var(--text-muted);
 		scroll-margin-top: 1rem;
 	}
-	ol {
-		margin: 0;
-		padding: 0 0 0 1.25rem;
-		border-left: 2px solid var(--world-soft);
-		list-style: none;
-	}
+	/* Le fil des faits : app.css (`.thread`). */
 	li {
-		position: relative;
-		padding: 0.4rem 0 0.9rem;
 		scroll-margin-top: 1rem;
-	}
-	li::before {
-		content: '';
-		position: absolute;
-		left: -1.25rem;
-		top: 0.85rem;
-		width: 0.75rem;
-		height: 0.75rem;
-		margin-left: -0.45rem;
-		border-radius: 50%;
-		background: var(--world);
-		box-shadow: 0 0 0 4px var(--bg);
 	}
 	/* Le fait qu'une Fiche vient de désigner. */
 	li:target a {
 		background: var(--world-soft);
-	}
-	.date {
-		display: block;
-		font-size: 0.85rem;
-		color: var(--text-muted);
-	}
-	li a {
-		font-size: 1.1rem;
-		font-weight: 600;
 	}
 	.reorder {
 		display: inline-flex;

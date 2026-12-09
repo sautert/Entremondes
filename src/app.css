@@ -155,6 +155,42 @@ a:hover {
 	height: 1.05em;
 }
 
+/*
+ * Un fil : une liste par date, chaque ligne marquée d'un point sur un trait, sa date au-dessus
+ * de son lien (la Frise, les Notes par date). `:where` : chaque page peut l'ajuster.
+ */
+:where(ol.thread) {
+	margin: 0;
+	padding: 0 0 0 1.25rem;
+	border-left: 2px solid var(--world-soft);
+	list-style: none;
+}
+:where(ol.thread > li) {
+	position: relative;
+	padding: 0.4rem 0 0.9rem;
+}
+:where(ol.thread > li)::before {
+	content: '';
+	position: absolute;
+	left: -1.25rem;
+	top: 0.85rem;
+	width: 0.75rem;
+	height: 0.75rem;
+	margin-left: -0.45rem;
+	border-radius: 50%;
+	background: var(--world);
+	box-shadow: 0 0 0 4px var(--bg);
+}
+:where(ol.thread > li > :is(time, .date)) {
+	display: block;
+	font-size: 0.85rem;
+	color: var(--text-muted);
+}
+:where(ol.thread > li > a) {
+	font-size: 1.1rem;
+	font-weight: 600;
+}
+
 ::selection {
 	background: var(--world-soft);
 	color: var(--text);

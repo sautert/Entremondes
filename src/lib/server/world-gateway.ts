@@ -899,9 +899,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const order = (place: number | null) => place ?? Infinity;
 		return facts
 			.map((fact) => ({ fact, place: places.get(fact.id) ?? null }))
-			.sort(
-				(a, b) => compareBounds(a.fact.dating.start, b.fact.dating.start) || order(a.place) - order(b.place) || 0
-			);
+			.sort((a, b) => compareBounds(a.fact.dating.start, b.fact.dating.start) || order(a.place) - order(b.place) || 0);
 	}
 
 	/**

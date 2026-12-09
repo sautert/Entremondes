@@ -4,7 +4,11 @@ import {
 	compareBounds,
 	formatBound,
 	noEraLabels,
-	typedInteger, type Dating, type DatingBound, type EraLabels } from './dating.ts';
+	typedInteger,
+	type Dating,
+	type DatingBound,
+	type EraLabels
+} from './dating.ts';
 
 /** Un siècle de la Frise : les années de `start` à `end`, et l'ancre de son repère. */
 export interface Century {

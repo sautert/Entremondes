@@ -3,13 +3,13 @@
 		datingFromFields,
 		datingProblem,
 		formatDating,
-		monthNames,
 		type BoundFields,
 		type DatingFields,
 		type EraLabels
 	} from '#lib/dating.ts';
 	import { datingProblems } from '#lib/dating-problems.ts';
 	import { untrack } from 'svelte';
+	import MonthSelect from './MonthSelect.svelte';
 
 	interface Props {
 		/** Les champs au départ : la Datation de la Fiche ouverte, ou ce qui a été envoyé. */
@@ -36,12 +36,7 @@
 		</label>
 		<label>
 			Mois
-			<select name="{prefix}Mois" bind:value={bound.month}>
-				<option value="">—</option>
-				{#each monthNames as month, i (month)}
-					<option value={String(i + 1)}>{month}</option>
-				{/each}
-			</select>
+			<MonthSelect name="{prefix}Mois" bind:value={bound.month} />
 		</label>
 		<label>
 			Jour
