@@ -66,6 +66,18 @@ _À éviter_ : lien, tag, référence
 Un lien orienté entre deux **Fiches**, porté par un libellé libre (« sœur de ») et éventuellement un libellé inverse (« frère de »).
 _À éviter_ : lien, connexion, association
 
+**Frise** (_Timeline_) :
+La chronologie d'un **Monde**, unique pour ce **Monde**, où figurent dans l'ordre de son histoire les **Fiches** qu'on y a placées, au fil de ce que le groupe découvre.
+_À éviter_ : chronologie, ligne du temps, calendrier
+
+**Datation** (_Dating_) :
+La place d'une **Fiche** sur la **Frise** : une date du **Monde** ou une période entre deux dates, chacune avec une année, un mois et un jour facultatifs, et éventuellement approximative (« vers 250 ») ; elle fait partie de la **Fiche** et en partage la **Visibilité**. Une **Fiche** sans **Datation** n'est pas sur la **Frise**. À ne pas confondre avec la date réelle d'une séance ou d'une **Version**.
+_À éviter_ : date, époque, moment
+
+**Date en cours** (_Current date_) :
+Le moment où en est l'histoire du **Monde** dans l'aventure, que le **MJ** avance au fil des séances et que la **Frise** marque « Aujourd'hui ».
+_À éviter_ : présent, date du jour, année actuelle
+
 **Fusion** (_Merge_) :
 La réunion, par un **MJ**, de deux **Fiches** qui désignent la même chose en une seule : la **Fiche gardée** reçoit le contenu de la **Fiche absorbée**, qui disparaît ; une **Fusion** ne rend jamais visible à quelqu'un ce qu'il ne voyait pas.
 _À éviter_ : dédoublonnage
