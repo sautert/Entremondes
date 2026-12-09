@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoLeak } from './testing/leak.ts';
 import { createTestBed } from './testing/test-bed.ts';
@@ -26,7 +26,11 @@ function mention(id: string, label: string) {
 
 /** Une petite image PNG, comme un Membre en enverrait une. */
 async function tinyPng() {
-	return new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: "#a05a2c" } }).png().toBuffer());
+	return new Uint8Array(
+		await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a05a2c' } })
+			.png()
+			.toBuffer()
+	);
 }
 
 function doc(...blocks: Block[]) {
@@ -83,10 +87,19 @@ function givenWorldWithMembers() {
 			visibility,
 			baseRevisionId: opened.revisionId
 		});
-		if (!("revisionId" in saved)) throw new Error(JSON.stringify(saved));
+		if (!('revisionId' in saved)) throw new Error(JSON.stringify(saved));
 	}
 
-	return { ...bed, worldId, members, kinds: { personnage, lieu }, givenEntry, givenNote, givenRelation, saveVisibility };
+	return {
+		...bed,
+		worldId,
+		members,
+		kinds: { personnage, lieu },
+		givenEntry,
+		givenNote,
+		givenRelation,
+		saveVisibility
+	};
 }
 
 afterEach(() => {
@@ -108,7 +121,10 @@ describe('supprimer une Fiche', () => {
 
 	it('ne laisse aucune trace : listes, compteurs, recherche, suggestions `@`, Mentions, Relations, historique', async () => {
 		const { gateway, accounts, worldId, kinds, givenEntry, givenNote, givenRelation } = givenWorldWithMembers();
-		const bren = givenEntry(accounts.lea, 'Bren Zorvex', { aliases: ['Forge Zorvex'], text: doc(p(t('Texte zorvex.'))) });
+		const bren = givenEntry(accounts.lea, 'Bren Zorvex', {
+			aliases: ['Forge Zorvex'],
+			text: doc(p(t('Texte zorvex.')))
+		});
 		const alia = givenEntry(accounts.lea, 'Alia');
 		givenRelation(accounts.lea, alia, bren, 'sœur de');
 		const noteId = givenNote(accounts.lea, 'Séance 1', doc(p(t('On croise '), mention(bren, 'Bren Zorvex'), t('.'))));
@@ -134,7 +150,10 @@ describe('supprimer une Fiche', () => {
 			expect(seen.suggestions).toEqual([]);
 			expect(seen.alia?.relations).toEqual([]);
 			expect(seen.history).toBeNull();
-			expect(seen.note?.text.content?.[0].content?.[1]).toEqual({ type: 'mention', attrs: { id: null, label: 'Bren Zorvex' } });
+			expect(seen.note?.text.content?.[0].content?.[1]).toEqual({
+				type: 'mention',
+				attrs: { id: null, label: 'Bren Zorvex' }
+			});
 			expect(gateway.openIllustration(account, worldId, bren, illustration)).toBeNull();
 			expectNoLeak(seen, bren);
 		}
@@ -154,7 +173,11 @@ describe('supprimer une Note', () => {
 	it('la rend introuvable et sans trace : liste, compteur, recherche, « Notes qui la mentionnent », historique', () => {
 		const { gateway, accounts, worldId, givenEntry, givenNote } = givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea, 'Bren');
-		const noteId = givenNote(accounts.lea, 'Séance zorvex', doc(p(t('On croise '), mention(bren, 'Bren'), t(' texte zorvex.'))));
+		const noteId = givenNote(
+			accounts.lea,
+			'Séance zorvex',
+			doc(p(t('On croise '), mention(bren, 'Bren'), t(' texte zorvex.')))
+		);
 		givenNote(accounts.lea, 'Séance 2');
 
 		expect(gateway.deleteNote(accounts.tom, worldId, noteId)).toEqual({ ok: true });
@@ -180,7 +203,7 @@ describe('supprimer une Note', () => {
 		expect(gateway.deleteNote(accounts.lea, worldId, noteId)).toEqual({ problem: 'not-found' });
 	});
 
-	it("une Note que le Membre ne voit pas est introuvable et reste là", () => {
+	it('une Note que le Membre ne voit pas est introuvable et reste là', () => {
 		const { gateway, accounts, worldId, givenNote } = givenWorldWithMembers();
 		const noteId = givenNote(accounts.lea, 'Secrète');
 		gateway.saveNote(accounts.lea, worldId, noteId, {
@@ -235,7 +258,8 @@ describe('« Supprimé · Annuler »', () => {
 
 describe('la Corbeille du MJ', () => {
 	it('liste les Fiches, Notes et Relations supprimées (sorte, Type, qui, quand), la plus récente d’abord, filtrable par sorte', () => {
-		const { gateway, accounts, worldId, members, kinds, givenEntry, givenNote, givenRelation, noteKind } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, members, kinds, givenEntry, givenNote, givenRelation, noteKind } =
+			givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea, 'Bren', { kindId: kinds.lieu.id });
 		const alia = givenEntry(accounts.lea, 'Alia');
 		const cael = givenEntry(accounts.lea, 'Cael');
@@ -307,7 +331,11 @@ describe('restaurer depuis la Corbeille', () => {
 		gateway.deleteEntry(accounts.tom, worldId, bren);
 
 		const trashed = gateway.openTrashedEntry(accounts.camille, worldId, bren);
-		expect(trashed).toMatchObject({ name: 'Bren', aliases: ['le Forgeron'], deletedBy: { id: members.tom, name: 'Tom' } });
+		expect(trashed).toMatchObject({
+			name: 'Bren',
+			aliases: ['le Forgeron'],
+			deletedBy: { id: members.tom, name: 'Tom' }
+		});
 		expect(gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'entry', id: bren })).toEqual({ ok: true });
 
 		const { revisionId: _, ...after } = gateway.openEntry(accounts.tom, worldId, bren)!;
@@ -328,7 +356,10 @@ describe('restaurer depuis la Corbeille', () => {
 		const noteId = givenNote(accounts.lea, 'Séance 1');
 		gateway.deleteNote(accounts.tom, worldId, noteId);
 
-		expect(gateway.openTrashedNote(accounts.camille, worldId, noteId)).toMatchObject({ title: 'Séance 1', kind: { name: 'Autre' } });
+		expect(gateway.openTrashedNote(accounts.camille, worldId, noteId)).toMatchObject({
+			title: 'Séance 1',
+			kind: { name: 'Autre' }
+		});
 		expect(gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'note', id: noteId })).toEqual({ ok: true });
 
 		expect(gateway.listNotes(accounts.sam, worldId)?.map((n) => n.id)).toEqual([noteId]);
@@ -361,13 +392,18 @@ describe('restaurer depuis la Corbeille', () => {
 		expect(gateway.listTrash(accounts.camille, worldId)?.map((i) => i.id)).toEqual([deletedBefore]);
 	});
 
-	it("une Mention vers la Fiche supprimée garde sa Fiche quand un autre Membre réenregistre le texte", () => {
+	it('une Mention vers la Fiche supprimée garde sa Fiche quand un autre Membre réenregistre le texte', () => {
 		const { gateway, accounts, worldId, givenEntry, givenNote } = givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea, 'Bren');
 		const noteId = givenNote(accounts.lea, 'Séance 1', doc(p(t('On croise '), mention(bren, 'Bren'), t('.'))));
 		gateway.deleteEntry(accounts.tom, worldId, bren);
 		const opened = gateway.openNote(accounts.sam, worldId, noteId)!;
-		gateway.saveNote(accounts.sam, worldId, noteId, { title: 'Séance 1 bis', kindId: opened.kind.id, text: opened.text, baseRevisionId: opened.revisionId });
+		gateway.saveNote(accounts.sam, worldId, noteId, {
+			title: 'Séance 1 bis',
+			kindId: opened.kind.id,
+			text: opened.text,
+			baseRevisionId: opened.revisionId
+		});
 
 		gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'entry', id: bren });
 
@@ -390,7 +426,9 @@ describe('restaurer depuis la Corbeille', () => {
 
 		gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'entry', id: bren });
 		expect(gateway.listTrash(accounts.camille, worldId)).toMatchObject([{ id: relationId, waitingFor: [] }]);
-		expect(gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'relation', id: relationId })).toEqual({ ok: true });
+		expect(gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'relation', id: relationId })).toEqual({
+			ok: true
+		});
 		expect(gateway.openEntry(accounts.sam, worldId, bren)?.relations.map((r) => r.id)).toEqual([relationId]);
 		expect(gateway.listRelationHistory(accounts.sam, worldId, relationId)?.map((v) => v.nature)).toEqual([
 			'recovery',
@@ -414,7 +452,11 @@ describe('revue : ce que la restauration doit ramener', () => {
 	it('une Fiche et une Note restaurées se retrouvent par la recherche, et la Note la mentionne de nouveau', () => {
 		const { gateway, accounts, worldId, givenEntry, givenNote } = givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea, 'Bren Zorvex', { aliases: ['Forge Zorvex'] });
-		const noteId = givenNote(accounts.lea, 'Séance zorvex', doc(p(t('On croise '), mention(bren, 'Bren Zorvex'), t('.'))));
+		const noteId = givenNote(
+			accounts.lea,
+			'Séance zorvex',
+			doc(p(t('On croise '), mention(bren, 'Bren Zorvex'), t('.')))
+		);
 		gateway.deleteNote(accounts.tom, worldId, noteId);
 		gateway.deleteEntry(accounts.tom, worldId, bren);
 

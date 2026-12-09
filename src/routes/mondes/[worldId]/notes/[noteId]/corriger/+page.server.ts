@@ -13,5 +13,6 @@ export const load: PageServerLoad = ({ locals, params }) => {
 };
 
 export const actions: Actions = {
-	default: ({ request, locals, params }) => submitNoteCorrection(request, requireAccount(locals), params.worldId, params.noteId)
+	default: ({ request, locals, params }) =>
+		submitNoteCorrection(request, requireAccount(locals), params.worldId, params.noteId)
 };

@@ -18,8 +18,8 @@
 
 <main>
 	<p class="version">
-		Version du <time datetime={revision.createdAt.toISOString()}>{formatDateTime(revision.createdAt)}</time>,
-		par {revision.savedBy.name}{#if nature}&nbsp;({nature}){/if}
+		Version du <time datetime={revision.createdAt.toISOString()}>{formatDateTime(revision.createdAt)}</time>, par {revision
+			.savedBy.name}{#if nature}&nbsp;({nature}){/if}
 		{#if revision.latest}· version actuelle{/if}
 		· <a href="{entryHref}/historique">Historique</a> · <a href={entryHref}>Retour à la Fiche</a>
 	</p>
@@ -71,7 +71,11 @@
 							{ element: 'kind', label: 'Type', value: theirs.kind.name },
 							{ element: 'aliases', label: 'Alias', value: theirs.aliases.join(', ') },
 							{ element: 'illustration', label: 'Illustration', value: theirs.illustration ? 'oui' : 'aucune' },
-							{ element: 'visibility', label: 'Visibilité', value: visibilityLabel(theirs.visibility, theirs.author, meId) }
+							{
+								element: 'visibility',
+								label: 'Visibilité',
+								value: visibilityLabel(theirs.visibility, theirs.author, meId)
+							}
 						]}
 						textChanges={theirs.textChanges}
 					/>

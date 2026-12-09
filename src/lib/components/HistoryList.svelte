@@ -17,9 +17,9 @@
 		{@const nature = natureLabel(version.nature)}
 		{@const changed = changedLabel(version.changed)}
 		<li>
-			<a href={hrefOf(version)}
-				><time datetime={version.createdAt.toISOString()}>{formatDateTime(version.createdAt)}</time></a
-			>
+			<a href={hrefOf(version)}>
+				<time datetime={version.createdAt.toISOString()}>{formatDateTime(version.createdAt)}</time>
+			</a>
 			· {version.savedBy.name}
 			{#if nature}· <em>{nature}</em>{/if}
 			{#if changed}· {changed}{/if}

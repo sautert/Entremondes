@@ -63,9 +63,9 @@
 			<a class="add-illustration desktop-only" href="{entryHref}/illustration">Ajouter une Illustration</a>
 		{/if}
 		<div class="caption">
-			<a class="kind" href="/mondes/{data.world.id}/fiches?type={encodeURIComponent(data.entry.kind.id)}"
-				>{data.entry.kind.name}</a
-			>
+			<a class="kind" href="/mondes/{data.world.id}/fiches?type={encodeURIComponent(data.entry.kind.id)}">
+				{data.entry.kind.name}
+			</a>
 			<h1>{data.entry.name}</h1>
 		</div>
 	</header>
@@ -139,12 +139,16 @@
 						<a
 							class="desktop-only"
 							href="/mondes/{data.world.id}/relations/{relation.id}/modifier?fiche={data.entry.id}"
-							aria-label="Modifier la Relation avec {relation.other.name}">Modifier</a
+							aria-label="Modifier la Relation avec {relation.other.name}"
 						>
+							Modifier
+						</a>
 						<a
 							href="{entryHref}?historique={relation.id}#relation-{relation.id}"
-							aria-label="Historique de la Relation avec {relation.other.name}">Historique</a
+							aria-label="Historique de la Relation avec {relation.other.name}"
 						>
+							Historique
+						</a>
 					</p>
 				</li>
 			{/each}
@@ -184,7 +188,9 @@
 	>
 		<img src={illustrationSrc} alt="Illustration de {data.entry.name}, en entier" />
 		<form method="dialog">
-			<button aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+			<button aria-label="Fermer">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+			</button>
 		</form>
 	</dialog>
 {/if}

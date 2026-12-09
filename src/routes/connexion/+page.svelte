@@ -15,8 +15,8 @@
 
 	{#if data.refusal === 'invite-required'}
 		<p class="problem" role="alert">
-			Il faut une Invitation pour ouvrir un compte. Demande le lien au MJ de ton Monde, puis
-			ouvre-le avant de te connecter.
+			Il faut une Invitation pour ouvrir un compte. Demande le lien au MJ de ton Monde, puis ouvre-le avant de te
+			connecter.
 		</p>
 	{:else if data.refusal}
 		<p class="problem" role="alert">La connexion par Discord n'a pas abouti. Réessaie.</p>

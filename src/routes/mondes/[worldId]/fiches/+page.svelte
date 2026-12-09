@@ -11,7 +11,9 @@
 <svelte:head><title>Fiches · {data.world.name} · Entremondes</title></svelte:head>
 
 <main>
-	<h1>Fiches{#if kindName}&nbsp;: {kindName}{/if}</h1>
+	<h1>
+		Fiches{#if kindName}&nbsp;: {kindName}{/if}
+	</h1>
 
 	<div class="toolbar">
 		<form method="get" action={base}>
@@ -34,9 +36,9 @@
 		</form>
 
 		<p class="desktop-only">
-			<a class="new" href="{base}/nouvelle{data.kindId ? `?type=${encodeURIComponent(data.kindId)}` : ''}"
-				>Nouvelle Fiche</a
-			>
+			<a class="new" href="{base}/nouvelle{data.kindId ? `?type=${encodeURIComponent(data.kindId)}` : ''}">
+				Nouvelle Fiche
+			</a>
 		</p>
 	</div>
 
@@ -50,7 +52,9 @@
 			{/each}
 		</ul>
 	{:else}
-		<p>Aucune Fiche{#if kindName}&nbsp;de ce Type{/if} pour l'instant.</p>
+		<p>
+			Aucune Fiche{#if kindName}&nbsp;de ce Type{/if} pour l'instant.
+		</p>
 	{/if}
 </main>
 
@@ -106,7 +110,9 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface);
-		transition: border-color 0.12s, transform 0.12s;
+		transition:
+			border-color 0.12s,
+			transform 0.12s;
 	}
 	li:hover {
 		border-color: var(--world);

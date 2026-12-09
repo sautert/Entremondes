@@ -130,7 +130,10 @@ export const entryRevision = sqliteTable(
 		/** La Visibilité, relative à l'Auteur de la Fiche. */
 		visibility: text('visibility').$type<VisibilityLevel>().notNull().default('world'),
 		/** Les Membres choisis (sans l'Auteur), pour la Visibilité `chosen_members`. */
-		chosenMemberIds: text('chosen_member_ids', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+		chosenMemberIds: text('chosen_member_ids', { mode: 'json' })
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'`),
 		/** Le texte : le JSON ProseMirror complet. */
 		text: text('text', { mode: 'json' }).$type<TextDocument>().notNull(),
 		/** Le fichier de l'Illustration (nom aléatoire, dans le dossier des Illustrations) ; `null` sans Illustration. */

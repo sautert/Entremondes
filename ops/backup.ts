@@ -1,14 +1,5 @@
 import Database from 'better-sqlite3';
-import {
-	copyFileSync,
-	cpSync,
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	renameSync,
-	rmSync,
-	statSync
-} from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { copiesToKeep } from './rotation.ts';
 
@@ -92,12 +83,7 @@ function checkIntegrity(file: string) {
  * ne peuvent être recopiées (dossier introuvable compris) : aucune copie de la base n'est
  * alors gardée, ni effacée.
  */
-export function backUp({
-	database,
-	illustrations,
-	destination,
-	now = new Date()
-}: BackupPlace & { now?: Date }) {
+export function backUp({ database, illustrations, destination, now = new Date() }: BackupPlace & { now?: Date }) {
 	const copies = join(destination, 'base');
 	const copy = join(copies, copyName(now));
 	takeCopy({ database, illustrations, destination }, copy);

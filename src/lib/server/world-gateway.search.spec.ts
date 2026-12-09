@@ -14,7 +14,11 @@ function p(text: string): Block {
 }
 
 function passage(visibility: Visibility, ...blocks: Block[]): Block {
-	return { type: 'restrictedPassage', attrs: { visibility: visibility.level, memberIds: visibility.memberIds }, content: blocks };
+	return {
+		type: 'restrictedPassage',
+		attrs: { visibility: visibility.level, memberIds: visibility.memberIds },
+		content: blocks
+	};
 }
 
 function doc(...blocks: Block[]) {
@@ -29,7 +33,8 @@ function read(parts: Highlighted): string {
 /** Un résultat tel qu'on le lit dans la liste. */
 function line(hit: SearchHit): string {
 	if (hit.type === 'note') return `Note ${read(hit.title)}${hit.excerpt ? ` — ${read(hit.excerpt)}` : ''}`;
-	const found = hit.found && ('alias' in hit.found ? ` (alias ${read(hit.found.alias)})` : ` — ${read(hit.found.excerpt)}`);
+	const found =
+		hit.found && ('alias' in hit.found ? ` (alias ${read(hit.found.alias)})` : ` — ${read(hit.found.excerpt)}`);
 	return `${read(hit.name)} · ${hit.kind.name}${found ?? ''}`;
 }
 
@@ -60,7 +65,12 @@ function givenWorldWithMembers() {
 	}
 
 	function note(account: keyof typeof accounts, title: string, more: Partial<NoteInput> = {}) {
-		const created = gateway.createNote(accounts[account], worldId, { kindId: noteKind(worldId), title, text: doc(), ...more });
+		const created = gateway.createNote(accounts[account], worldId, {
+			kindId: noteKind(worldId),
+			title,
+			text: doc(),
+			...more
+		});
 		if ('problem' in created) throw new Error(`Note refusée : ${created.problem}`);
 		return created.noteId;
 	}
@@ -115,9 +125,11 @@ describe("l'ordre des résultats", () => {
 		]);
 	});
 
-	it("dans un même niveau, par pertinence", () => {
+	it('dans un même niveau, par pertinence', () => {
 		const { entry, lines } = givenWorldWithMembers();
-		entry('lea', 'Bren', { text: doc(p('Une longue histoire de famille, de voyages et de dettes, où passe la forge une fois.')) });
+		entry('lea', 'Bren', {
+			text: doc(p('Une longue histoire de famille, de voyages et de dettes, où passe la forge une fois.'))
+		});
 		entry('lea', 'Aldric', { text: doc(p('La forge, la forge, toujours la forge.')) });
 
 		expect(lines('tom', 'forge').map((l) => l.split(' ·')[0])).toEqual(['Aldric', 'Bren']);
@@ -149,7 +161,11 @@ describe("l'extrait", () => {
 		note('lea', 'Forge vide', { text: doc() });
 
 		expect(lines('tom', 'forge').sort()).toEqual(['Note La [forge] — Rien de neuf.', 'Note [Forge] vide']);
-		expect(search('tom', 'forge').hits[0]).toMatchObject({ type: 'note', kind: { name: 'Autre' }, createdAt: expect.any(Date) });
+		expect(search('tom', 'forge').hits[0]).toMatchObject({
+			type: 'note',
+			kind: { name: 'Autre' },
+			createdAt: expect.any(Date)
+		});
 	});
 });
 
@@ -197,18 +213,34 @@ describe('la portée', () => {
 });
 
 describe("l'index suit chaque enregistrement", () => {
-	it("une Fiche renommée, un Alias retiré, un texte changé, un titre de Note changé", () => {
+	it('une Fiche renommée, un Alias retiré, un texte changé, un titre de Note changé', () => {
 		const { gateway, accounts, worldId, personnage, entry, note, lines, noteKind } = givenWorldWithMembers();
 		const entryId = entry('lea', 'Bren', { aliases: ['Le Forgeron'], text: doc(p('Il tient la forge.')) });
 		const noteId = note('lea', 'Séance 3', { text: doc(p('Au port.')) });
 
-		gateway.saveEntry(accounts.tom, worldId, entryId, asOpened({
-			name: 'Aldric',
-			kindId: personnage.id,
-			aliases: [],
-			text: doc(p('Il pêche.'))
-		}, gateway.openEntry(accounts.tom, worldId, entryId)));
-		gateway.saveNote(accounts.tom, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 4', text: doc(p('En mer.')) }, gateway.openNote(accounts.tom, worldId, noteId)));
+		gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			entryId,
+			asOpened(
+				{
+					name: 'Aldric',
+					kindId: personnage.id,
+					aliases: [],
+					text: doc(p('Il pêche.'))
+				},
+				gateway.openEntry(accounts.tom, worldId, entryId)
+			)
+		);
+		gateway.saveNote(
+			accounts.tom,
+			worldId,
+			noteId,
+			asOpened(
+				{ kindId: noteKind(worldId), title: 'Séance 4', text: doc(p('En mer.')) },
+				gateway.openNote(accounts.tom, worldId, noteId)
+			)
+		);
 
 		for (const gone of ['bren', 'forgeron', 'forge', 'séance 3', 'port']) expect(lines('sam', gone), gone).toEqual([]);
 		expect(lines('sam', 'aldric')).toEqual(['[Aldric] · Personnage']);
@@ -236,7 +268,7 @@ describe('rien n’est révélé par la recherche (tests de fuite)', () => {
 		}
 	});
 
-	it("une Note invisible : ni par son titre, ni par son texte, ni dans le nombre", () => {
+	it('une Note invisible : ni par son titre, ni par son texte, ni dans le nombre', () => {
 		const { note, search } = givenWorldWithMembers();
 		note('sam', 'Secret-7Q2X', { text: doc(p('Texte-7Q2X')), visibility: { level: 'author_and_gm', memberIds: [] } });
 
@@ -250,7 +282,7 @@ describe('rien n’est révélé par la recherche (tests de fuite)', () => {
 		}
 	});
 
-	it("un mot présent seulement dans un passage invisible ne fait remonter ni résultat, ni extrait, ni nombre", () => {
+	it('un mot présent seulement dans un passage invisible ne fait remonter ni résultat, ni extrait, ni nombre', () => {
 		const { entry, note, search, lines, leaAndGm } = givenWorldWithMembers();
 		entry('sam', 'Bren', { text: doc(p('Il tient la forge.'), passage(leaAndGm, p('Il cache Secret-7Q2X.'))) });
 		note('sam', 'Séance 3', { text: doc(p('Au port.'), passage(leaAndGm, p('Secret-7Q2X'))) });
@@ -277,7 +309,7 @@ describe('rien n’est révélé par la recherche (tests de fuite)', () => {
 		expectNoLeak(forTom, '7Q2X');
 	});
 
-	it("tous les mots doivent être dans un segment visible : un mot visible et un mot caché ne se combinent pas", () => {
+	it('tous les mots doivent être dans un segment visible : un mot visible et un mot caché ne se combinent pas', () => {
 		const { entry, search, leaAndGm } = givenWorldWithMembers();
 		entry('sam', 'Bren', { text: doc(p('Il tient la forge.'), passage(leaAndGm, p('Secret-7Q2X.'))) });
 
@@ -291,23 +323,55 @@ describe('rien n’est révélé par la recherche : le conteneur compte aussi', 
 		const onlyMe: Visibility = { level: 'author_and_gm', memberIds: [] };
 		const entryId = entry('sam', 'Bren', { text: doc(p('Il tient la forge.')) });
 		const noteId = note('sam', 'Séance 3', { text: doc(p('Au port.')) });
-		gateway.saveEntry(accounts.lea, worldId, entryId, asOpened({
-			name: 'Bren',
-			kindId: personnage.id,
-			aliases: [],
-			text: doc(p('Il tient la forge.'), passage(onlyMe, p('Secret-7Q2X')))
-		}, gateway.openEntry(accounts.lea, worldId, entryId)));
-		gateway.saveNote(accounts.lea, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p('Au port.'), passage(onlyMe, p('Secret-7Q2X'))) }, gateway.openNote(accounts.lea, worldId, noteId)));
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			entryId,
+			asOpened(
+				{
+					name: 'Bren',
+					kindId: personnage.id,
+					aliases: [],
+					text: doc(p('Il tient la forge.'), passage(onlyMe, p('Secret-7Q2X')))
+				},
+				gateway.openEntry(accounts.lea, worldId, entryId)
+			)
+		);
+		gateway.saveNote(
+			accounts.lea,
+			worldId,
+			noteId,
+			asOpened(
+				{ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p('Au port.'), passage(onlyMe, p('Secret-7Q2X'))) },
+				gateway.openNote(accounts.lea, worldId, noteId)
+			)
+		);
 		expect(search('lea', 'secret').total).toBe(2);
 
-		gateway.saveEntry(accounts.sam, worldId, entryId, asOpened({
-			name: 'Bren',
-			kindId: personnage.id,
-			aliases: [],
-			text: doc(p('Il tient la forge.')),
-			visibility: onlyMe
-		}, gateway.openEntry(accounts.sam, worldId, entryId)));
-		gateway.saveNote(accounts.sam, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p('Au port.')), visibility: onlyMe }, gateway.openNote(accounts.sam, worldId, noteId)));
+		gateway.saveEntry(
+			accounts.sam,
+			worldId,
+			entryId,
+			asOpened(
+				{
+					name: 'Bren',
+					kindId: personnage.id,
+					aliases: [],
+					text: doc(p('Il tient la forge.')),
+					visibility: onlyMe
+				},
+				gateway.openEntry(accounts.sam, worldId, entryId)
+			)
+		);
+		gateway.saveNote(
+			accounts.sam,
+			worldId,
+			noteId,
+			asOpened(
+				{ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p('Au port.')), visibility: onlyMe },
+				gateway.openNote(accounts.sam, worldId, noteId)
+			)
+		);
 
 		const forLea = search('lea', 'secret');
 		expect(forLea).toEqual({ total: 0, hits: [] });

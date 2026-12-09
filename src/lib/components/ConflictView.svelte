@@ -39,22 +39,22 @@
 	<h2 id="conflict-title">Quelqu'un a enregistré entre-temps</h2>
 	{#if restoring}
 		<p>
-			Rien n'a été restauré. Voici {item} telle qu'elle a été enregistrée depuis que tu as ouvert cette Version.
-			La restauration et cet enregistrement changent tous les deux : {inConflict.join(', ')}.
+			Rien n'a été restauré. Voici {item} telle qu'elle a été enregistrée depuis que tu as ouvert cette Version. La restauration
+			et cet enregistrement changent tous les deux : {inConflict.join(', ')}.
 		</p>
 		<p>
-			<strong>Restaurer quand même</strong> : la Version remplace sa version pour ces éléments ; ses autres
-			changements sont gardés, et sa version reste dans l'historique.
+			<strong>Restaurer quand même</strong> : la Version remplace sa version pour ces éléments ; ses autres changements sont
+			gardés, et sa version reste dans l'historique.
 		</p>
 	{:else}
 		<p>
-			Rien n'a été écrasé, et ton brouillon est intact. Voici {item} telle qu'elle a été enregistrée depuis que
-			tu l'as ouverte. Vous avez modifié tous les deux : {inConflict.join(', ')}.
+			Rien n'a été écrasé, et ton brouillon est intact. Voici {item} telle qu'elle a été enregistrée depuis que tu l'as ouverte.
+			Vous avez modifié tous les deux : {inConflict.join(', ')}.
 		</p>
 		<p>
 			<strong>Reprendre</strong> : intègre ce que tu veux garder de sa version dans ton brouillon, puis enregistre.
-			<strong>Garder la mienne</strong> : ta version remplace la sienne pour ce que vous avez modifié tous les deux ;
-			ses autres changements sont gardés, et sa version reste dans l'historique.
+			<strong>Garder la mienne</strong> : ta version remplace la sienne pour ce que vous avez modifié tous les deux ; ses
+			autres changements sont gardés, et sa version reste dans l'historique.
 		</p>
 	{/if}
 
@@ -72,7 +72,9 @@
 	</dl>
 
 	{#if textChanges}
-		<h3>Son texte {#if conflict.changed.includes('text')}<span class="badge">changé</span>{/if}</h3>
+		<h3>
+			Son texte {#if conflict.changed.includes('text')}<span class="badge">changé</span>{/if}
+		</h3>
 		<ol class="text" aria-label="Son texte">
 			{#each textChanges as line, i (i)}
 				<li class={line.change}>

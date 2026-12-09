@@ -87,7 +87,7 @@ describe('la connexion de test', () => {
 		expect(response.status).toBe(404);
 	});
 
-	it("est refusée à une autre machine du réseau, même si elle se présente comme « localhost »", async () => {
+	it('est refusée à une autre machine du réseau, même si elle se présente comme « localhost »', async () => {
 		const response = await signInAs(local, { host: 'localhost:5173', clientAddress: '192.168.1.42' });
 
 		expect(response.status).toBe(404);

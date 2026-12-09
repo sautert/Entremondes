@@ -125,9 +125,7 @@ describe('backUp', () => {
 		bytes.fill(0xff, 4096, bytes.length - 4096);
 		writeFileSync(database, bytes);
 
-		expect(() =>
-			backUp({ database, illustrations, destination, now: new Date(2026, 11, 8, 3) })
-		).toThrow();
+		expect(() => backUp({ database, illustrations, destination, now: new Date(2026, 11, 8, 3) })).toThrow();
 
 		expect(readdirSync(copies).sort()).toEqual(earlier);
 		running = new Database(':memory:');

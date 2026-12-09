@@ -21,7 +21,8 @@ export default defineConfig({
 	},
 	webServer: {
 		// Une base neuve à chaque lancement, migrée au démarrage, avec la connexion de test.
-		command: 'rm -rf test-results/e2e.db* test-results/e2e-illustrations && mkdir -p test-results && npm run build && node build',
+		command:
+			'rm -rf test-results/e2e.db* test-results/e2e-illustrations && mkdir -p test-results && npm run build && node build',
 		url: `${origin}/connexion`,
 		reuseExistingServer: false,
 		env: {

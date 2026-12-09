@@ -37,7 +37,7 @@ describe('créer et ouvrir une Fiche', () => {
 });
 
 describe('modifier une Fiche, façon wiki', () => {
-	it("tout Membre modifie toute Fiche, et chaque enregistrement crée une nouvelle Version", () => {
+	it('tout Membre modifie toute Fiche, et chaque enregistrement crée une nouvelle Version', () => {
 		const { gateway, accounts, givenWorld, givenMember } = createTestBed();
 		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 		givenMember(worldId, accounts.lea, 'Léa');
@@ -50,18 +50,34 @@ describe('modifier une Fiche, façon wiki', () => {
 		});
 		if ('problem' in created) throw new Error(created.problem);
 
-		const first = gateway.saveEntry(accounts.lea, worldId, created.entryId, asOpened({
-			name: 'La Forge de Bren',
-			kindId: lieu.id,
-			aliases: ['la Forge'],
-			text: text('Une forge.')
-		}, gateway.openEntry(accounts.lea, worldId, created.entryId)));
-		const second = gateway.saveEntry(accounts.camille, worldId, created.entryId, asOpened({
-			name: 'La Forge de Bren',
-			kindId: lieu.id,
-			aliases: ['la Forge'],
-			text: text('Une forge au bord du fleuve.')
-		}, gateway.openEntry(accounts.camille, worldId, created.entryId)));
+		const first = gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			created.entryId,
+			asOpened(
+				{
+					name: 'La Forge de Bren',
+					kindId: lieu.id,
+					aliases: ['la Forge'],
+					text: text('Une forge.')
+				},
+				gateway.openEntry(accounts.lea, worldId, created.entryId)
+			)
+		);
+		const second = gateway.saveEntry(
+			accounts.camille,
+			worldId,
+			created.entryId,
+			asOpened(
+				{
+					name: 'La Forge de Bren',
+					kindId: lieu.id,
+					aliases: ['la Forge'],
+					text: text('Une forge au bord du fleuve.')
+				},
+				gateway.openEntry(accounts.camille, worldId, created.entryId)
+			)
+		);
 
 		const revisions = [created, first, second].map((r) => ('revisionId' in r ? r.revisionId : JSON.stringify(r)));
 		expect(new Set(revisions).size).toBe(3);
@@ -94,12 +110,12 @@ describe('une Fiche introuvable', () => {
 			[accounts.camille, otherWorldId, created.entryId],
 			[accounts.tom, worldId, created.entryId]
 		] as const) {
-			expect(gateway.saveEntry(account, world, entryId, asOpened(input, gateway.openEntry(account, world, entryId)))).toEqual({ problem: 'not-found' });
+			expect(
+				gateway.saveEntry(account, world, entryId, asOpened(input, gateway.openEntry(account, world, entryId)))
+			).toEqual({ problem: 'not-found' });
 		}
 		expect(gateway.createEntry(accounts.tom, worldId, input)).toEqual({ problem: 'not-found' });
-		expect(gateway.openEntry(accounts.camille, worldId, created.entryId)?.revisionId).toBe(
-			created.revisionId
-		);
+		expect(gateway.openEntry(accounts.camille, worldId, created.entryId)?.revisionId).toBe(created.revisionId);
 	});
 
 	it('donne à chaque Fiche un identifiant aléatoire', () => {
@@ -202,13 +218,26 @@ describe('les Alias', () => {
 		const aliasesNow = () => gateway.openEntry(accounts.camille, worldId, created.entryId)?.aliases;
 		expect(aliasesNow()).toEqual(['le Forgeron', 'Bren le Rouge']);
 
-		gateway.saveEntry(accounts.camille, worldId, created.entryId, asOpened({
-			...base,
-			aliases: ['le Forgeron', 'Bren le Roux', 'le Vieux']
-		}, gateway.openEntry(accounts.camille, worldId, created.entryId)));
+		gateway.saveEntry(
+			accounts.camille,
+			worldId,
+			created.entryId,
+			asOpened(
+				{
+					...base,
+					aliases: ['le Forgeron', 'Bren le Roux', 'le Vieux']
+				},
+				gateway.openEntry(accounts.camille, worldId, created.entryId)
+			)
+		);
 		expect(aliasesNow()).toEqual(['le Forgeron', 'Bren le Roux', 'le Vieux']);
 
-		gateway.saveEntry(accounts.camille, worldId, created.entryId, asOpened({ ...base, aliases: [] }, gateway.openEntry(accounts.camille, worldId, created.entryId)));
+		gateway.saveEntry(
+			accounts.camille,
+			worldId,
+			created.entryId,
+			asOpened({ ...base, aliases: [] }, gateway.openEntry(accounts.camille, worldId, created.entryId))
+		);
 		expect(aliasesNow()).toEqual([]);
 	});
 });
@@ -235,19 +264,27 @@ describe('les identifiants de paragraphe', () => {
 
 		// Léa modifie le deuxième, retire le premier et ajoute un paragraphe neuf à la fin.
 		const [, second, third] = before.content!;
-		gateway.saveEntry(accounts.lea, worldId, created.entryId, asOpened({
-			name: 'Bren',
-			kindId,
-			aliases: [],
-			text: {
-				type: 'doc',
-				content: [
-					{ ...second, content: [{ type: 'text', text: 'Deux, revu.' }] },
-					third,
-					{ type: 'paragraph', content: [{ type: 'text', text: 'Quatre.' }] }
-				]
-			}
-		}, gateway.openEntry(accounts.lea, worldId, created.entryId)));
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			created.entryId,
+			asOpened(
+				{
+					name: 'Bren',
+					kindId,
+					aliases: [],
+					text: {
+						type: 'doc',
+						content: [
+							{ ...second, content: [{ type: 'text', text: 'Deux, revu.' }] },
+							third,
+							{ type: 'paragraph', content: [{ type: 'text', text: 'Quatre.' }] }
+						]
+					}
+				},
+				gateway.openEntry(accounts.lea, worldId, created.entryId)
+			)
+		);
 
 		const after = idsOf(gateway.openEntry(accounts.camille, worldId, created.entryId)!.text);
 		expect(after.slice(0, 2)).toEqual([two, three]);

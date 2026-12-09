@@ -84,9 +84,7 @@ export interface OpenedWorld extends WorldSummary {
 	myMemberId: string;
 }
 
-export type CreateWorldResult =
-	| { id: string }
-	| { problem: 'world-name-required' | MemberNameProblem };
+export type CreateWorldResult = { id: string } | { problem: 'world-name-required' | MemberNameProblem };
 
 export interface InvitedWorld {
 	worldId: string;
@@ -96,9 +94,7 @@ export interface InvitedWorld {
 
 export type MemberNameProblem = 'member-name-required' | 'member-name-taken';
 
-export type JoinByInviteResult =
-	| { worldId: string }
-	| { problem: 'invalid-invite' | MemberNameProblem };
+export type JoinByInviteResult = { worldId: string } | { problem: 'invalid-invite' | MemberNameProblem };
 
 export type RenameMemberResult = { ok: true } | { problem: 'not-found' | MemberNameProblem };
 
@@ -142,8 +138,7 @@ export type EntryProblem = 'entry-name-required' | 'kind-required' | 'invalid-te
  * trop gros est refusé (`invalid-illustration`), et rien ne change.
  */
 export type SetIllustrationResult =
-	| { entryId: string; revisionId: string }
-	| { problem: 'not-found' | 'invalid-illustration' };
+	{ entryId: string; revisionId: string } | { problem: 'not-found' | 'invalid-illustration' };
 
 /**
  * D'où part un enregistrement, pour repérer le Conflit (ADR 0002). Ce que le Membre a
@@ -522,9 +517,7 @@ export interface NoteCounts {
 	byKind: Record<string, number>;
 }
 
-export type AddKindResult =
-	| { kindId: string }
-	| { problem: 'not-found' | 'kind-name-required' | 'kind-name-taken' };
+export type AddKindResult = { kindId: string } | { problem: 'not-found' | 'kind-name-required' | 'kind-name-taken' };
 
 /** Une Fiche dans la liste des Fiches d'un Monde. */
 export interface ListedEntry {
@@ -657,7 +650,9 @@ function sameVisibility(a: Visibility, b: Visibility) {
 }
 
 /** Une Version telle qu'on la lit : sa Visibilité réunie (niveau et Membres choisis). */
-function withVisibility<R extends { visibility: Visibility['level']; chosenMemberIds: string[] }>(revision: R | undefined) {
+function withVisibility<R extends { visibility: Visibility['level']; chosenMemberIds: string[] }>(
+	revision: R | undefined
+) {
 	return revision && { ...revision, visibility: { level: revision.visibility, memberIds: revision.chosenMemberIds } };
 }
 
@@ -731,11 +726,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	}
 
 	function worldOfInvite(inviteToken: string) {
-		return db
-			.select({ id: world.id, name: world.name })
-			.from(world)
-			.where(eq(world.inviteToken, inviteToken))
-			.get();
+		return db.select({ id: world.id, name: world.name }).from(world).where(eq(world.inviteToken, inviteToken)).get();
 	}
 
 	/** La ligne de Membre du compte dans ce Monde, retiré ou non. */
@@ -843,7 +834,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		if (!isVisibilityLevel(input.level)) return null;
 		if (input.level !== 'chosen_members') return { level: input.level, memberIds: [] };
 		const worldMemberIds = new Set(
-			db.select({ id: member.id }).from(member).where(eq(member.worldId, worldId)).all().map((m) => m.id)
+			db
+				.select({ id: member.id })
+				.from(member)
+				.where(eq(member.worldId, worldId))
+				.all()
+				.map((m) => m.id)
 		);
 		const memberIds = [...new Set(input.memberIds)].filter((id) => id !== authorId && worldMemberIds.has(id));
 		return { level: input.level, memberIds };
@@ -876,7 +872,8 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		 * identifiant, même si sa Fiche est devenue visible depuis qu'il a ouvert le texte.
 		 */
 		const unseen = new Map<string, string[]>();
-		const push = (map: Map<string, string[]>, key: string, value: string) => map.set(key, [...(map.get(key) ?? []), value]);
+		const push = (map: Map<string, string[]>, key: string, value: string) =>
+			map.set(key, [...(map.get(key) ?? []), value]);
 		for (const { id, label } of mentionsOf(filterText(stored, (passage) => canSee(saver, passage)))) {
 			if (id && names.has(id)) push(frozen, id, label);
 			if (id) push(unseen, label, id);
@@ -926,7 +923,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	 */
 	function revisionTexts(text: TextDocument, authorId: string, visibility: Visibility, nature: SavedNature) {
 		const narrowed = narrowPassages(text, authorId, visibility);
-		return narrowed ? [{ nature, text }, { nature: 'narrowing' as const, text: narrowed }] : [{ nature, text }];
+		return narrowed
+			? [
+					{ nature, text },
+					{ nature: 'narrowing' as const, text: narrowed }
+				]
+			: [{ nature, text }];
 	}
 
 	/** Remplace les segments courants d'une Fiche d'Auteur `authorId` par ceux de sa Version courante `current`. */
@@ -952,13 +954,20 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		authorId: string,
 		current: { title: string; text: TextDocument; visibility: Visibility }
 	) {
-		replaceSegments(tx, worldId, { noteId }, [{ source: 'title', body: current.title }], current.text, authorId, current.visibility);
+		replaceSegments(
+			tx,
+			worldId,
+			{ noteId },
+			[{ source: 'title', body: current.title }],
+			current.text,
+			authorId,
+			current.visibility
+		);
 	}
 
 	/** Retire les segments courants d'une Fiche ou d'une Note, leurs Mentions et ses lignes de l'index de recherche. */
 	function removeSegments(tx: Tx, owner: { entryId: string } | { noteId: string }) {
-		const ofOwner =
-			'entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId);
+		const ofOwner = 'entryId' in owner ? eq(textSegment.entryId, owner.entryId) : eq(textSegment.noteId, owner.noteId);
 		tx.delete(textMention)
 			.where(inArray(textMention.segmentId, tx.select({ id: textSegment.id }).from(textSegment).where(ofOwner)))
 			.run();
@@ -1159,14 +1168,22 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	function saveIllustrationFile(saver: Reader, worldId: string, found: CurrentEntry, illustrationFile: string | null) {
 		const { name, kind, aliases, text, visibility } = found;
 		return db.transaction((tx) =>
-			insertEntryRevision(tx, worldId, found.id, found.authorId, saver.memberId, {
-				name,
-				kindId: kind.id,
-				aliases,
-				text,
-				visibility,
-				illustrationFile
-			}, found)
+			insertEntryRevision(
+				tx,
+				worldId,
+				found.id,
+				found.authorId,
+				saver.memberId,
+				{
+					name,
+					kindId: kind.id,
+					aliases,
+					text,
+					visibility,
+					illustrationFile
+				},
+				found
+			)
 		);
 	}
 
@@ -1187,14 +1204,22 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/** Une Version de la Fiche ; `undefined` si ce n'en est pas une. */
 	function entryRevisionOf(entryId: string, revisionId: string) {
 		return withVisibility(
-			db.select().from(entryRevision).where(and(eq(entryRevision.id, revisionId), eq(entryRevision.entryId, entryId))).get()
+			db
+				.select()
+				.from(entryRevision)
+				.where(and(eq(entryRevision.id, revisionId), eq(entryRevision.entryId, entryId)))
+				.get()
 		);
 	}
 
 	/** Une Version de la Note ; `undefined` si ce n'en est pas une. */
 	function noteRevisionOf(noteId: string, revisionId: string) {
 		return withVisibility(
-			db.select().from(noteRevision).where(and(eq(noteRevision.id, revisionId), eq(noteRevision.noteId, noteId))).get()
+			db
+				.select()
+				.from(noteRevision)
+				.where(and(eq(noteRevision.id, revisionId), eq(noteRevision.noteId, noteId)))
+				.get()
 		);
 	}
 
@@ -1218,7 +1243,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	}
 
 	/** Les clés des éléments d'un état de Relation. */
-	function relationKeys(r: { label: string; inverseLabel: string | null; visibility: Visibility }): Record<RelationElement, string> {
+	function relationKeys(r: {
+		label: string;
+		inverseLabel: string | null;
+		visibility: Visibility;
+	}): Record<RelationElement, string> {
 		return { label: r.label, inverseLabel: r.inverseLabel ?? '', visibility: visibilityKey(r.visibility) };
 	}
 
@@ -1247,7 +1276,14 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/** Les clés des éléments d'un état de Fiche, tels que le lecteur les voit. */
 	function entryKeys(
 		reader: Reader,
-		e: { name: string; kindId: string; aliases: string[]; illustrationFile: string | null; visibility: Visibility; text: TextDocument }
+		e: {
+			name: string;
+			kindId: string;
+			aliases: string[];
+			illustrationFile: string | null;
+			visibility: Visibility;
+			text: TextDocument;
+		}
 	): Record<EntryElement, string> {
 		return {
 			name: e.name,
@@ -1292,7 +1328,10 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	 * qui ne diffèrent en rien, pour lui, de la précédente qu'il voit (sauf une suppression
 	 * ou un retour de la Corbeille, qui comptent toujours).
 	 */
-	function historyOf<E extends string, R extends { id: string; authorId: string; createdAt: Date; nature: RevisionNature }>(
+	function historyOf<
+		E extends string,
+		R extends { id: string; authorId: string; createdAt: Date; nature: RevisionNature }
+	>(
 		worldId: string,
 		elements: readonly E[],
 		revisions: R[],
@@ -1324,7 +1363,14 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/** La restauration d'un texte ancien, dont le lecteur voit les passages que `sees` laisse passer. */
 	function restoringFrom(text: TextDocument, sees: (passage: Passage) => boolean): Restoring {
-		return { text, untouched: new Set(passagesOf(text).filter((p) => !sees(p)).map((p) => p.id)) };
+		return {
+			text,
+			untouched: new Set(
+				passagesOf(text)
+					.filter((p) => !sees(p))
+					.map((p) => p.id)
+			)
+		};
 	}
 
 	/** Les Versions d'une Fiche, de la plus ancienne à la plus récente. */
@@ -1355,9 +1401,26 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	function textHistory<
 		F extends { authorId: string },
 		E extends string,
-		R extends { id: string; authorId: string; createdAt: Date; nature: RevisionNature; text: TextDocument; visibility: Visibility }
-	>(reader: Reader, worldId: string, found: F, elements: readonly E[], revisions: R[], keysOf: (reader: Reader, r: R) => Record<E, string>) {
-		const sees = seenThenAndNow(reader, revisions.map((r) => r.text));
+		R extends {
+			id: string;
+			authorId: string;
+			createdAt: Date;
+			nature: RevisionNature;
+			text: TextDocument;
+			visibility: Visibility;
+		}
+	>(
+		reader: Reader,
+		worldId: string,
+		found: F,
+		elements: readonly E[],
+		revisions: R[],
+		keysOf: (reader: Reader, r: R) => Record<E, string>
+	) {
+		const sees = seenThenAndNow(
+			reader,
+			revisions.map((r) => r.text)
+		);
 		const versions = historyOf(worldId, elements, revisions, (r) =>
 			canSee(reader, { authorId: found.authorId, visibility: r.visibility })
 				? keysOf(reader, { ...r, text: filterText(r.text, sees) })
@@ -1371,9 +1434,18 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	 * rapport à la Version qu'il avait ouverte (`opened`), vue de même, à l'époque et
 	 * aujourd'hui : un passage qu'il ne voit plus n'y est pas, même comme retiré.
 	 */
-	function theirText(reader: Reader, worldId: string, opened: TextDocument, current: Visible & { text: TextDocument }): TheirText {
+	function theirText(
+		reader: Reader,
+		worldId: string,
+		opened: TextDocument,
+		current: Visible & { text: TextDocument }
+	): TheirText {
 		const shown = shownText(reader, worldId, current.text);
-		const hiddenNow = new Set(passagesOf(current.text).filter((passage) => !canSee(reader, passage)).map((passage) => passage.id));
+		const hiddenNow = new Set(
+			passagesOf(current.text)
+				.filter((passage) => !canSee(reader, passage))
+				.map((passage) => passage.id)
+		);
 		const openedNow = filterText(opened, (passage) => !hiddenNow.has(passage.id));
 		return {
 			...shown,
@@ -1544,7 +1616,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		saver: Reader,
 		stored?: TextDocument,
 		restoring?: Restoring
-	): { title: string; kindId: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem | 'not-found' } {
+	):
+		| { title: string; kindId: string; text: TextDocument; visibility: Visibility }
+		| { problem: NoteProblem | 'not-found' } {
 		const title = input.title.trim();
 		if (!title) return { problem: 'note-title-required' };
 		const kindFound = db
@@ -1807,7 +1881,16 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const staysVisible = canSee(saver, { authorId: found.authorId, visibility: saved.visibility });
 		if (!staysVisible && !input.confirmSelfExclusion) return { problem: 'self-exclusion-unconfirmed' };
 		const revisionId = db.transaction((tx) =>
-			insertEntryRevision(tx, worldId, entryId, found.authorId, saver.memberId, saved, found, restoring ? 'restore' : 'save')
+			insertEntryRevision(
+				tx,
+				worldId,
+				entryId,
+				found.authorId,
+				saver.memberId,
+				saved,
+				found,
+				restoring ? 'restore' : 'save'
+			)
 		);
 		return { entryId, revisionId };
 	}
@@ -1916,7 +1999,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	 * Membre : une suppression ou un retour de la Corbeille. Rend la Version fixée.
 	 */
 	function repeatEntryRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
-		const { id: _, createdAt: __, ...current } = tx.select().from(entryRevision).where(eq(entryRevision.id, currentRevisionId)).get()!;
+		const {
+			id: _,
+			createdAt: __,
+			...current
+		} = tx.select().from(entryRevision).where(eq(entryRevision.id, currentRevisionId)).get()!;
 		const repeated = { ...current, id: randomId(), authorId: memberId, nature };
 		tx.insert(entryRevision).values(repeated).run();
 		return repeated;
@@ -1924,7 +2011,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/** Comme `repeatEntryRevision`, pour une Note. */
 	function repeatNoteRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
-		const { id: _, createdAt: __, ...current } = tx.select().from(noteRevision).where(eq(noteRevision.id, currentRevisionId)).get()!;
+		const {
+			id: _,
+			createdAt: __,
+			...current
+		} = tx.select().from(noteRevision).where(eq(noteRevision.id, currentRevisionId)).get()!;
 		const repeated = { ...current, id: randomId(), authorId: memberId, nature };
 		tx.insert(noteRevision).values(repeated).run();
 		return repeated;
@@ -1932,11 +2023,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 	/** Comme `repeatEntryRevision`, pour une Relation. */
 	function repeatRelationRevision(tx: Tx, currentRevisionId: string, memberId: string, nature: TrashNature) {
-		const { id: _, createdAt: __, ...current } = tx
-			.select()
-			.from(relationRevision)
-			.where(eq(relationRevision.id, currentRevisionId))
-			.get()!;
+		const {
+			id: _,
+			createdAt: __,
+			...current
+		} = tx.select().from(relationRevision).where(eq(relationRevision.id, currentRevisionId)).get()!;
 		const repeated = { ...current, id: randomId(), authorId: memberId, nature };
 		tx.insert(relationRevision).values(repeated).run();
 		return repeated;
@@ -1961,7 +2052,10 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			switch (sort) {
 				case 'entry': {
 					const revision = repeatEntryRevision(tx, found.revisionId, memberId, nature);
-					tx.update(entry).set({ currentRevisionId: revision.id, ...deleted }).where(eq(entry.id, found.id)).run();
+					tx.update(entry)
+						.set({ currentRevisionId: revision.id, ...deleted })
+						.where(eq(entry.id, found.id))
+						.run();
 					const owner = { entryId: found.id };
 					if (nature === 'deletion') removeSegments(tx, owner);
 					else replaceEntrySegments(tx, worldId, found.id, found.authorId, withVisibility(revision)!);
@@ -1969,7 +2063,10 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				}
 				case 'note': {
 					const revision = repeatNoteRevision(tx, found.revisionId, memberId, nature);
-					tx.update(note).set({ currentRevisionId: revision.id, ...deleted }).where(eq(note.id, found.id)).run();
+					tx.update(note)
+						.set({ currentRevisionId: revision.id, ...deleted })
+						.where(eq(note.id, found.id))
+						.run();
 					const owner = { noteId: found.id };
 					if (nature === 'deletion') removeSegments(tx, owner);
 					else replaceNoteSegments(tx, worldId, found.id, found.authorId, withVisibility(revision)!);
@@ -1977,13 +2074,15 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				}
 				case 'relation': {
 					const revision = repeatRelationRevision(tx, found.revisionId, memberId, nature);
-					tx.update(relation).set({ currentRevisionId: revision.id, ...deleted }).where(eq(relation.id, found.id)).run();
+					tx.update(relation)
+						.set({ currentRevisionId: revision.id, ...deleted })
+						.where(eq(relation.id, found.id))
+						.run();
 					break;
 				}
 			}
 		});
 	}
-
 
 	/** Un élément de la Corbeille du Monde, avec qui l'a supprimé et quand ; `undefined` s'il n'y est pas. */
 	function trashedItem(worldId: string, { sort, id }: TrashRef) {
@@ -1993,7 +2092,15 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				: sort === 'note'
 					? trashedNotes(worldId, eq(note.id, id))[0]
 					: trashedRelations(worldId, eq(relation.id, id))[0];
-		return found && { id: found.id, authorId: found.authorId, revisionId: found.revisionId, deletedAt: found.deletedAt!, deletedById: found.deletedById! };
+		return (
+			found && {
+				id: found.id,
+				authorId: found.authorId,
+				revisionId: found.revisionId,
+				deletedAt: found.deletedAt!,
+				deletedById: found.deletedById!
+			}
+		);
 	}
 
 	/**
@@ -2052,25 +2159,31 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const wanted = (sort: TrashSort) => !filter.sort || filter.sort === sort;
 			const listedEntries = new Map(entriesWhere(worldId).map((e) => [e.id, listedEntry(e)]));
 			const items: TrashedItem[] = [
-				...(wanted('entry') ? trashedEntries(worldId) : []).map(
-					(e): TrashedItem => ({ sort: 'entry', id: e.id, name: e.name, kind: e.kind, ...deletionOf(names, e) })
-				),
-				...(wanted('note') ? trashedNotes(worldId) : []).map(
-					(n): TrashedItem => ({ sort: 'note', id: n.id, title: n.title, kind: n.kind, ...deletionOf(names, n) })
-				),
-				...(wanted('relation') ? trashedRelations(worldId) : []).map(
-					(r): TrashedItem => ({
-						sort: 'relation',
-						id: r.id,
-						from: listedEntries.get(r.fromEntryId)!,
-						to: listedEntries.get(r.toEntryId)!,
-						label: r.label,
-						inverseLabel: r.inverseLabel,
-						...shownVisibility(worldId, r.authorId, r.visibility),
-						waitingFor: waitingFor(worldId, { sort: 'relation', id: r.id }),
-						...deletionOf(names, r)
-					})
-				)
+				...(wanted('entry') ? trashedEntries(worldId) : []).map((e): TrashedItem => ({
+					sort: 'entry',
+					id: e.id,
+					name: e.name,
+					kind: e.kind,
+					...deletionOf(names, e)
+				})),
+				...(wanted('note') ? trashedNotes(worldId) : []).map((n): TrashedItem => ({
+					sort: 'note',
+					id: n.id,
+					title: n.title,
+					kind: n.kind,
+					...deletionOf(names, n)
+				})),
+				...(wanted('relation') ? trashedRelations(worldId) : []).map((r): TrashedItem => ({
+					sort: 'relation',
+					id: r.id,
+					from: listedEntries.get(r.fromEntryId)!,
+					to: listedEntries.get(r.toEntryId)!,
+					label: r.label,
+					inverseLabel: r.inverseLabel,
+					...shownVisibility(worldId, r.authorId, r.visibility),
+					waitingFor: waitingFor(worldId, { sort: 'relation', id: r.id }),
+					...deletionOf(names, r)
+				}))
 			];
 			return items.sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime() || a.id.localeCompare(b.id));
 		},
@@ -2347,7 +2460,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		 * actuelle ; `null` (introuvable) pour une Fiche invisible ou inexistante, une Fiche
 		 * sans Illustration et une adresse périmée, sans distinction.
 		 */
-		openIllustration(account: Account, worldId: string, entryId: string, address: string): Uint8Array<ArrayBuffer> | null {
+		openIllustration(
+			account: Account,
+			worldId: string,
+			entryId: string,
+			address: string
+		): Uint8Array<ArrayBuffer> | null {
 			const reader = readerOf(account, worldId);
 			const found = reader && visibleEntry(reader, worldId, entryId);
 			if (!found?.illustrationFile || found.illustrationAddress !== address) return null;
@@ -2390,7 +2508,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		 * Ouvre une Version d'une Fiche en lecture seule, telle que le lecteur la voit : une
 		 * Version de son historique seulement (`listEntryHistory`) ; `null` (introuvable) sinon.
 		 */
-		openEntryRevision(account: Account, worldId: string, entryId: string, revisionId: string): OpenedEntryRevision | null {
+		openEntryRevision(
+			account: Account,
+			worldId: string,
+			entryId: string,
+			revisionId: string
+		): OpenedEntryRevision | null {
 			const reader = readerOf(account, worldId);
 			const history = reader && entryHistory(reader, worldId, entryId);
 			const index = history ? history.versions.findIndex((v) => v.revisionId === revisionId) : -1;
@@ -2529,7 +2652,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		},
 
 		/** Restaure une Version d'une Relation, comme pour une Fiche (`restoreEntryRevision`). */
-		restoreRelationRevision(account: Account, worldId: string, relationId: string, input: RestoreInput): SaveRelationResult {
+		restoreRelationRevision(
+			account: Account,
+			worldId: string,
+			relationId: string,
+			input: RestoreInput
+		): SaveRelationResult {
 			const saver = readerOf(account, worldId);
 			const history = saver && relationHistory(saver, worldId, relationId);
 			if (!saver || !history) return { problem: 'not-found' };
@@ -2694,8 +2822,17 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				const listed = row.entryId ? entries.get(row.entryId) : undefined;
 				const tier = row.source === 'name' ? 0 : 1;
 				if (!listed || (found.get(listed.id)?.tier ?? Infinity) <= tier) continue;
-				const alias = row.source === 'alias' ? highlighted(row.marked).map((part) => part.text).join('') : null;
-				found.set(listed.id, { tier, order, suggestion: { id: listed.id, name: listed.name, kind: listed.kind, alias } });
+				const alias =
+					row.source === 'alias'
+						? highlighted(row.marked)
+								.map((part) => part.text)
+								.join('')
+						: null;
+				found.set(listed.id, {
+					tier,
+					order,
+					suggestion: { id: listed.id, name: listed.name, kind: listed.kind, alias }
+				});
 			}
 			return [...found.values()]
 				.sort((a, b) => a.tier - b.tier || a.order - b.order)
@@ -2734,9 +2871,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const checked = checkMemberName(worldId, input.memberName);
 			if ('problem' in checked) return checked;
 			db.transaction((tx) => {
-				tx.insert(world)
-					.values({ id: worldId, name, inviteToken: randomId(), createdBy: account.id })
-					.run();
+				tx.insert(world).values({ id: worldId, name, inviteToken: randomId(), createdBy: account.id }).run();
 				tx.insert(member)
 					.values({ id: randomId(), worldId, userId: account.id, ...checked, isGameMaster: true })
 					.run();
@@ -2770,11 +2905,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		/** Le jeton de l'Invitation du Monde, pour son MJ seulement ; `null` pour tout autre. */
 		viewInvite(account: Account, worldId: string): string | null {
 			if (!isGameMasterOf(account, worldId)) return null;
-			const found = db
-				.select({ inviteToken: world.inviteToken })
-				.from(world)
-				.where(eq(world.id, worldId))
-				.get();
+			const found = db.select({ inviteToken: world.inviteToken }).from(world).where(eq(world.id, worldId)).get();
 			return found?.inviteToken ?? null;
 		},
 
@@ -2811,11 +2942,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		 * sans validation. Un Membre déjà présent y arrive simplement ; pour un Membre
 		 * retiré, l'Invitation est invalide.
 		 */
-		joinByInvite(
-			account: Account,
-			inviteToken: string,
-			input: { memberName: string }
-		): JoinByInviteResult {
+		joinByInvite(account: Account, inviteToken: string, input: { memberName: string }): JoinByInviteResult {
 			const invited = worldOfInvite(inviteToken);
 			if (!invited) return { problem: 'invalid-invite' };
 			const membership = membershipOf(account, invited.id);

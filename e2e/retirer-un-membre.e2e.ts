@@ -58,7 +58,9 @@ test('le MJ retire un Membre : il perd le Monde dès sa requête suivante, puis 
 	await expect(camille.getByRole('button', { name: 'Retirer Camille' })).toHaveCount(0);
 	await camille.getByRole('button', { name: 'Retirer Léa' }).click();
 	await camille.getByRole('button', { name: 'Annuler' }).click();
-	await expect(camille.getByRole('list', { name: 'Membres', exact: true }).getByRole('listitem').filter({ hasText: 'Léa' })).toHaveCount(1);
+	await expect(
+		camille.getByRole('list', { name: 'Membres', exact: true }).getByRole('listitem').filter({ hasText: 'Léa' })
+	).toHaveCount(1);
 	await removeMember(camille, worldUrl, 'Léa');
 
 	// L'onglet de Léa, resté ouvert : sa navigation suivante est une 404.
@@ -75,7 +77,9 @@ test('le MJ retire un Membre : il perd le Monde dès sa requête suivante, puis 
 	await camille.getByText('Membres retirés (1)').click();
 	await camille.getByRole('button', { name: 'Réintégrer Léa' }).click();
 	await expect(camille.getByText('Membres retirés')).toHaveCount(0);
-	await expect(camille.getByRole('list', { name: 'Membres', exact: true }).getByRole('listitem').filter({ hasText: 'Léa' })).toHaveCount(1);
+	await expect(
+		camille.getByRole('list', { name: 'Membres', exact: true }).getByRole('listitem').filter({ hasText: 'Léa' })
+	).toHaveCount(1);
 
 	await lea.goto(worldUrl);
 	await expect(lea.getByRole('heading', { level: 1, name: 'Les Marches du Nord' })).toBeVisible();

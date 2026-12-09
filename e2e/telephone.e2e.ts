@@ -55,8 +55,12 @@ async function givenWorldForTheSession(page: Page) {
 	await relate(page, brenUrl, 'Port-Secret-9Z', 'contrebandier de', 'le MJ seul');
 
 	await page.goto(`${brenUrl}/illustration`);
-	const picture = await sharp({ create: { width: 800, height: 500, channels: 3, background: '#4a2a5e' } }).png().toBuffer();
-	await page.getByLabel('Illustration', { exact: true }).setInputFiles({ name: 'bren.png', mimeType: 'image/png', buffer: picture });
+	const picture = await sharp({ create: { width: 800, height: 500, channels: 3, background: '#4a2a5e' } })
+		.png()
+		.toBuffer();
+	await page
+		.getByLabel('Illustration', { exact: true })
+		.setInputFiles({ name: 'bren.png', mimeType: 'image/png', buffer: picture });
 	await page.getByRole('button', { name: "Envoyer l'Illustration" }).click();
 	await expect(page).toHaveURL(brenUrl);
 
@@ -154,7 +158,10 @@ test('consulter sur téléphone : accueil de recherche, page de Fiche à onglets
 	// À l'accueil (bouton en haut), les Fiches vues récemment, la dernière d'abord, gardées par Monde.
 	await page.getByRole('link', { name: 'Accueil du Monde' }).click();
 	await expect(page).toHaveURL(worldUrl);
-	await expect(page.getByRole('list', { name: 'Fiches vues récemment' }).getByRole('link')).toHaveText([/Alia/, /Bren/]);
+	await expect(page.getByRole('list', { name: 'Fiches vues récemment' }).getByRole('link')).toHaveText([
+		/Alia/,
+		/Bren/
+	]);
 
 	// Changer de Monde en touchant son nom en haut.
 	await page.getByLabel('Changer de Monde').click();

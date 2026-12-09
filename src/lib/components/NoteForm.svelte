@@ -32,7 +32,18 @@
 		draftKey?: string;
 	}
 
-	let { kinds, members, author, initial, problem, submitLabel, cancelHref, savedFrom, conflictPending, draftKey }: Props = $props();
+	let {
+		kinds,
+		members,
+		author,
+		initial,
+		problem,
+		submitLabel,
+		cancelHref,
+		savedFrom,
+		conflictPending,
+		draftKey
+	}: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
@@ -50,14 +61,7 @@
 
 	<div class="field">
 		<span aria-hidden="true">Texte</span>
-		<TextEditor
-			name="text"
-			label="Texte"
-			content={start.text}
-			{members}
-			textAuthor={author}
-			{textVisibility}
-		/>
+		<TextEditor name="text" label="Texte" content={start.text} {members} textAuthor={author} {textVisibility} />
 	</div>
 
 	<VisibilityField {members} {author} initial={start.visibility} item="la Note" bind:current={textVisibility} />

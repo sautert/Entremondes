@@ -11,7 +11,10 @@ type Block = { type: string; attrs?: Record<string, unknown>; content?: unknown[
 
 /** Un paragraphe : des morceaux de texte et des Mentions. */
 function p(...parts: (string | Inline)[]): Block {
-	return { type: 'paragraph', content: parts.map((part) => (typeof part === 'string' ? { type: 'text', text: part } : part)) };
+	return {
+		type: 'paragraph',
+		content: parts.map((part) => (typeof part === 'string' ? { type: 'text', text: part } : part))
+	};
 }
 
 /** Une Mention telle que l'éditeur l'insère : l'identifiant de la Fiche et son nom. */
@@ -20,7 +23,11 @@ function mention(id: string | null, label: string): Inline {
 }
 
 function passage(visibility: Visibility, ...blocks: Block[]): Block {
-	return { type: 'restrictedPassage', attrs: { visibility: visibility.level, memberIds: visibility.memberIds }, content: blocks };
+	return {
+		type: 'restrictedPassage',
+		attrs: { visibility: visibility.level, memberIds: visibility.memberIds },
+		content: blocks
+	};
 }
 
 function doc(...blocks: Block[]) {
@@ -34,7 +41,11 @@ function line(s: MentionSuggestion) {
 
 /** Les Mentions d'un texte reçu, telles qu'on les lit : `@nom→id`, ou `@nom` sans lien. */
 function mentionsIn(node: unknown): string[] {
-	const { type, attrs, content } = node as { type?: string; attrs?: { id?: string | null; label?: string }; content?: unknown[] };
+	const { type, attrs, content } = node as {
+		type?: string;
+		attrs?: { id?: string | null; label?: string };
+		content?: unknown[];
+	};
 	if (type === 'mention') return [attrs?.id ? `@${attrs.label}→${attrs.id}` : `@${attrs?.label}`];
 	return (content ?? []).flatMap(mentionsIn);
 }
@@ -66,7 +77,12 @@ function givenWorldWithMembers() {
 	}
 
 	function note(account: keyof typeof accounts, title: string, more: Partial<NoteInput> = {}) {
-		const created = gateway.createNote(accounts[account], worldId, { kindId: noteKind(worldId), title, text: doc(), ...more });
+		const created = gateway.createNote(accounts[account], worldId, {
+			kindId: noteKind(worldId),
+			title,
+			text: doc(),
+			...more
+		});
 		if ('problem' in created) throw new Error(`Note refusée : ${created.problem}`);
 		return created.noteId;
 	}
@@ -87,7 +103,20 @@ function givenWorldWithMembers() {
 		return gateway.openNote(accounts[account], worldId, noteId)!;
 	}
 
-	return { ...bed, worldId, members, personnage, lieu, leaAndGm, entry, note, suggest, suggestions, openEntry, openNote };
+	return {
+		...bed,
+		worldId,
+		members,
+		personnage,
+		lieu,
+		leaAndGm,
+		entry,
+		note,
+		suggest,
+		suggestions,
+		openEntry,
+		openNote
+	};
 }
 
 describe('les suggestions `@`', () => {
@@ -115,14 +144,17 @@ describe('rien n’est révélé par les suggestions `@` (test de fuite)', () =>
 		}
 		expect(suggestions('tom', 'masque')).toEqual(['Masquerade · Personnage']);
 		for (const who of ['lea', 'sam', 'camille'] as const) {
-			expect(suggestions(who, 'masque'), who).toEqual(['Masquerade · Personnage', 'Secret-7Q2X · Personnage (alias Masque-7Q2X)']);
+			expect(suggestions(who, 'masque'), who).toEqual([
+				'Masquerade · Personnage',
+				'Secret-7Q2X · Personnage (alias Masque-7Q2X)'
+			]);
 		}
 		expect(gateway.suggestMentions(accounts.tom, 'un-autre-monde', 'secret')).toBeNull();
 	});
 });
 
 describe('les Fiches qu’un `@Nom` peut viser (correction sur téléphone)', () => {
-	it("celles que le lecteur voit, avec nom et Alias ; jamais une Fiche invisible, ni une Fiche de la Corbeille", () => {
+	it('celles que le lecteur voit, avec nom et Alias ; jamais une Fiche invisible, ni une Fiche de la Corbeille', () => {
 		const { gateway, accounts, worldId, members, entry, leaAndGm } = givenWorldWithMembers();
 		const bren = entry('lea', 'Bren', { aliases: ['Le Forgeron'] });
 		const secret = entry('sam', 'Secret-7Q2X', { aliases: ['Masque-7Q2X'], visibility: leaAndGm });
@@ -134,7 +166,10 @@ describe('les Fiches qu’un `@Nom` peut viser (correction sur téléphone)', ()
 		expectNoLeak(forTom, '7Q2X');
 		expectNoLeak(forTom, secret);
 		for (const who of ['lea', 'sam', 'camille'] as const) {
-			expect(gateway.mentionTargets(accounts[who], worldId)?.map((t) => t.name), who).toEqual(['Bren', 'Secret-7Q2X']);
+			expect(
+				gateway.mentionTargets(accounts[who], worldId)?.map((t) => t.name),
+				who
+			).toEqual(['Bren', 'Secret-7Q2X']);
 		}
 
 		expect(gateway.mentionTargets(accounts.tom, 'un-autre-monde')).toBeNull();
@@ -148,16 +183,32 @@ describe('une Mention à la lecture', () => {
 		const { gateway, accounts, worldId, personnage, entry, note, openNote } = givenWorldWithMembers();
 		const brenId = entry('lea', 'Bren', { aliases: ['Le Forgeron'] });
 		const noteId = note('lea', 'Séance 3', { text: doc(p('On croise ', mention(brenId, 'Bren'), ' au port.')) });
-		gateway.saveEntry(accounts.lea, worldId, brenId, asOpened({ name: 'Brennan', kindId: personnage.id, aliases: [], text: doc() }, gateway.openEntry(accounts.lea, worldId, brenId)));
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			brenId,
+			asOpened(
+				{ name: 'Brennan', kindId: personnage.id, aliases: [], text: doc() },
+				gateway.openEntry(accounts.lea, worldId, brenId)
+			)
+		);
 
 		expect(mentionsIn(openNote('tom', noteId).text)).toEqual([`@Brennan→${brenId}`]);
 	});
 
-	it("vers une Fiche invisible : du texte au nom figé, sans son identifiant nulle part (test de fuite)", () => {
+	it('vers une Fiche invisible : du texte au nom figé, sans son identifiant nulle part (test de fuite)', () => {
 		const { gateway, accounts, worldId, personnage, entry, note, openNote, leaAndGm } = givenWorldWithMembers();
 		const secretId = entry('sam', 'Masque', { visibility: leaAndGm });
 		const noteId = note('lea', 'Séance 3', { text: doc(p('On croise ', mention(secretId, 'Masque'), ' au port.')) });
-		gateway.saveEntry(accounts.sam, worldId, secretId, asOpened({ name: 'Nom-7Q2X', kindId: personnage.id, aliases: [], text: doc() }, gateway.openEntry(accounts.sam, worldId, secretId)));
+		gateway.saveEntry(
+			accounts.sam,
+			worldId,
+			secretId,
+			asOpened(
+				{ name: 'Nom-7Q2X', kindId: personnage.id, aliases: [], text: doc() },
+				gateway.openEntry(accounts.sam, worldId, secretId)
+			)
+		);
 
 		const forTom = openNote('tom', noteId);
 		expect(mentionsIn(forTom.text)).toEqual(['@Masque']);
@@ -172,7 +223,9 @@ describe('une Mention à la lecture', () => {
 		const { entry, openEntry, leaAndGm } = givenWorldWithMembers();
 		const brenId = entry('lea', 'Bren');
 		const secretId = entry('sam', 'Masque', { visibility: leaAndGm });
-		const aldricId = entry('lea', 'Aldric', { text: doc(p('Ami de ', mention(brenId, 'Bren'), ' et de ', mention(secretId, 'Masque'), '.')) });
+		const aldricId = entry('lea', 'Aldric', {
+			text: doc(p('Ami de ', mention(brenId, 'Bren'), ' et de ', mention(secretId, 'Masque'), '.'))
+		});
 
 		expect(mentionsIn(openEntry('tom', aldricId).text)).toEqual([`@Bren→${brenId}`, '@Masque']);
 		expectNoLeak(openEntry('tom', aldricId), secretId);
@@ -189,7 +242,7 @@ describe('une Mention à la lecture', () => {
 });
 
 describe('enregistrer un texte qui contient des Mentions', () => {
-	it("une Mention invisible pour qui enregistre reste intacte pour ceux qui voient la Fiche", () => {
+	it('une Mention invisible pour qui enregistre reste intacte pour ceux qui voient la Fiche', () => {
 		const { gateway, accounts, worldId, entry, note, openNote, leaAndGm, noteKind } = givenWorldWithMembers();
 		const brenId = entry('lea', 'Bren');
 		const secretId = entry('sam', 'Masque', { visibility: leaAndGm });
@@ -199,10 +252,19 @@ describe('enregistrer un texte qui contient des Mentions', () => {
 
 		// Tom renvoie le texte tel qu'il l'a reçu, et ajoute une phrase.
 		const received = openNote('tom', noteId).text;
-		gateway.saveNote(accounts.tom, worldId, noteId, asOpened({ kindId: noteKind(worldId),
-			title: 'Séance 3',
-			text: { ...received, content: [...received.content!, p('Puis la pluie.')] }
-		}, gateway.openNote(accounts.tom, worldId, noteId)));
+		gateway.saveNote(
+			accounts.tom,
+			worldId,
+			noteId,
+			asOpened(
+				{
+					kindId: noteKind(worldId),
+					title: 'Séance 3',
+					text: { ...received, content: [...received.content!, p('Puis la pluie.')] }
+				},
+				gateway.openNote(accounts.tom, worldId, noteId)
+			)
+		);
 
 		expect(mentionsIn(openNote('lea', noteId).text)).toEqual([`@Masque→${secretId}`, `@Bren→${brenId}`]);
 		expect(mentionsIn(openNote('tom', noteId).text)).toEqual(['@Masque', `@Bren→${brenId}`]);
@@ -225,14 +287,25 @@ describe('enregistrer un texte qui contient des Mentions', () => {
 		expect(mentionsIn(openNote('lea', noteId).text)).toEqual(['@Masque']);
 	});
 
-	it("une Mention visible garde son lien quand un passage caché mentionne la même Fiche", () => {
+	it('une Mention visible garde son lien quand un passage caché mentionne la même Fiche', () => {
 		const { gateway, accounts, worldId, entry, note, openNote, leaAndGm, noteKind } = givenWorldWithMembers();
 		const brenId = entry('lea', 'Bren');
 		const noteId = note('lea', 'Séance 3', {
-			text: doc(p('Voir ', mention(brenId, 'Bren'), '.'), passage(leaAndGm, p('Et ', mention(brenId, 'Bren'), ' en secret.')))
+			text: doc(
+				p('Voir ', mention(brenId, 'Bren'), '.'),
+				passage(leaAndGm, p('Et ', mention(brenId, 'Bren'), ' en secret.'))
+			)
 		});
 
-		gateway.saveNote(accounts.tom, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 3', text: openNote('tom', noteId).text }, gateway.openNote(accounts.tom, worldId, noteId)));
+		gateway.saveNote(
+			accounts.tom,
+			worldId,
+			noteId,
+			asOpened(
+				{ kindId: noteKind(worldId), title: 'Séance 3', text: openNote('tom', noteId).text },
+				gateway.openNote(accounts.tom, worldId, noteId)
+			)
+		);
 
 		expect(mentionsIn(openNote('tom', noteId).text)).toEqual([`@Bren→${brenId}`]);
 		expect(mentionsIn(openNote('lea', noteId).text)).toEqual([`@Bren→${brenId}`, `@Bren→${brenId}`]);
@@ -267,7 +340,15 @@ describe('les Notes qui mentionnent une Fiche', () => {
 		const aldricId = entry('lea', 'Aldric');
 		const noteId = note('lea', 'Séance 3', { text: doc(p(mention(brenId, 'Bren'))) });
 
-		gateway.saveNote(accounts.tom, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p(mention(aldricId, 'Aldric'))) }, gateway.openNote(accounts.tom, worldId, noteId)));
+		gateway.saveNote(
+			accounts.tom,
+			worldId,
+			noteId,
+			asOpened(
+				{ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p(mention(aldricId, 'Aldric'))) },
+				gateway.openNote(accounts.tom, worldId, noteId)
+			)
+		);
 
 		expect(openEntry('tom', brenId).mentionedIn).toEqual([]);
 		expect(openEntry('tom', aldricId).mentionedIn.map((n) => n.title)).toEqual(['Séance 3']);
@@ -284,7 +365,10 @@ describe('rien n’est révélé par « Notes qui la mentionnent » (tests de fu
 		expect(forTom.mentionedIn).toEqual([]);
 		expectNoLeak(forTom, '7Q2X');
 		for (const who of ['lea', 'sam', 'camille'] as const) {
-			expect(openEntry(who, brenId).mentionedIn.map((n) => n.title), who).toEqual(['Titre-7Q2X']);
+			expect(
+				openEntry(who, brenId).mentionedIn.map((n) => n.title),
+				who
+			).toEqual(['Titre-7Q2X']);
 		}
 	});
 
@@ -301,13 +385,21 @@ describe('rien n’est révélé par « Notes qui la mentionnent » (tests de fu
 });
 
 describe('mentionner une Fiche ne la modifie pas', () => {
-	it("écrire ou enregistrer une Note qui la mentionne ne lui crée aucune Version", () => {
+	it('écrire ou enregistrer une Note qui la mentionne ne lui crée aucune Version', () => {
 		const { gateway, accounts, worldId, entry, note, openEntry, noteKind } = givenWorldWithMembers();
 		const brenId = entry('lea', 'Bren');
 		const before = openEntry('lea', brenId).revisionId;
 
 		const noteId = note('tom', 'Séance 3', { text: doc(p(mention(brenId, 'Bren'))) });
-		gateway.saveNote(accounts.sam, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p(mention(brenId, 'Bren'), '!')) }, gateway.openNote(accounts.sam, worldId, noteId)));
+		gateway.saveNote(
+			accounts.sam,
+			worldId,
+			noteId,
+			asOpened(
+				{ kindId: noteKind(worldId), title: 'Séance 3', text: doc(p(mention(brenId, 'Bren'), '!')) },
+				gateway.openNote(accounts.sam, worldId, noteId)
+			)
+		);
 
 		expect(openEntry('lea', brenId).revisionId).toBe(before);
 	});
@@ -318,7 +410,15 @@ describe('les Mentions dans la recherche', () => {
 		const { gateway, accounts, worldId, personnage, entry, note } = givenWorldWithMembers();
 		const aldricId = entry('lea', 'Aldric');
 		note('lea', 'Séance 3', { text: doc(p('On croise ', mention(aldricId, 'Aldric'), '.')) });
-		gateway.saveEntry(accounts.lea, worldId, aldricId, asOpened({ name: 'Brennan', kindId: personnage.id, aliases: [], text: doc() }, gateway.openEntry(accounts.lea, worldId, aldricId)));
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			aldricId,
+			asOpened(
+				{ name: 'Brennan', kindId: personnage.id, aliases: [], text: doc() },
+				gateway.openEntry(accounts.lea, worldId, aldricId)
+			)
+		);
 
 		const titles = (query: string) =>
 			gateway.search(accounts.tom, worldId, query)!.hits.map((hit) => (hit.type === 'note' ? 'Note' : 'Fiche'));
@@ -329,13 +429,34 @@ describe('les Mentions dans la recherche', () => {
 
 describe('le nom figé d’une Mention', () => {
 	it("ne change pas quand on réenregistre le texte : le nouveau nom d'une Fiche invisible ne fuit pas par l'enregistrement d'un autre", () => {
-		const { gateway, accounts, worldId, personnage, entry, note, openNote, leaAndGm, noteKind } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, personnage, entry, note, openNote, leaAndGm, noteKind } =
+			givenWorldWithMembers();
 		const secretId = entry('sam', 'Masque', { visibility: leaAndGm });
 		const noteId = note('lea', 'Séance 3', { text: doc(p(mention(secretId, 'Masque'))) });
-		gateway.saveEntry(accounts.sam, worldId, secretId, asOpened({ name: 'Nom-7Q2X', kindId: personnage.id, aliases: [], text: doc() }, gateway.openEntry(accounts.sam, worldId, secretId)));
+		gateway.saveEntry(
+			accounts.sam,
+			worldId,
+			secretId,
+			asOpened(
+				{ name: 'Nom-7Q2X', kindId: personnage.id, aliases: [], text: doc() },
+				gateway.openEntry(accounts.sam, worldId, secretId)
+			)
+		);
 
 		const received = openNote('lea', noteId).text;
-		gateway.saveNote(accounts.lea, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 3', text: { ...received, content: [...received.content!, p('Suite.')] } }, gateway.openNote(accounts.lea, worldId, noteId)));
+		gateway.saveNote(
+			accounts.lea,
+			worldId,
+			noteId,
+			asOpened(
+				{
+					kindId: noteKind(worldId),
+					title: 'Séance 3',
+					text: { ...received, content: [...received.content!, p('Suite.')] }
+				},
+				gateway.openNote(accounts.lea, worldId, noteId)
+			)
+		);
 
 		const forTom = openNote('tom', noteId);
 		expect(mentionsIn(forTom.text)).toEqual(['@Masque']);

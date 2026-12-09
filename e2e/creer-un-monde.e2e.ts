@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('se connecter en test, créer un Monde et passer de l\'un à l\'autre', async ({ page }) => {
+test("se connecter en test, créer un Monde et passer de l'un à l'autre", async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveURL(/\/connexion$/);
 

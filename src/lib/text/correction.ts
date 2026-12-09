@@ -47,7 +47,12 @@ const textblocks = ['paragraph', 'heading', 'codeBlock'];
 export function correctionOf(text: TextDocument): CorrectionItem[] {
 	return (text.content ?? []).map((node) =>
 		node.type === restrictedPassageType
-			? { type: 'passage', id: String(node.attrs?.id), attrs: node.attrs ?? {}, blocks: (node.content ?? []).map(blockOf) }
+			? {
+					type: 'passage',
+					id: String(node.attrs?.id),
+					attrs: node.attrs ?? {},
+					blocks: (node.content ?? []).map(blockOf)
+				}
 			: blockOf(node)
 	);
 }
@@ -78,7 +83,8 @@ type Atom =
 
 function atomsOf(node: JSONContent): Atom[] {
 	return (node.content ?? []).flatMap((inline): Atom[] => {
-		if (inline.type === 'text') return [...(inline.text ?? '')].map((char) => ({ kind: 'char', char, marks: inline.marks }));
+		if (inline.type === 'text')
+			return [...(inline.text ?? '')].map((char) => ({ kind: 'char', char, marks: inline.marks }));
 		if (inline.type === mentionType) return [{ kind: 'mention', attrs: inline.attrs ?? {} }];
 		if (inline.type === 'hardBreak') return [{ kind: 'break' }];
 		return [];
@@ -99,7 +105,11 @@ function plainOf(node: JSONContent) {
  * Mentions de ce qui n'a pas bougé, et le texte nouveau prend chaque `@Nom` qui désigne
  * une Fiche de `targets` pour une Mention.
  */
-export function applyCorrection(text: TextDocument, lines: Record<string, string>, targets: CorrectionTarget[]): TextDocument {
+export function applyCorrection(
+	text: TextDocument,
+	lines: Record<string, string>,
+	targets: CorrectionTarget[]
+): TextDocument {
 	const correctedOf = (node: JSONContent) => {
 		const id = node.attrs?.id;
 		return node.type && textblocks.includes(node.type) && typeof id === 'string' && id in lines ? lines[id] : undefined;
@@ -131,7 +141,8 @@ function correctLine(node: JSONContent, corrected: string, targets: CorrectionTa
 	while (common < before.length && common < corrected.length && before[common] === corrected[common]) common++;
 	let head = 0;
 	let headLength = 0;
-	while (head < atoms.length && headLength + atomText(atoms[head]).length <= common) headLength += atomText(atoms[head++]).length;
+	while (head < atoms.length && headLength + atomText(atoms[head]).length <= common)
+		headLength += atomText(atoms[head++]).length;
 
 	// La fin commune, sans chevaucher le début.
 	let tail = atoms.length;
@@ -140,22 +151,25 @@ function correctLine(node: JSONContent, corrected: string, targets: CorrectionTa
 	while (tail > head) {
 		const length = atomText(atoms[tail - 1]).length;
 		const candidate = tailLength + length;
-		if (candidate > room || before.slice(before.length - candidate) !== corrected.slice(corrected.length - candidate)) break;
+		if (candidate > room || before.slice(before.length - candidate) !== corrected.slice(corrected.length - candidate))
+			break;
 		tailLength = candidate;
 		tail--;
 	}
 
 	const previous = atoms[head - 1];
 	const marks = previous?.kind === 'char' ? previous.marks : undefined;
-	const typed = [...corrected.slice(headLength, corrected.length - tailLength)].map(
-		(char): Atom => (char === '\n' && !code ? { kind: 'break' } : { kind: 'char', char, marks })
+	const typed = [...corrected.slice(headLength, corrected.length - tailLength)].map((char): Atom =>
+		char === '\n' && !code ? { kind: 'break' } : { kind: 'char', char, marks }
 	);
 	const result = [...atoms.slice(0, head), ...typed, ...atoms.slice(tail)];
 	// Les Mentions de la ligne d'origine se réécrivent aussi : même celle d'une Fiche que le
 	// lecteur ne voit pas, reçue sans lien, que la porte rattache à sa Fiche par son nom figé.
 	// À nom égal, une Fiche visible passe avant : un `@Nom` tapé ne vise jamais une Fiche cachée.
 	const own = atoms.flatMap((atom) =>
-		atom.kind === 'mention' ? [{ id: (atom.attrs.id as string | null) ?? null, name: String(atom.attrs.label ?? ''), aliases: [] }] : []
+		atom.kind === 'mention'
+			? [{ id: (atom.attrs.id as string | null) ?? null, name: String(atom.attrs.label ?? ''), aliases: [] }]
+			: []
 	);
 	return { ...node, content: inlineOf(code ? result : withMentions(result, [...targets, ...own])) };
 }
@@ -232,7 +246,11 @@ export interface NewRestriction {
  * Passage restreint nouveau (le même grain que sur ordinateur : le paragraphe entier) ;
  * `null` sinon.
  */
-export function restrictBlocks(text: TextDocument, blockIds: string[], { authorId, visibility }: NewRestriction): TextDocument | null {
+export function restrictBlocks(
+	text: TextDocument,
+	blockIds: string[],
+	{ authorId, visibility }: NewRestriction
+): TextDocument | null {
 	const range = consecutiveRange(text, blockIds);
 	if (!range) return null;
 	const content = text.content ?? [];

@@ -24,7 +24,8 @@ export async function submitRestoreForm<R extends { conflict: unknown } | { prob
 		overRevisionId: field('overRevisionId'),
 		confirmSelfExclusion: form.has('confirmSelfExclusion')
 	});
-	if ('conflict' in result) return fail(409, { revisionId, conflict: result.conflict as Extract<R, { conflict: unknown }>['conflict'] });
+	if ('conflict' in result)
+		return fail(409, { revisionId, conflict: result.conflict as Extract<R, { conflict: unknown }>['conflict'] });
 	if ('problem' in result) {
 		const problem = result.problem === 'not-found' ? 'gone' : result.problem;
 		return fail(problem === 'gone' ? 404 : 400, { revisionId, problem, overRevisionId: field('overRevisionId') });

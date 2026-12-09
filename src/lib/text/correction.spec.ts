@@ -47,7 +47,9 @@ function passage(...blocks: Block[]): Block {
 /** Les lignes à corriger, telles que le Membre les lit : identifiant → texte simple. */
 function lines(text: TextDocument) {
 	return Object.fromEntries(
-		correctionOf(text).flatMap((item) => (item.type === 'passage' ? item.blocks : [item])).flatMap((b) => b.lines.map((l) => [l.id, l.text]))
+		correctionOf(text)
+			.flatMap((item) => (item.type === 'passage' ? item.blocks : [item]))
+			.flatMap((b) => b.lines.map((l) => [l.id, l.text]))
 	);
 }
 
@@ -59,7 +61,10 @@ const targets = [
 
 describe('ouvrir un texte pour le corriger', () => {
 	it('chaque paragraphe en texte simple, sous son identifiant, les Mentions écrites `@Nom`', () => {
-		const text = doc(p(ids.a, 'Forgeron ', bold('du village'), ', ami de ', mention('alia', 'Alia'), '.'), passage(p(ids.b, 'Il ment.')));
+		const text = doc(
+			p(ids.a, 'Forgeron ', bold('du village'), ', ami de ', mention('alia', 'Alia'), '.'),
+			passage(p(ids.b, 'Il ment.'))
+		);
 
 		expect(lines(text)).toEqual({ [ids.a]: 'Forgeron du village, ami de @Alia.', [ids.b]: 'Il ment.' });
 		expect(correctionOf(text).map((item) => item.type)).toEqual(['block', 'passage']);
@@ -68,15 +73,25 @@ describe('ouvrir un texte pour le corriger', () => {
 
 describe('enregistrer une correction', () => {
 	it('sans changement, le texte revient tel quel : identifiants, mise en forme et Mentions', () => {
-		const text = doc(p(ids.a, 'Forgeron ', bold('du village'), ', ami de ', mention('alia', 'Alia'), '.'), passage(p(ids.b, 'Il ment.')));
+		const text = doc(
+			p(ids.a, 'Forgeron ', bold('du village'), ', ami de ', mention('alia', 'Alia'), '.'),
+			passage(p(ids.b, 'Il ment.'))
+		);
 
 		expect(applyCorrection(text, lines(text), targets)).toEqual(text);
 	});
 
 	it("une ligne corrigée garde son identifiant, et la mise en forme et les Mentions de ce qui n'a pas bougé", () => {
-		const text = doc(p(ids.a, 'Forgeron ', bold('du vilage'), ', ami de ', mention('alia', 'Alia'), '.'), p(ids.b, 'Inchangé.'));
+		const text = doc(
+			p(ids.a, 'Forgeron ', bold('du vilage'), ', ami de ', mention('alia', 'Alia'), '.'),
+			p(ids.b, 'Inchangé.')
+		);
 
-		const corrected = applyCorrection(text, { [ids.a]: 'Forgeron du village, ami de @Alia.', [ids.b]: 'Inchangé.' }, []);
+		const corrected = applyCorrection(
+			text,
+			{ [ids.a]: 'Forgeron du village, ami de @Alia.', [ids.b]: 'Inchangé.' },
+			[]
+		);
 
 		expect(corrected).toEqual(
 			doc(p(ids.a, 'Forgeron ', bold('du village'), ', ami de ', mention('alia', 'Alia'), '.'), p(ids.b, 'Inchangé.'))
@@ -86,9 +101,18 @@ describe('enregistrer une correction', () => {
 
 describe('vider et couper une ligne', () => {
 	it('un paragraphe vidé disparaît, et un passage dont tout est vidé aussi ; un paragraphe déjà vide reste', () => {
-		const text = doc(p(ids.a, 'Gardé.'), p(ids.c), p(ids.b, 'Effacé.'), passage(p(ids.passage.replace(/P/g, 'Q'), 'Effacé aussi.')));
+		const text = doc(
+			p(ids.a, 'Gardé.'),
+			p(ids.c),
+			p(ids.b, 'Effacé.'),
+			passage(p(ids.passage.replace(/P/g, 'Q'), 'Effacé aussi.'))
+		);
 
-		const corrected = applyCorrection(text, { ...lines(text), [ids.b]: '  ', [ids.passage.replace(/P/g, 'Q')]: '' }, []);
+		const corrected = applyCorrection(
+			text,
+			{ ...lines(text), [ids.b]: '  ', [ids.passage.replace(/P/g, 'Q')]: '' },
+			[]
+		);
 
 		expect(corrected).toEqual(doc(p(ids.a, 'Gardé.'), p(ids.c)));
 	});
@@ -111,7 +135,16 @@ describe('les Mentions écrites `@Nom`', () => {
 
 		expect(corrected).toEqual(
 			doc(
-				p(ids.a, 'Vu ', mention('bren-rouge', 'Bren le Rouge'), ', ', mention('bren', 'Bren'), ' et ', mention('bren', 'Bren'), '.')
+				p(
+					ids.a,
+					'Vu ',
+					mention('bren-rouge', 'Bren le Rouge'),
+					', ',
+					mention('bren', 'Bren'),
+					' et ',
+					mention('bren', 'Bren'),
+					'.'
+				)
 			)
 		);
 	});
@@ -124,13 +157,15 @@ describe('les Mentions écrites `@Nom`', () => {
 		expect(corrected).toEqual(doc(p(ids.a, 'Vu @Secret et @Brenna, écrire à a@b.')));
 	});
 
-	it("une Mention reçue sans lien (Fiche que le lecteur ne voit pas) reste une Mention, même réécrite", () => {
+	it('une Mention reçue sans lien (Fiche que le lecteur ne voit pas) reste une Mention, même réécrite', () => {
 		const text = doc(p(ids.a, 'Vu ', mention(null, 'Masque'), '.'));
 
 		expect(applyCorrection(text, { [ids.a]: 'Vu @Masque hier.' }, [])).toEqual(
 			doc(p(ids.a, 'Vu ', mention(null, 'Masque'), ' hier.'))
 		);
-		expect(applyCorrection(text, { [ids.a]: 'Hier, vu @Masque' }, [])).toEqual(doc(p(ids.a, 'Hier, vu ', mention(null, 'Masque'))));
+		expect(applyCorrection(text, { [ids.a]: 'Hier, vu @Masque' }, [])).toEqual(
+			doc(p(ids.a, 'Hier, vu ', mention(null, 'Masque')))
+		);
 	});
 
 	it("un `@Nom` réécrit vise d'abord la Fiche visible de ce nom, pas une Mention sans lien du même nom figé", () => {
@@ -152,16 +187,23 @@ describe('restreindre des paragraphes qui se suivent', () => {
 
 		expect(restricted?.content?.map((node) => node.type)).toEqual(['paragraph', 'restrictedPassage']);
 		const [, added] = restricted!.content!;
-		expect(added.attrs).toEqual({ id: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), authorId: 'tom', visibility: 'chosen_members', memberIds: ['lea'] });
+		expect(added.attrs).toEqual({
+			id: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/),
+			authorId: 'tom',
+			visibility: 'chosen_members',
+			memberIds: ['lea']
+		});
 		expect(added.content).toEqual([p(ids.b, 'Deux.'), p(ids.c, 'Trois.')]);
 	});
 
-	it("refuse des paragraphes qui ne se suivent pas, ou pris dans un passage", () => {
+	it('refuse des paragraphes qui ne se suivent pas, ou pris dans un passage', () => {
 		const text = doc(p(ids.a, 'Un.'), p(ids.b, 'Deux.'), passage(p(ids.c, 'Trois.')));
 		const passage1 = { authorId: 'tom', visibility: leaAndGm };
 
 		expect(restrictBlocks(text, [ids.a, ids.passage], passage1)).toBeNull();
-		expect(restrictBlocks(doc(p(ids.a, 'Un.'), p(ids.b, 'Deux.'), p(ids.c, 'Trois.')), [ids.a, ids.c], passage1)).toBeNull();
+		expect(
+			restrictBlocks(doc(p(ids.a, 'Un.'), p(ids.b, 'Deux.'), p(ids.c, 'Trois.')), [ids.a, ids.c], passage1)
+		).toBeNull();
 		expect(restrictBlocks(text, [], passage1)).toBeNull();
 	});
 

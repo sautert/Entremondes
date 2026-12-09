@@ -16,7 +16,8 @@
 	<header class="hero">
 		<div class="caption">
 			<p class="kind">
-				Note · {data.note.kind.name} · <time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time>
+				Note · {data.note.kind.name} ·
+				<time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time>
 			</p>
 			<h1>{data.note.title}</h1>
 		</div>

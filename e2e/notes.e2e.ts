@@ -77,7 +77,9 @@ test('écrire une Note, la modifier, la retrouver dans la liste par date ; une N
 	expect(await page.content()).not.toContain('Secret-7Q2X');
 });
 
-test("une Note a un Type : choisi à sa création, changé pour un nouveau Type, proposé par l'adresse", async ({ page }) => {
+test("une Note a un Type : choisi à sa création, changé pour un nouveau Type, proposé par l'adresse", async ({
+	page
+}) => {
 	await signInAs(page, 'Camille');
 	await page.getByLabel('Nom du Monde').fill('Les Rives Pâles');
 	await page.getByRole('button', { name: 'Créer le Monde' }).click();
@@ -118,7 +120,10 @@ test("une Note a un Type : choisi à sa création, changé pour un nouveau Type,
 
 	// L'adresse propose un Type (celui du filtre de la page Notes).
 	await page.getByRole('link', { name: 'Modifier' }).click();
-	const reve = await page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Rêve' }).getAttribute('value');
+	const reve = await page
+		.getByLabel('Type', { exact: true })
+		.locator('option', { hasText: 'Rêve' })
+		.getAttribute('value');
 	await page.goto(`${worldUrl}/notes/nouvelle?type=${reve}`);
 	await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText('Rêve');
 
@@ -128,7 +133,10 @@ test("une Note a un Type : choisi à sa création, changé pour un nouveau Type,
 
 	// L'adresse ne propose qu'un Type de Note de ce Monde : ni un Type de Fiche, ni n'importe quoi, ni celui d'un autre Monde.
 	const chosen = page.getByLabel('Type', { exact: true }).locator('option:checked');
-	const lieu = await page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Lieu' }).getAttribute('value');
+	const lieu = await page
+		.getByLabel('Type', { exact: true })
+		.locator('option', { hasText: 'Lieu' })
+		.getAttribute('value');
 	await page.goto(`${worldUrl}/notes/nouvelle?type=${lieu}`);
 	await expect(chosen).toHaveText('Choisir un Type');
 	await page.goto(`${worldUrl}/notes/nouvelle?type=n-importe-quoi`);
@@ -194,7 +202,10 @@ test('filtrer les Notes par Type : chaque Type avec le compte des seules Notes v
 
 	// Un Type inconnu des Types de Note du Monde (un Type de Fiche, n'importe quoi) ne filtre rien.
 	await page.goto(`${worldUrl}/fiches/nouvelle`);
-	const lieu = await page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Lieu' }).getAttribute('value');
+	const lieu = await page
+		.getByLabel('Type', { exact: true })
+		.locator('option', { hasText: 'Lieu' })
+		.getAttribute('value');
 	for (const type of [lieu, 'n-importe-quoi']) {
 		await page.goto(`${worldUrl}/notes?type=${type}`);
 		await expect(page.getByRole('heading', { level: 1, name: 'Notes (2)' })).toBeVisible();

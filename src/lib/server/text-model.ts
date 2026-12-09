@@ -83,7 +83,11 @@ function isPassage(node: JsonNode) {
 }
 
 /** Le passage tel que le nœud le porte (l'Auteur peut manquer sur un passage envoyé). */
-function passageOf(node: JsonNode): { id: string; authorId: unknown; visibility: { level: unknown; memberIds: unknown } } {
+function passageOf(node: JsonNode): {
+	id: string;
+	authorId: unknown;
+	visibility: { level: unknown; memberIds: unknown };
+} {
 	const attrs = node.attrs ?? {};
 	return {
 		id: attrs.id as string,
@@ -245,7 +249,11 @@ function audience(authorId: string, visibility: Visibility): Set<string> | null 
  * ne garde que les Membres choisis qui voient aussi le texte, son Auteur restant inclus.
  * Rend le texte resserré, ou `null` si aucun passage n'était plus large.
  */
-export function narrowPassages(text: TextDocument, textAuthorId: string, textVisibility: Visibility): TextDocument | null {
+export function narrowPassages(
+	text: TextDocument,
+	textAuthorId: string,
+	textVisibility: Visibility
+): TextDocument | null {
 	const textAudience = audience(textAuthorId, textVisibility);
 	if (!textAudience) return null;
 	let narrowed = false;
@@ -284,9 +292,7 @@ export function segmentsOf(text: TextDocument, textAuthorId: string, textVisibil
 	const items = (text.content ?? []) as JsonNode[];
 	const contentOf = (blocks: JsonNode[]) => ({
 		plainText: blocks.map(plainText).join('\n'),
-		mentions: blocks
-			.flatMap(mentionsOf)
-			.flatMap(({ id, label }) => (id ? [{ entryId: id, name: label }] : []))
+		mentions: blocks.flatMap(mentionsOf).flatMap(({ id, label }) => (id ? [{ entryId: id, name: label }] : []))
 	});
 	return [
 		{
@@ -340,7 +346,10 @@ function mentionOf(node: JsonNode): MentionAttrs {
 }
 
 /** Le texte, chaque Mention remplacée par ce que `resolve` en fait (ses autres attributs tombent). */
-export function mapMentions(text: TextDocument, resolve: (mention: MentionAttrs) => MentionAttrs & { href?: string }): TextDocument {
+export function mapMentions(
+	text: TextDocument,
+	resolve: (mention: MentionAttrs) => MentionAttrs & { href?: string }
+): TextDocument {
 	function map(node: JsonNode): JsonNode {
 		if (isMention(node)) return { ...node, attrs: { ...resolve(mentionOf(node)) } };
 		return node.content ? { ...node, content: node.content.map(map) } : node;

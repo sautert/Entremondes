@@ -92,8 +92,18 @@ describe('écrire sur une Fiche invisible', () => {
 			visibility: { level: 'world' as const, memberIds: [] }
 		};
 
-		const onInvisible = gateway.saveEntry(accounts.tom, worldId, entryId, asOpened(input, gateway.openEntry(accounts.tom, worldId, entryId)));
-		const onMissing = gateway.saveEntry(accounts.tom, worldId, 'fiche-qui-n-existe-pas', asOpened(input, gateway.openEntry(accounts.tom, worldId, 'fiche-qui-n-existe-pas')));
+		const onInvisible = gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			entryId,
+			asOpened(input, gateway.openEntry(accounts.tom, worldId, entryId))
+		);
+		const onMissing = gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			'fiche-qui-n-existe-pas',
+			asOpened(input, gateway.openEntry(accounts.tom, worldId, 'fiche-qui-n-existe-pas'))
+		);
 
 		expect(onInvisible).toEqual({ problem: 'not-found' });
 		expect(onInvisible).toEqual(onMissing);
@@ -108,10 +118,18 @@ describe('changer la Visibilité', () => {
 		const entryId = entry('lea');
 		const input = { name: 'Bren', kindId: personnage.id, aliases: [], text: text() };
 
-		const saved = gateway.saveEntry(accounts.tom, worldId, entryId, asOpened({
-			...input,
-			visibility: { level: 'chosen_members', memberIds: [members.tom] }
-		}, gateway.openEntry(accounts.tom, worldId, entryId)));
+		const saved = gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			entryId,
+			asOpened(
+				{
+					...input,
+					visibility: { level: 'chosen_members', memberIds: [members.tom] }
+				},
+				gateway.openEntry(accounts.tom, worldId, entryId)
+			)
+		);
 
 		expect(saved).toHaveProperty('revisionId');
 		expect(gateway.openEntry(accounts.lea, worldId, entryId), "l'Auteure").not.toBeNull();
@@ -123,13 +141,21 @@ describe('changer la Visibilité', () => {
 		const { gateway, accounts, worldId, personnage, entry } = givenWorldWithMembers();
 		const entryId = entry('lea');
 
-		gateway.saveEntry(accounts.camille, worldId, entryId, asOpened({
-			name: 'Bren',
-			kindId: personnage.id,
-			aliases: [],
-			text: text(),
-			visibility: { level: 'author_and_gm', memberIds: [] }
-		}, gateway.openEntry(accounts.camille, worldId, entryId)));
+		gateway.saveEntry(
+			accounts.camille,
+			worldId,
+			entryId,
+			asOpened(
+				{
+					name: 'Bren',
+					kindId: personnage.id,
+					aliases: [],
+					text: text(),
+					visibility: { level: 'author_and_gm', memberIds: [] }
+				},
+				gateway.openEntry(accounts.camille, worldId, entryId)
+			)
+		);
 
 		expect(gateway.openEntry(accounts.lea, worldId, entryId)).not.toBeNull();
 		expect(gateway.openEntry(accounts.camille, worldId, entryId)).not.toBeNull();
@@ -147,12 +173,24 @@ describe('changer la Visibilité', () => {
 			visibility: { level: 'chosen_members' as const, memberIds: [members.sam] }
 		};
 
-		expect(gateway.saveEntry(accounts.tom, worldId, entryId, asOpened(input, gateway.openEntry(accounts.tom, worldId, entryId)))).toEqual({
+		expect(
+			gateway.saveEntry(
+				accounts.tom,
+				worldId,
+				entryId,
+				asOpened(input, gateway.openEntry(accounts.tom, worldId, entryId))
+			)
+		).toEqual({
 			problem: 'self-exclusion-unconfirmed'
 		});
 		expect(gateway.openEntry(accounts.tom, worldId, entryId)).not.toBeNull();
 
-		const confirmed = gateway.saveEntry(accounts.tom, worldId, entryId, asOpened({ ...input, confirmSelfExclusion: true }, gateway.openEntry(accounts.tom, worldId, entryId)));
+		const confirmed = gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			entryId,
+			asOpened({ ...input, confirmSelfExclusion: true }, gateway.openEntry(accounts.tom, worldId, entryId))
+		);
 		expect(confirmed).toHaveProperty('revisionId');
 		expect(gateway.openEntry(accounts.tom, worldId, entryId)).toBeNull();
 		expect(gateway.openEntry(accounts.sam, worldId, entryId)).not.toBeNull();
@@ -169,15 +207,37 @@ describe('changer la Visibilité', () => {
 			visibility: { level: 'author_and_gm' as const, memberIds: [] }
 		};
 
-		expect(gateway.saveEntry(accounts.lea, worldId, entryId, asOpened(input, gateway.openEntry(accounts.lea, worldId, entryId)))).toHaveProperty('revisionId');
-		expect(gateway.saveEntry(accounts.camille, worldId, entryId, asOpened(input, gateway.openEntry(accounts.camille, worldId, entryId)))).toHaveProperty('revisionId');
+		expect(
+			gateway.saveEntry(
+				accounts.lea,
+				worldId,
+				entryId,
+				asOpened(input, gateway.openEntry(accounts.lea, worldId, entryId))
+			)
+		).toHaveProperty('revisionId');
+		expect(
+			gateway.saveEntry(
+				accounts.camille,
+				worldId,
+				entryId,
+				asOpened(input, gateway.openEntry(accounts.camille, worldId, entryId))
+			)
+		).toHaveProperty('revisionId');
 	});
 
 	it('un enregistrement sans Visibilité garde celle de la Fiche', () => {
 		const { gateway, accounts, worldId, personnage, entry } = givenWorldWithMembers();
 		const entryId = entry('lea', { visibility: { level: 'author_and_gm', memberIds: [] } });
 
-		gateway.saveEntry(accounts.lea, worldId, entryId, asOpened({ name: 'Bren', kindId: personnage.id, aliases: [], text: text('y') }, gateway.openEntry(accounts.lea, worldId, entryId)));
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			entryId,
+			asOpened(
+				{ name: 'Bren', kindId: personnage.id, aliases: [], text: text('y') },
+				gateway.openEntry(accounts.lea, worldId, entryId)
+			)
+		);
 
 		expect(gateway.openEntry(accounts.tom, worldId, entryId)).toBeNull();
 	});
@@ -352,9 +412,12 @@ describe('une Fiche homonyme', () => {
 		expect(Object.keys(mine).sort()).toEqual(Object.keys(control).sort());
 		if ('problem' in mine) throw new Error(mine.problem);
 		expectNoLeak(mine, hiddenId);
-		expect(gateway.listEntries(accounts.tom, worldId)?.filter((e) => e.name === 'Bren').map((e) => e.id)).toEqual([
-			mine.entryId
-		]);
+		expect(
+			gateway
+				.listEntries(accounts.tom, worldId)
+				?.filter((e) => e.name === 'Bren')
+				.map((e) => e.id)
+		).toEqual([mine.entryId]);
 		expect(gateway.listEntries(accounts.camille, worldId)?.filter((e) => e.name === 'Bren')).toHaveLength(2);
 	});
 });

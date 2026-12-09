@@ -21,9 +21,7 @@ export const load: PageServerLoad = ({ request, locals, url, getClientAddress })
 		returnTo: safeReturnPath(url.searchParams.get('suite')),
 		discord: discordLoginEnabled,
 		refusal: refusal === null ? null : refusal === inviteRequired ? 'invite-required' : 'other',
-		testPersonas: available
-			? Object.entries(testPersonas).map(([key, { name }]) => ({ key, name }))
-			: []
+		testPersonas: available ? Object.entries(testPersonas).map(([key, { name }]) => ({ key, name })) : []
 	};
 };
 

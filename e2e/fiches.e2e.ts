@@ -8,9 +8,7 @@ async function signInAndCreateWorld(page: Page, who: string, world: string) {
 	await expect(page.getByRole('heading', { level: 1, name: world })).toBeVisible();
 }
 
-test('créer une Fiche, la modifier avec un nouveau Type, et la retrouver dans la liste filtrée', async ({
-	page
-}) => {
+test('créer une Fiche, la modifier avec un nouveau Type, et la retrouver dans la liste filtrée', async ({ page }) => {
 	await signInAndCreateWorld(page, 'Camille', 'La Vallée des Forges');
 	await page.getByRole('navigation', { name: 'Ce Monde' }).getByRole('link', { name: 'Fiches' }).click();
 	await page.getByRole('link', { name: 'Nouvelle Fiche' }).click();
@@ -33,13 +31,13 @@ test('créer une Fiche, la modifier avec un nouveau Type, et la retrouver dans l
 	await expect(page.getByRole('heading', { level: 1, name: 'Bren' })).toBeVisible();
 	expect(page.url()).toMatch(/\/fiches\/[A-Za-z0-9_-]{22}$/);
 	const entryUrl = page.url();
-	await expect(page.getByRole('list', { name: 'Alias' }).getByRole('listitem')).toHaveText([
-		'le Forgeron',
-		'le Vieux'
-	]);
+	await expect(page.getByRole('list', { name: 'Alias' }).getByRole('listitem')).toHaveText(['le Forgeron', 'le Vieux']);
 	await expect(page.getByRole('article').locator('p')).toHaveCount(2);
 	await expect(page.getByRole('article').locator('strong')).toHaveText('Ne parle jamais de la guerre.');
-	const paragraphIds = await page.getByRole('article').locator('p').evaluateAll((ps) => ps.map((p) => p.dataset.id));
+	const paragraphIds = await page
+		.getByRole('article')
+		.locator('p')
+		.evaluateAll((ps) => ps.map((p) => p.dataset.id));
 
 	// Modifier : un nouveau Type, un Alias retiré, un paragraphe ajouté.
 	await page.getByRole('link', { name: 'Modifier' }).click();
@@ -56,7 +54,10 @@ test('créer une Fiche, la modifier avec un nouveau Type, et la retrouver dans l
 	await expect(page.getByRole('link', { name: 'Artisan' })).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Alias' }).getByRole('listitem')).toHaveText(['le Forgeron']);
 	await expect(page.getByRole('article')).toContainText('Il a une fille.');
-	const idsAfter = await page.getByRole('article').locator('p').evaluateAll((ps) => ps.map((p) => p.dataset.id));
+	const idsAfter = await page
+		.getByRole('article')
+		.locator('p')
+		.evaluateAll((ps) => ps.map((p) => p.dataset.id));
 	expect(idsAfter.slice(0, 2)).toEqual(paragraphIds);
 	expect(idsAfter).toHaveLength(3);
 
@@ -81,9 +82,7 @@ test('créer une Fiche, la modifier avec un nouveau Type, et la retrouver dans l
 	await expect(entries).toHaveText(['Bren']);
 });
 
-test("une adresse de Fiche inexistante, ou d'un Monde dont on n'est pas Membre, donne une 404", async ({
-	page
-}) => {
+test("une adresse de Fiche inexistante, ou d'un Monde dont on n'est pas Membre, donne une 404", async ({ page }) => {
 	await signInAndCreateWorld(page, 'Léa', "L'Archipel de Léa");
 	const worldUrl = page.url();
 	const missing = await page.goto(`${worldUrl}/fiches/AAAAAAAAAAAAAAAAAAAAAA`);

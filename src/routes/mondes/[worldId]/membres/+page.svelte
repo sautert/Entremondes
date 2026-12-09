@@ -60,7 +60,12 @@
 							<button type="button" onclick={() => (confirming = null)}>Annuler</button>
 						</form>
 					{:else}
-						<button type="button" class="remove" aria-label="Retirer {member.name}" onclick={() => (confirming = member.id)}>
+						<button
+							type="button"
+							class="remove"
+							aria-label="Retirer {member.name}"
+							onclick={() => (confirming = member.id)}
+						>
 							Retirer
 						</button>
 					{/if}
@@ -89,8 +94,17 @@
 	{#if me}
 		<section>
 			<h2>Ma Couleur pour ce Monde</h2>
-			<p class="hint">Elle n'est que pour toi : chacun choisit la sienne, pour reconnaître ses Mondes d'un coup d'œil.</p>
-			<form class="colors" method="post" action="?/color" use:enhance={() => async ({ update }) => update({ reset: false })}>
+			<p class="hint">
+				Elle n'est que pour toi : chacun choisit la sienne, pour reconnaître ses Mondes d'un coup d'œil.
+			</p>
+			<form
+				class="colors"
+				method="post"
+				action="?/color"
+				use:enhance={() =>
+					async ({ update }) =>
+						update({ reset: false })}
+			>
 				<fieldset>
 					<legend class="visually-hidden">Couleur du Monde</legend>
 					{#each colorChoices as [value, { label, strong, darkStrong }] (value)}
@@ -241,7 +255,9 @@
 		flex: none;
 	}
 	.swatch:has(:checked) .chip {
-		box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--swatch);
+		box-shadow:
+			0 0 0 2px var(--surface),
+			0 0 0 4px var(--swatch);
 	}
 	.visually-hidden {
 		position: absolute;

@@ -39,7 +39,18 @@
 		draftKey?: string;
 	}
 
-	let { kinds, members, author, initial, problem, submitLabel, cancelHref, savedFrom, conflictPending, draftKey }: Props = $props();
+	let {
+		kinds,
+		members,
+		author,
+		initial,
+		problem,
+		submitLabel,
+		cancelHref,
+		savedFrom,
+		conflictPending,
+		draftKey
+	}: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
@@ -74,12 +85,7 @@
 		<ul aria-label="Alias">
 			{#each aliases as alias, i (alias.key)}
 				<li>
-					<input
-						name="alias"
-						aria-label="Alias {i + 1}"
-						bind:value={alias.value}
-						bind:this={aliasInputs[alias.key]}
-					/>
+					<input name="alias" aria-label="Alias {i + 1}" bind:value={alias.value} bind:this={aliasInputs[alias.key]} />
 					<button type="button" onclick={() => removeAlias(alias.key)}>
 						Retirer<span class="visually-hidden"> l'Alias {alias.value || i + 1}</span>
 					</button>
@@ -91,14 +97,7 @@
 
 	<div class="field">
 		<span aria-hidden="true">Texte</span>
-		<TextEditor
-			name="text"
-			label="Texte"
-			content={start.text}
-			{members}
-			textAuthor={author}
-			{textVisibility}
-		/>
+		<TextEditor name="text" label="Texte" content={start.text} {members} textAuthor={author} {textVisibility} />
 	</div>
 
 	<VisibilityField {members} {author} initial={start.visibility} item="la Fiche" bind:current={textVisibility} />

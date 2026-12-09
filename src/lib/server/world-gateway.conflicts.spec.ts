@@ -68,7 +68,7 @@ function givenWorldWithMembers() {
 }
 
 describe("le Conflit d'une Fiche", () => {
-	it("deux Membres modifient le texte depuis la même Version : le second est refusé sans rien écraser", () => {
+	it('deux Membres modifient le texte depuis la même Version : le second est refusé sans rien écraser', () => {
 		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithMembers();
 		const { entryId } = givenEntry(accounts.lea);
 		const leaDraft = editedFrom(accounts.lea, entryId, { text: doc(p('Forgeron et frère de Léa.')) });
@@ -126,7 +126,9 @@ describe('des modifications concurrentes sur des éléments différents', () => 
 		const { entryId } = givenEntry(accounts.lea);
 		const tomDraft = editedFrom(accounts.tom, entryId, { text: doc(p('Forgeron, ancien soldat.')) });
 		const sharp = (await import('sharp')).default;
-		const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a33' } }).png().toBuffer();
+		const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a33' } })
+			.png()
+			.toBuffer();
 		expect(await gateway.setIllustration(accounts.lea, worldId, entryId, new Uint8Array(png))).toHaveProperty(
 			'revisionId'
 		);
@@ -199,7 +201,9 @@ describe('un texte renvoyé tel qu’il a été ouvert', () => {
 	it("ne compte pas comme modifié, même avec une Mention d'une Fiche renommée depuis", () => {
 		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithMembers();
 		const alia = givenEntry(accounts.lea, { name: 'Alia' }).entryId;
-		const { entryId } = givenEntry(accounts.lea, { text: doc({ type: 'paragraph', content: [mention(alia, 'Alia')] }) });
+		const { entryId } = givenEntry(accounts.lea, {
+			text: doc({ type: 'paragraph', content: [mention(alia, 'Alia')] })
+		});
 		gateway.saveEntry(accounts.lea, worldId, alia, { ...editedFrom(accounts.lea, alia), name: 'Alia la Rousse' });
 		const tomDraft = editedFrom(accounts.tom, entryId, { name: 'Bren le Forgeron' });
 		gateway.saveEntry(accounts.lea, worldId, entryId, {
@@ -339,12 +343,22 @@ describe("le Conflit d'une Note", () => {
 	function givenNote() {
 		const bed = givenWorldWithMembers();
 		const { gateway, accounts, worldId, noteKind } = bed;
-		const created = gateway.createNote(accounts.lea, worldId, { kindId: noteKind(worldId), title: 'Séance 1', text: doc(p('On arrive au port.')) });
+		const created = gateway.createNote(accounts.lea, worldId, {
+			kindId: noteKind(worldId),
+			title: 'Séance 1',
+			text: doc(p('On arrive au port.'))
+		});
 		if ('problem' in created) throw new Error(created.problem);
 		const { noteId } = created;
 		function noteFrom(account: Account, changes: Partial<NoteInput> = {}) {
 			const opened = gateway.openNote(account, worldId, noteId)!;
-			return { title: opened.title, kindId: opened.kind.id, text: opened.text, baseRevisionId: opened.revisionId, ...changes };
+			return {
+				title: opened.title,
+				kindId: opened.kind.id,
+				text: opened.text,
+				baseRevisionId: opened.revisionId,
+				...changes
+			};
 		}
 		return { ...bed, noteId, noteFrom };
 	}
@@ -368,7 +382,11 @@ describe("le Conflit d'une Note", () => {
 		const saved = gateway.saveNote(accounts.tom, worldId, noteId, tomDraft);
 
 		expect(saved).toMatchObject({
-			conflict: { elements: ['kind'], changed: ['kind'], theirs: { kind: { id: noteKind(worldId, 'Séance'), name: 'Séance' } } }
+			conflict: {
+				elements: ['kind'],
+				changed: ['kind'],
+				theirs: { kind: { id: noteKind(worldId, 'Séance'), name: 'Séance' } }
+			}
 		});
 		expect(gateway.openNote(accounts.tom, worldId, noteId)!.kind.name).toBe('Séance');
 	});
@@ -380,7 +398,10 @@ describe("le Conflit d'une Note", () => {
 
 		expect(gateway.saveNote(accounts.tom, worldId, noteId, tomDraft)).toHaveProperty('revisionId');
 
-		expect(gateway.openNote(accounts.sam, worldId, noteId)).toMatchObject({ title: 'Séance 1 : le port', kind: { name: 'Séance' } });
+		expect(gateway.openNote(accounts.sam, worldId, noteId)).toMatchObject({
+			title: 'Séance 1 : le port',
+			kind: { name: 'Séance' }
+		});
 	});
 
 	it("le titre de l'un et le texte de l'autre sont gardés tous les deux", () => {
@@ -543,14 +564,14 @@ describe('une Version de départ qui ne convient pas', () => {
 			const saved = gateway.saveEntry(accounts.tom, worldId, secret.entryId, { ...tomDraft, baseRevisionId });
 			expect(saved, baseRevisionId).toEqual({ problem: 'unknown-revision' });
 		}
-		expect(gateway.saveEntry(accounts.tom, worldId, secret.entryId, { ...tomDraft, overRevisionId: secret.revisionId })).toEqual(
-			{ problem: 'unknown-revision' }
-		);
+		expect(
+			gateway.saveEntry(accounts.tom, worldId, secret.entryId, { ...tomDraft, overRevisionId: secret.revisionId })
+		).toEqual({ problem: 'unknown-revision' });
 	});
 });
 
 describe("les différences de l'autre version", () => {
-	it("ne montrent pas, comme retiré, un passage que le lecteur voyait et ne voit plus", () => {
+	it('ne montrent pas, comme retiré, un passage que le lecteur voyait et ne voit plus', () => {
 		const { gateway, accounts, worldId, members, givenEntry, editedFrom } = givenWorldWithMembers();
 		const { entryId } = givenEntry(accounts.lea, {
 			text: doc(p('Forgeron.'), passage([members.tom], p('Secret-7Q2X')))
@@ -570,9 +591,12 @@ describe("les différences de l'autre version", () => {
 });
 
 describe("une Mention d'une Fiche devenue visible depuis l'ouverture", () => {
-	it("ne fait pas du texte renvoyé tel quel un texte modifié, et garde son lien", () => {
+	it('ne fait pas du texte renvoyé tel quel un texte modifié, et garde son lien', () => {
 		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithMembers();
-		const alia = givenEntry(accounts.lea, { name: 'Alia', visibility: { level: 'author_and_gm', memberIds: [] } }).entryId;
+		const alia = givenEntry(accounts.lea, {
+			name: 'Alia',
+			visibility: { level: 'author_and_gm', memberIds: [] }
+		}).entryId;
 		const { entryId } = givenEntry(accounts.lea, {
 			text: doc({ type: 'paragraph', content: [{ type: 'text', text: 'Frère de ' }, mention(alia, 'Alia')] })
 		});
@@ -581,7 +605,10 @@ describe("une Mention d'une Fiche devenue visible depuis l'ouverture", () => {
 			...editedFrom(accounts.lea, alia),
 			visibility: { level: 'world', memberIds: [] }
 		});
-		gateway.saveEntry(accounts.lea, worldId, entryId, { ...editedFrom(accounts.lea, entryId), aliases: ['le Forgeron'] });
+		gateway.saveEntry(accounts.lea, worldId, entryId, {
+			...editedFrom(accounts.lea, entryId),
+			aliases: ['le Forgeron']
+		});
 
 		expect(gateway.saveEntry(accounts.tom, worldId, entryId, tomDraft)).toHaveProperty('revisionId');
 		const [paragraph] = gateway.openEntry(accounts.tom, worldId, entryId)!.text.content!;

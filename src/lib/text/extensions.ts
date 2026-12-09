@@ -74,7 +74,6 @@ export const RestrictedPassage = Node.create({
 	}
 });
 
-
 /** Le nom du nœud « Mention » dans le JSON ProseMirror. */
 export const mentionType = 'mention';
 
@@ -92,7 +91,11 @@ export const EntryMention = Mention.extend({
 	renderText: ({ node }) => node.attrs.label ?? '',
 	renderHTML: ({ options, node }) =>
 		node.attrs.href
-			? ['a', mergeAttributes(options.HTMLAttributes, { href: node.attrs.href, class: 'mention' }), node.attrs.label ?? '']
+			? [
+					'a',
+					mergeAttributes(options.HTMLAttributes, { href: node.attrs.href, class: 'mention' }),
+					node.attrs.label ?? ''
+				]
 			: [
 					'span',
 					mergeAttributes(options.HTMLAttributes, { class: node.attrs.id ? 'mention' : 'mention unlinked' }),

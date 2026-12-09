@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('on reste connecté en rouvrant le navigateur, puis on se déconnecte', async ({
-	page,
-	context
-}) => {
+test('on reste connecté en rouvrant le navigateur, puis on se déconnecte', async ({ page, context }) => {
 	await page.goto('/connexion');
 	await page.getByRole('button', { name: 'Sam' }).click();
 	await expect(page.getByRole('heading', { name: 'Mes Mondes' })).toBeVisible();
@@ -18,14 +15,10 @@ test('on reste connecté en rouvrant le navigateur, puis on se déconnecte', asy
 	await expect(page).toHaveURL(/\/connexion$/);
 });
 
-test("la page de connexion explique le refus d'ouvrir un compte sans Invitation", async ({
-	page
-}) => {
+test("la page de connexion explique le refus d'ouvrir un compte sans Invitation", async ({ page }) => {
 	await page.goto('/connexion?error=invite_required');
 
-	await expect(page.getByRole('alert')).toContainText(
-		'Il faut une Invitation pour ouvrir un compte'
-	);
+	await expect(page.getByRole('alert')).toContainText('Il faut une Invitation pour ouvrir un compte');
 });
 
 test("« Se connecter avec Discord » part chez Discord, avec l'adresse de retour tirée d'ORIGIN", async ({

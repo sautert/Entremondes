@@ -3,13 +3,7 @@
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import SearchHitView from './SearchHitView.svelte';
-	import {
-		hitHref,
-		isSearchable,
-		resultsHref,
-		typingPause,
-		type SearchResults
-	} from '#lib/search.ts';
+	import { hitHref, isSearchable, resultsHref, typingPause, type SearchResults } from '#lib/search.ts';
 
 	interface Props {
 		/** Le Monde courant : la recherche ne porte que sur lui. */
@@ -111,8 +105,7 @@
 	function onWindowKeydown(event: KeyboardEvent) {
 		if (fullScreen) return;
 		const target = event.target as HTMLElement | null;
-		const typing =
-			!!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+		const typing = !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 		const slash = event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey;
 		const ctrlK = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
 		if (!slash && !ctrlK) return;
@@ -131,7 +124,14 @@
 
 <svelte:window onkeydown={onWindowKeydown} />
 
-<form class:full-screen={fullScreen} role="search" method="get" action="/mondes/{worldId}/recherche" {onsubmit} {onfocusout}>
+<form
+	class:full-screen={fullScreen}
+	role="search"
+	method="get"
+	action="/mondes/{worldId}/recherche"
+	{onsubmit}
+	{onfocusout}
+>
 	<input
 		bind:this={input}
 		bind:value={query}

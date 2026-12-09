@@ -18,9 +18,9 @@
 	<nav aria-label="Sortes">
 		<a href={trashHref} aria-current={data.sort === null ? 'page' : undefined}>Tout</a>
 		{#each trashSorts as sort (sort)}
-			<a href="{trashHref}?sorte={sortSlugs[sort]}" aria-current={data.sort === sort ? 'page' : undefined}
-				>{filterNames[sort]}</a
-			>
+			<a href="{trashHref}?sorte={sortSlugs[sort]}" aria-current={data.sort === sort ? 'page' : undefined}>
+				{filterNames[sort]}
+			</a>
 		{/each}
 	</nav>
 
@@ -39,7 +39,9 @@
 							{:else if item.sort === 'note'}
 								<a href="{trashHref}/notes/{item.id}">{item.title}</a>
 							{:else}
-								{item.from.name} {item.label} {item.to.name}
+								{item.from.name}
+								{item.label}
+								{item.to.name}
 								<p class="details">
 									Libellé inverse&nbsp;: {item.inverseLabel ?? '—'} · Visible par&nbsp;: {visibilityLabel(
 										item.visibility,

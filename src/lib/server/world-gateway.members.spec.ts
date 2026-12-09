@@ -199,7 +199,12 @@ describe('restaurer une Version qui cite un Membre retiré', () => {
 		const entryId = entry('tom', { visibility: { level: 'chosen_members', memberIds: [lea] } });
 		const cited = gateway.openEntry(accounts.tom, worldId, entryId)!;
 		const input = { name: 'Bren', kindId: cited.kind.id, aliases: [], text: cited.text };
-		gateway.saveEntry(accounts.tom, worldId, entryId, asOpened({ ...input, visibility: { level: 'world' as const, memberIds: [] } }, cited));
+		gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			entryId,
+			asOpened({ ...input, visibility: { level: 'world' as const, memberIds: [] } }, cited)
+		);
 		gateway.removeMember(accounts.camille, worldId, lea);
 
 		const current = gateway.openEntry(accounts.tom, worldId, entryId)!;
@@ -223,12 +228,18 @@ describe('tests de fuite : le Membre retiré', () => {
 		const bren = entry('lea', { name: 'FUITE-FICHE', aliases: ['FUITE-ALIAS'] });
 		const alia = entry('tom', { name: 'Alia', visibility: { level: 'chosen_members', memberIds: [lea] } });
 		const png = new Uint8Array(
-			await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a05a2c' } }).png().toBuffer()
+			await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a05a2c' } })
+				.png()
+				.toBuffer()
 		);
 		const illustrated = await gateway.setIllustration(accounts.lea, worldId, bren, png);
 		if ('problem' in illustrated) throw new Error(illustrated.problem);
 		const address = gateway.openEntry(accounts.lea, worldId, bren)!.illustration!;
-		const created = gateway.createNote(accounts.lea, worldId, { kindId: noteKind(worldId), title: 'FUITE-NOTE', text: text('FUITE-TEXTE') });
+		const created = gateway.createNote(accounts.lea, worldId, {
+			kindId: noteKind(worldId),
+			title: 'FUITE-NOTE',
+			text: text('FUITE-TEXTE')
+		});
 		if ('problem' in created) throw new Error(created.problem);
 		const relation = gateway.createRelation(accounts.tom, worldId, {
 			fromEntryId: bren,

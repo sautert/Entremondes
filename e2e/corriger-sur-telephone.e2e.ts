@@ -118,14 +118,20 @@ test('corriger et restreindre sur téléphone : texte simple, `@Nom`, passage vi
 	// Restreindre le dernier paragraphe, l'annuler, puis le restreindre pour de bon.
 	await lea.getByRole('button', { name: '🔒 Restreindre…' }).click();
 	await lea.getByRole('checkbox', { name: 'Choisir le paragraphe 3' }).check();
-	await lea.getByRole('group', { name: 'Qui peut voir ces paragraphes ?' }).getByRole('button', { name: 'moi et le MJ' }).click();
+	await lea
+		.getByRole('group', { name: 'Qui peut voir ces paragraphes ?' })
+		.getByRole('button', { name: 'moi et le MJ' })
+		.click();
 	const mine = lea.getByRole('region', { name: 'Passage restreint : moi et le MJ' });
 	await expect(mine.getByRole('textbox')).toHaveValue('Il ferme le soir.');
 	await mine.getByRole('button', { name: 'Annuler la restriction' }).click();
 	await expect(mine).toHaveCount(0);
 	await lea.getByRole('button', { name: '🔒 Restreindre…' }).click();
 	await lea.getByRole('checkbox', { name: 'Choisir le paragraphe 3' }).check();
-	await lea.getByRole('group', { name: 'Qui peut voir ces paragraphes ?' }).getByRole('button', { name: 'moi et le MJ' }).click();
+	await lea
+		.getByRole('group', { name: 'Qui peut voir ces paragraphes ?' })
+		.getByRole('button', { name: 'moi et le MJ' })
+		.click();
 	await lea.getByRole('button', { name: 'Enregistrer' }).click();
 
 	await expect(lea).toHaveURL(entryUrl);
@@ -167,7 +173,10 @@ test('corriger une Note sur téléphone, avec le même Conflit que sur ordinateu
 	await tom.getByRole('textbox', { name: 'Paragraphe 1' }).fill('On a vu @Alia à la forge.');
 	await tom.getByRole('button', { name: '🔒 Restreindre…' }).click();
 	await tom.getByRole('checkbox', { name: 'Choisir le paragraphe 1' }).check();
-	await tom.getByRole('group', { name: 'Qui peut voir ces paragraphes ?' }).getByRole('button', { name: 'moi et le MJ' }).click();
+	await tom
+		.getByRole('group', { name: 'Qui peut voir ces paragraphes ?' })
+		.getByRole('button', { name: 'moi et le MJ' })
+		.click();
 
 	// Entre-temps, Léa modifie le texte sur ordinateur.
 	await lea.goto(`${noteUrl}/modifier`);
@@ -184,7 +193,9 @@ test('corriger une Note sur téléphone, avec le même Conflit que sur ordinateu
 	await expect(tom.getByLabel('Titre')).toHaveValue('Séance 4 (à Brumeval)');
 	// La restriction ajoutée avant le Conflit reste la sienne : toujours annulable.
 	await expect(
-		tom.getByRole('region', { name: 'Passage restreint : moi et le MJ' }).getByRole('button', { name: 'Annuler la restriction' })
+		tom
+			.getByRole('region', { name: 'Passage restreint : moi et le MJ' })
+			.getByRole('button', { name: 'Annuler la restriction' })
 	).toBeVisible();
 
 	await tom.getByRole('button', { name: 'Garder la mienne' }).click();

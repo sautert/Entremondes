@@ -17,7 +17,11 @@ function p(text: string): Block {
 
 /** Un Passage restreint ; sans `id`, c'est un passage nouveau. */
 function passage(visibility: Visibility, ...blocks: Block[]): Block {
-	return { type: 'restrictedPassage', attrs: { visibility: visibility.level, memberIds: visibility.memberIds }, content: blocks };
+	return {
+		type: 'restrictedPassage',
+		attrs: { visibility: visibility.level, memberIds: visibility.memberIds },
+		content: blocks
+	};
 }
 
 function doc(...blocks: Block[]) {
@@ -62,7 +66,12 @@ function givenWorldWithMembers() {
 
 	/** Enregistre la Fiche telle que ce Membre l'envoie ; l'enregistrement doit être accepté. */
 	function saveEntry(account: keyof typeof accounts, entryId: string, text: unknown, more: Partial<EntryInput> = {}) {
-		const saved = gateway.saveEntry(accounts[account], worldId, entryId, asOpened(entryInput(text, more), gateway.openEntry(accounts[account], worldId, entryId)));
+		const saved = gateway.saveEntry(
+			accounts[account],
+			worldId,
+			entryId,
+			asOpened(entryInput(text, more), gateway.openEntry(accounts[account], worldId, entryId))
+		);
 		if ('problem' in saved) throw new Error(`Enregistrement refusé : ${saved.problem}`);
 		return saved;
 	}
@@ -72,7 +81,12 @@ function givenWorldWithMembers() {
 	}
 
 	function note(account: keyof typeof accounts, text: unknown, more: Partial<NoteInput> = {}) {
-		const created = gateway.createNote(accounts[account], worldId, { kindId: noteKind(worldId), title: 'Séance 3', text, ...more });
+		const created = gateway.createNote(accounts[account], worldId, {
+			kindId: noteKind(worldId),
+			title: 'Séance 3',
+			text,
+			...more
+		});
 		if ('problem' in created) throw new Error(`Note refusée : ${created.problem}`);
 		return created.noteId;
 	}
@@ -83,7 +97,10 @@ function givenWorldWithMembers() {
 describe('lire un texte qui contient un Passage restreint', () => {
 	it("sur la page d'une Fiche, l'exclu ne reçoit aucune trace du passage ; le Membre choisi, l'Auteur du passage et le MJ le lisent", () => {
 		const { gateway, accounts, worldId, entry, leaAndGm } = givenWorldWithMembers();
-		const entryId = entry('sam', doc(p('Bren tient la forge.'), passage(leaAndGm, p('Secret-7Q2X')), p('Il ferme le soir.')));
+		const entryId = entry(
+			'sam',
+			doc(p('Bren tient la forge.'), passage(leaAndGm, p('Secret-7Q2X')), p('Il ferme le soir.'))
+		);
 
 		const forTom = gateway.openEntry(accounts.tom, worldId, entryId)!;
 		expectNoLeak(forTom, 'Secret-7Q2X');
@@ -111,13 +128,16 @@ describe('lire une Note qui contient un Passage restreint', () => {
 		for (const who of ['lea', 'sam', 'camille'] as const) {
 			const opened = gateway.openNote(accounts[who], worldId, noteId)!;
 			expect(outline(opened.text), who).toEqual(['On arrive au port.', '[Secret-7Q2X]']);
-			expect(opened.passages.map((s) => s.author.name), who).toEqual(['Sam']);
+			expect(
+				opened.passages.map((s) => s.author.name),
+				who
+			).toEqual(['Sam']);
 		}
 	});
 });
 
 describe('enregistrer un texte sans voir ses passages', () => {
-	it("le passage caché reste à sa place, après le paragraphe qui le précédait", () => {
+	it('le passage caché reste à sa place, après le paragraphe qui le précédait', () => {
 		const { entry, saveEntry, textOf, leaAndGm } = givenWorldWithMembers();
 		const entryId = entry('lea', doc(p('Un'), passage(leaAndGm, p('Secret')), p('Deux')));
 		const seen = textOf('tom', entryId);
@@ -152,7 +172,14 @@ describe('enregistrer un texte sans voir ses passages', () => {
 		const samAndGm: Visibility = { level: 'chosen_members', memberIds: [members.sam] };
 		const entryId = entry(
 			'lea',
-			doc(p('Un'), p('Deux'), passage(leaAndGm, p('A')), passage(samAndGm, p('B')), p('Trois'), passage(leaAndGm, p('C')))
+			doc(
+				p('Un'),
+				p('Deux'),
+				passage(leaAndGm, p('A')),
+				passage(samAndGm, p('B')),
+				p('Trois'),
+				passage(leaAndGm, p('C'))
+			)
 		);
 		const [un, , trois] = textOf('tom', entryId).content!;
 
@@ -195,8 +222,18 @@ describe('toucher à un passage caché', () => {
 
 		const [un] = textOf('tom', entryId).content! as Block[];
 
-		const onHidden = gateway.saveEntry(accounts.tom, worldId, entryId, asOpened(entryInput(doc(un, forged)), gateway.openEntry(accounts.tom, worldId, entryId)));
-		const onUnknown = gateway.saveEntry(accounts.tom, worldId, entryId, asOpened(entryInput(doc(un, passage(tomAndGm, p('Écrasé')))), gateway.openEntry(accounts.tom, worldId, entryId)));
+		const onHidden = gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			entryId,
+			asOpened(entryInput(doc(un, forged)), gateway.openEntry(accounts.tom, worldId, entryId))
+		);
+		const onUnknown = gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			entryId,
+			asOpened(entryInput(doc(un, passage(tomAndGm, p('Écrasé')))), gateway.openEntry(accounts.tom, worldId, entryId))
+		);
 
 		expect(Object.keys(onHidden)).toEqual(Object.keys(onUnknown));
 		expect(outline(textOf('camille', entryId))).toEqual(['Un', '[Secret]', '[Écrasé]']);
@@ -226,9 +263,12 @@ describe('la forme des passages', () => {
 		expect(gateway.createEntry(accounts.lea, worldId, entryInput(text))).toEqual({ problem: 'invalid-text' });
 	});
 
-	it("un passage ne peut pas exclure son Auteur, et ne cite que des Membres du Monde", () => {
+	it('un passage ne peut pas exclure son Auteur, et ne cite que des Membres du Monde', () => {
 		const { gateway, accounts, worldId, members, entry } = givenWorldWithMembers();
-		const entryId = entry('tom', doc(passage({ level: 'chosen_members', memberIds: [members.lea, 'inconnu'] }, p('Secret'))));
+		const entryId = entry(
+			'tom',
+			doc(passage({ level: 'chosen_members', memberIds: [members.lea, 'inconnu'] }, p('Secret')))
+		);
 
 		const [shown] = gateway.openEntry(accounts.tom, worldId, entryId)!.passages;
 		expect(shown.author.name).toBe('Tom');
@@ -242,7 +282,9 @@ describe('restreindre un texte qui contient des passages', () => {
 		const wide: Visibility = { level: 'chosen_members', memberIds: [members.sam, members.tom] };
 		const entryId = entry('lea', doc(p('Un'), passage(wide, p('Secret'))));
 
-		saveEntry('lea', entryId, textOf('lea', entryId), { visibility: { level: 'chosen_members', memberIds: [members.tom] } });
+		saveEntry('lea', entryId, textOf('lea', entryId), {
+			visibility: { level: 'chosen_members', memberIds: [members.tom] }
+		});
 		const [narrowed] = gateway.openEntry(accounts.lea, worldId, entryId)!.passages;
 		expect(narrowed.visibility).toEqual({ level: 'chosen_members', members: [{ id: members.tom, name: 'Tom' }] });
 
@@ -251,12 +293,14 @@ describe('restreindre un texte qui contient des passages', () => {
 		expect(outline(textOf('tom', entryId))).toEqual(['Un', '[Secret]']);
 	});
 
-	it("resserre aussi les passages que ne voit pas celui qui restreint le texte", () => {
+	it('resserre aussi les passages que ne voit pas celui qui restreint le texte', () => {
 		const { members, entry, saveEntry, textOf } = givenWorldWithMembers();
 		const samAndGm: Visibility = { level: 'chosen_members', memberIds: [members.sam] };
 		const entryId = entry('lea', doc(p('Un'), passage(samAndGm, p('Secret'))));
 
-		saveEntry('tom', entryId, textOf('tom', entryId), { visibility: { level: 'chosen_members', memberIds: [members.tom] } });
+		saveEntry('tom', entryId, textOf('tom', entryId), {
+			visibility: { level: 'chosen_members', memberIds: [members.tom] }
+		});
 		saveEntry('lea', entryId, textOf('lea', entryId), { visibility: { level: 'world', memberIds: [] } });
 
 		expect(outline(textOf('sam', entryId))).toEqual(['Un']);

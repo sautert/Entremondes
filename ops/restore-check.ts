@@ -69,18 +69,12 @@ else console.warn(`Pas de miroir des Illustrations à côté de la copie (${mirr
 function inventory() {
 	const db = new Database(database, { readonly: true });
 	try {
-		const tables = new Set(
-			db.prepare("select name from sqlite_master where type = 'table'").pluck().all()
-		);
+		const tables = new Set(db.prepare("select name from sqlite_master where type = 'table'").pluck().all());
 		const count = (table: string) =>
-			tables.has(table)
-				? (db.prepare(`select count(*) from "${table}"`).pluck().get() as number)
-				: 0;
+			tables.has(table) ? (db.prepare(`select count(*) from "${table}"`).pluck().get() as number) : 0;
 		const files = tables.has('entry_revision')
 			? (db
-					.prepare(
-						'select distinct illustration_file from entry_revision where illustration_file is not null'
-					)
+					.prepare('select distinct illustration_file from entry_revision where illustration_file is not null')
 					.pluck()
 					.all() as string[])
 			: [];
@@ -152,9 +146,7 @@ function lendPersonasToAccounts() {
 
 const lent = lendPersonasToAccounts();
 if (lent.length === 0)
-	console.log(
-		"Aucun vrai compte Membre d'un Monde dans la copie : la connexion de test n'en verra aucun."
-	);
+	console.log("Aucun vrai compte Membre d'un Monde dans la copie : la connexion de test n'en verra aucun.");
 else console.log('Connexion de test :');
 for (const { persona, worlds } of lent) {
 	console.log(`  ${testPersonas[persona].name} → ${worlds}`);
@@ -162,8 +154,7 @@ for (const { persona, worlds } of lent) {
 
 if (!existsSync('build/index.js')) {
 	console.log("Pas de build de l'application : npm run build.");
-	if (spawnSync('npm', ['run', 'build'], { stdio: 'inherit' }).status !== 0)
-		fail('le build a échoué.');
+	if (spawnSync('npm', ['run', 'build'], { stdio: 'inherit' }).status !== 0) fail('le build a échoué.');
 }
 // Le build de `build/` sert tel quel : le refaire (npm run build) pour vérifier le code actuel.
 console.log(`Build : build/, du ${statSync('build/index.js').mtime.toLocaleString('fr-FR')}`);
@@ -255,10 +246,7 @@ console.log(
 	`L'application démarre sur ${basename(copy)} et la connexion de test ouvre une session${lent.length > 0 ? ' qui voit ses Mondes' : ''}.`
 );
 if (missing.length === 0) console.log('Restauration vérifiée.');
-else
-	console.error(
-		`Illustrations citées mais absentes du miroir (${missing.length}) : ${missing.join(', ')}`
-	);
+else console.error(`Illustrations citées mais absentes du miroir (${missing.length}) : ${missing.join(', ')}`);
 if (checkOnly) process.exit(missing.length > 0 ? 1 : 0);
 console.log(
 	`Ouvrir ${origin}/connexion et se connecter en test, sous l'une des personnes ci-dessus. Ctrl-C pour arrêter et tout effacer.`

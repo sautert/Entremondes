@@ -34,7 +34,11 @@ export function passageLabel(members: EditorMember[], attrs: PassageAttrs, meId:
 		const { name } = passageAuthor(members, id);
 		return { id, name };
 	});
-	return visibilityLabel({ level, members: level === 'chosen_members' ? named : [] }, passageAuthor(members, attrs.authorId), meId);
+	return visibilityLabel(
+		{ level, members: level === 'chosen_members' ? named : [] },
+		passageAuthor(members, attrs.authorId),
+		meId
+	);
 }
 
 /**
@@ -49,7 +53,10 @@ export function allowedPassageMembers<M extends EditorMember>(
 	textVisibility: Visibility
 ): M[] {
 	const seesText = (id: string) =>
-		canSee({ memberId: id, isGameMaster: false, removed: false }, { authorId: textAuthorId, visibility: textVisibility });
+		canSee(
+			{ memberId: id, isGameMaster: false, removed: false },
+			{ authorId: textAuthorId, visibility: textVisibility }
+		);
 	return members.filter((m) => m.id !== authorId && !m.isGameMaster && !m.removed && seesText(m.id));
 }
 
@@ -131,7 +138,10 @@ export function slashCommand(state: EditorState): { query: string; pos: number; 
 
 /** Sans accents ni majuscules : `/lea` trouve Léa. */
 function withoutAccents(text: string) {
-	return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+	return text
+		.normalize('NFD')
+		.replace(/\p{Diacritic}/gu, '')
+		.toLowerCase();
 }
 
 /** `searchWords` commence par `query`, ou l'un de ses mots (accents et majuscules ignorés). */

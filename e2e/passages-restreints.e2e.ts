@@ -37,7 +37,10 @@ test("restreindre un paragraphe par la bulle : un autre Membre n'en voit rien, m
 	await page.keyboard.type('Il ferme le soir.');
 	await editor.getByText('Secret-7Q2X').click({ clickCount: 3 });
 	await page.getByRole('button', { name: '🔒 Restreindre' }).click();
-	await page.getByRole('dialog', { name: 'Qui peut voir ce passage ?' }).getByRole('button', { name: 'moi, Tom et le MJ' }).click();
+	await page
+		.getByRole('dialog', { name: 'Qui peut voir ce passage ?' })
+		.getByRole('button', { name: 'moi, Tom et le MJ' })
+		.click();
 	await expect(editor.getByRole('button', { name: /Passage restreint : moi, Tom et le MJ/ })).toBeVisible();
 	await page.getByRole('button', { name: 'Créer la Fiche' }).click();
 	await expect(page).toHaveURL(/\/fiches\/[A-Za-z0-9_-]{22}$/);
@@ -83,7 +86,7 @@ test("restreindre un paragraphe par la bulle : un autre Membre n'en voit rien, m
 	await expect(page.getByRole('article')).toContainText('Secret-7Q2X');
 });
 
-test("restreindre au clavier : `/léa` ouvre un passage pour Léa et le MJ, Entrée en sort ; le raccourci puis `1` restreint une sélection", async ({
+test('restreindre au clavier : `/léa` ouvre un passage pour Léa et le MJ, Entrée en sort ; le raccourci puis `1` restreint une sélection', async ({
 	page
 }) => {
 	await signInAs(page, 'Camille');
@@ -107,7 +110,10 @@ test("restreindre au clavier : `/léa` ouvre un passage pour Léa et le MJ, Entr
 	// « Plusieurs Membres… » ouvre le choix complet ; l'annuler laisse la commande en place.
 	await page.keyboard.type('/plu');
 	await page.keyboard.press('Enter');
-	await page.getByRole('dialog', { name: 'Qui peut voir ce passage ?' }).getByRole('button', { name: 'Annuler' }).click();
+	await page
+		.getByRole('dialog', { name: 'Qui peut voir ce passage ?' })
+		.getByRole('button', { name: 'Annuler' })
+		.click();
 	await expect(editor).toContainText('/plu');
 	await expect(editor.locator('section.restricted-passage')).toHaveCount(0);
 	for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');

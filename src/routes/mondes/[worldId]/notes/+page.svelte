@@ -15,7 +15,9 @@
 <svelte:head><title>Notes · {data.world.name} · Entremondes</title></svelte:head>
 
 <main>
-	<h1>Notes{#if kindName}&nbsp;: {kindName}{/if} ({shown})</h1>
+	<h1>
+		Notes{#if kindName}&nbsp;: {kindName}{/if} ({shown})
+	</h1>
 
 	<div class="toolbar">
 		<form method="get" action={base}>
@@ -50,7 +52,9 @@
 			{/each}
 		</ol>
 	{:else}
-		<p>Aucune Note{#if kindName}&nbsp;de ce Type{/if} pour l'instant.</p>
+		<p>
+			Aucune Note{#if kindName}&nbsp;de ce Type{/if} pour l'instant.
+		</p>
 	{/if}
 </main>
 

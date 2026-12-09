@@ -10,7 +10,12 @@ import type { RequestHandler } from './$types';
  * redemande à chaque fois, et lui seul la garde (`private`).
  */
 export const GET: RequestHandler = ({ locals, params }) => {
-	const file = gateway.openRevisionIllustration(requireAccount(locals), params.worldId, params.entryId, params.revisionId);
+	const file = gateway.openRevisionIllustration(
+		requireAccount(locals),
+		params.worldId,
+		params.entryId,
+		params.revisionId
+	);
 	if (!file) error(404, 'Introuvable');
 	return new Response(file, {
 		headers: {

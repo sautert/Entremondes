@@ -36,8 +36,7 @@ function pruneReleases(home: string) {
 	const served = currentRelease(home);
 	const releases = readdirSync(join(home, 'releases')).sort().reverse();
 	for (const release of releases.slice(keptReleases)) {
-		if (release !== served)
-			rmSync(join(home, 'releases', release), { recursive: true, force: true });
+		if (release !== served) rmSync(join(home, 'releases', release), { recursive: true, force: true });
 	}
 }
 
@@ -121,13 +120,7 @@ function switchCurrent(home: string, release: string) {
  * Au premier déploiement, la base n'existe pas encore : les migrations la créent, et il n'y
  * a pas de sauvegarde d'avant. Un échec efface alors la base à moitié créée.
  */
-export function deploy({
-	home,
-	source,
-	place,
-	host,
-	now = new Date()
-}: Installation & { source: string; now?: Date }) {
+export function deploy({ home, source, place, host, now = new Date() }: Installation & { source: string; now?: Date }) {
 	const commit = host.run('git', ['-C', source, 'rev-parse', '--short', 'HEAD']).trim();
 	const release = releaseName(now, commit);
 	const dir = join(home, 'releases', release);

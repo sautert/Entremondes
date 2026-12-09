@@ -33,8 +33,6 @@ describe('copiesToKeep', () => {
 		const before = [at(10, 3, 10), at(20, 3, 9), at(1, 3, 9), at(1, 3, 8)];
 
 		// Les semaines du 7 décembre et du 30 novembre, puis les deux dernières avant elles qui ont une copie.
-		expect(sorted(copiesToKeep([...lastWeek, ...before]))).toEqual(
-			sorted([...lastWeek, at(10, 3, 10), at(20, 3, 9)])
-		);
+		expect(sorted(copiesToKeep([...lastWeek, ...before]))).toEqual(sorted([...lastWeek, at(10, 3, 10), at(20, 3, 9)]));
 	});
 });

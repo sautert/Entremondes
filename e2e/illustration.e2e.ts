@@ -15,12 +15,20 @@ async function join(page: Page, invite: string, who: string) {
 
 /** Une photo de plusieurs Mo (du bruit se compresse mal), comme en donne un téléphone. */
 function photo() {
-	return sharp({ create: { width: 2000, height: 1400, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 20 } } })
+	return sharp({
+		create: {
+			width: 2000,
+			height: 1400,
+			channels: 3,
+			background: '#808080',
+			noise: { type: 'gaussian', mean: 128, sigma: 20 }
+		}
+	})
 		.png()
 		.toBuffer();
 }
 
-test("une Illustration réduite, servie en privé, et introuvable dès que sa Fiche devient invisible", async ({
+test('une Illustration réduite, servie en privé, et introuvable dès que sa Fiche devient invisible', async ({
 	page
 }) => {
 	await signInAs(page, 'Camille');
@@ -41,7 +49,9 @@ test("une Illustration réduite, servie en privé, et introuvable dès que sa Fi
 	const upload = await photo();
 	expect(upload.byteLength).toBeGreaterThan(1024 * 1024);
 	await page.getByRole('link', { name: 'Ajouter une Illustration' }).click();
-	await page.getByLabel('Illustration', { exact: true }).setInputFiles({ name: 'bren.png', mimeType: 'image/png', buffer: upload });
+	await page
+		.getByLabel('Illustration', { exact: true })
+		.setInputFiles({ name: 'bren.png', mimeType: 'image/png', buffer: upload });
 	await page.getByRole('button', { name: "Envoyer l'Illustration" }).click();
 	await expect(page).toHaveURL(entryUrl);
 	const illustration = page.getByRole('img', { name: 'Illustration de Bren' });

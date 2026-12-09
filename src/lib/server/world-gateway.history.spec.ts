@@ -141,10 +141,11 @@ describe("l'historique ne montre que ce qui était visible à l'époque et aujou
 			text: doc(first, { ...shared, content: [p('Ancien espion-SECRET3.')] } as Block)
 		});
 		saveEntry(accounts.lea, entryId, {
-			text: doc(
-				first,
-				{ ...shared, attrs: { ...shared.attrs, visibility: 'author_and_gm', memberIds: [] }, content: [p('Ancien espion-SECRET3.')] } as Block
-			)
+			text: doc(first, {
+				...shared,
+				attrs: { ...shared.attrs, visibility: 'author_and_gm', memberIds: [] },
+				content: [p('Ancien espion-SECRET3.')]
+			} as Block)
 		});
 
 		const history = gateway.listEntryHistory(accounts.sam, worldId, entryId)!;
@@ -224,7 +225,9 @@ describe("ouvrir une Version d'une Fiche", () => {
 		});
 		saveEntry(accounts.lea, entryId, { visibility: { level: 'chosen_members', memberIds: [members.sam] } });
 		const [first, hidden] = gateway.openEntry(accounts.lea, worldId, entryId)!.text.content! as Block[];
-		saveEntry(accounts.lea, entryId, { text: doc(first, { ...hidden, content: [p('Ancien espion du roi.')] } as Block) });
+		saveEntry(accounts.lea, entryId, {
+			text: doc(first, { ...hidden, content: [p('Ancien espion du roi.')] } as Block)
+		});
 		const [, widened, created] = gateway.listEntryHistory(accounts.lea, worldId, entryId)!;
 		const [hiddenChange] = gateway.listEntryHistory(accounts.camille, worldId, entryId)!;
 
@@ -234,7 +237,9 @@ describe("ouvrir une Version d'une Fiche", () => {
 		expect(gateway.openEntryRevision(accounts.sam, worldId, entryId, created.revisionId)).toBeNull();
 		expect(gateway.openEntryRevision(accounts.sam, worldId, entryId, hiddenChange.revisionId)).toBeNull();
 		expect(gateway.openEntryRevision(accounts.sam, worldId, entryId, 'inexistante')).toBeNull();
-		expect(gateway.openEntryRevision(accounts.sam, worldId, entryId, widened.revisionId)).toMatchObject({ latest: true });
+		expect(gateway.openEntryRevision(accounts.sam, worldId, entryId, widened.revisionId)).toMatchObject({
+			latest: true
+		});
 	});
 });
 
@@ -329,7 +334,10 @@ describe("restaurer une Version d'une Fiche", () => {
 
 	it("une Version hors de l'historique du lecteur ne se restaure pas (« Version inconnue »)", () => {
 		const { gateway, accounts, worldId, givenEntry, saveEntry } = givenWorldWithMembers();
-		const entryId = givenEntry(accounts.lea, { name: 'Nom-SECRET6', visibility: { level: 'author_and_gm', memberIds: [] } });
+		const entryId = givenEntry(accounts.lea, {
+			name: 'Nom-SECRET6',
+			visibility: { level: 'author_and_gm', memberIds: [] }
+		});
 		saveEntry(accounts.lea, entryId, { name: 'Bren', visibility: { level: 'world', memberIds: [] } });
 		const [, created] = gateway.listEntryHistory(accounts.lea, worldId, entryId)!;
 
@@ -366,13 +374,16 @@ describe('ce que la restauration reprend', () => {
 		]);
 	});
 
-	it("une Mention vers une Fiche que le lecteur ne voit pas garde son lien pour qui la voit", () => {
+	it('une Mention vers une Fiche que le lecteur ne voit pas garde son lien pour qui la voit', () => {
 		const { gateway, accounts, worldId, givenEntry, saveEntry } = givenWorldWithMembers();
 		const alia = givenEntry(accounts.lea, { name: 'Alia', visibility: { level: 'author_and_gm', memberIds: [] } });
 		const entryId = givenEntry(accounts.lea, {
 			text: doc({
 				type: 'paragraph',
-				content: [{ type: 'text', text: 'Frère de ' }, { type: 'mention', attrs: { id: alia, label: 'Alia' } }]
+				content: [
+					{ type: 'text', text: 'Frère de ' },
+					{ type: 'mention', attrs: { id: alia, label: 'Alia' } }
+				]
 			})
 		});
 		const [created] = gateway.listEntryHistory(accounts.sam, worldId, entryId)!;
@@ -393,7 +404,9 @@ describe('ce que la restauration reprend', () => {
 	it("l'Illustration de la Version revient, à une nouvelle adresse ; celle d'une Version ancienne se consulte", async () => {
 		const { gateway, accounts, worldId, givenEntry } = givenWorldWithMembers();
 		const sharp = (await import('sharp')).default;
-		const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a33' } }).png().toBuffer();
+		const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a33' } })
+			.png()
+			.toBuffer();
 		const entryId = givenEntry(accounts.lea);
 		await gateway.setIllustration(accounts.lea, worldId, entryId, new Uint8Array(png));
 		const oldAddress = gateway.openEntry(accounts.lea, worldId, entryId)!.illustration!;
@@ -423,13 +436,17 @@ describe('ce que la restauration reprend', () => {
 	it("l'Illustration d'une Version que le lecteur ne voyait pas donne « introuvable »", async () => {
 		const { gateway, accounts, worldId, givenEntry, saveEntry } = givenWorldWithMembers();
 		const sharp = (await import('sharp')).default;
-		const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a33' } }).png().toBuffer();
+		const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#a33' } })
+			.png()
+			.toBuffer();
 		const entryId = givenEntry(accounts.lea, { visibility: { level: 'author_and_gm', memberIds: [] } });
 		await gateway.setIllustration(accounts.lea, worldId, entryId, new Uint8Array(png));
 		const [secret] = gateway.listEntryHistory(accounts.lea, worldId, entryId)!;
 		saveEntry(accounts.lea, entryId, { visibility: { level: 'world', memberIds: [] } });
 
-		expect(gateway.openRevisionIllustration(accounts.lea, worldId, entryId, secret.revisionId)).toBeInstanceOf(Uint8Array);
+		expect(gateway.openRevisionIllustration(accounts.lea, worldId, entryId, secret.revisionId)).toBeInstanceOf(
+			Uint8Array
+		);
 		expect(gateway.openRevisionIllustration(accounts.tom, worldId, entryId, secret.revisionId)).toBeNull();
 	});
 });
@@ -475,7 +492,12 @@ describe("l'historique d'une Note", () => {
 		const [, created] = gateway.listNoteHistory(accounts.tom, worldId, noteId)!;
 
 		const opened = gateway.openNoteRevision(accounts.tom, worldId, noteId, created.revisionId)!;
-		expect(opened).toMatchObject({ title: 'Séance 1', kind: { name: 'Séance' }, latest: false, savedBy: { name: 'Léa' } });
+		expect(opened).toMatchObject({
+			title: 'Séance 1',
+			kind: { name: 'Séance' },
+			latest: false,
+			savedBy: { name: 'Léa' }
+		});
 		expect(outline(opened.text)).toEqual(['Arrivée au village.']);
 		expectNoLeak(opened, 'SECRET7');
 		const forSam = gateway.openNoteRevision(accounts.sam, worldId, noteId, created.revisionId)!;
@@ -502,10 +524,18 @@ describe("l'historique d'une Note", () => {
 		const [, created] = gateway.listNoteHistory(accounts.tom, worldId, noteId)!;
 		const { latestRevisionId } = gateway.openNoteRevision(accounts.tom, worldId, noteId, created.revisionId)!;
 		const opened = gateway.openNote(accounts.lea, worldId, noteId)!;
-		gateway.saveNote(accounts.lea, worldId, noteId, { title: 'Séance 1 bis', kindId: opened.kind.id, text: opened.text, baseRevisionId: opened.revisionId });
+		gateway.saveNote(accounts.lea, worldId, noteId, {
+			title: 'Séance 1 bis',
+			kindId: opened.kind.id,
+			text: opened.text,
+			baseRevisionId: opened.revisionId
+		});
 
 		expect(
-			gateway.restoreNoteRevision(accounts.tom, worldId, noteId, { revisionId: created.revisionId, baseRevisionId: latestRevisionId })
+			gateway.restoreNoteRevision(accounts.tom, worldId, noteId, {
+				revisionId: created.revisionId,
+				baseRevisionId: latestRevisionId
+			})
 		).toMatchObject({ conflict: { elements: ['title'], theirs: { title: 'Séance 1 bis' } } });
 	});
 });
@@ -564,7 +594,9 @@ describe("l'historique d'une Relation", () => {
 			revisionId: widened.revisionId,
 			baseRevisionId: latest.revisionId
 		});
-		expect(refused).toMatchObject({ conflict: { elements: ['inverseLabel'], theirs: { inverseLabel: 'frère aîné de' } } });
+		expect(refused).toMatchObject({
+			conflict: { elements: ['inverseLabel'], theirs: { inverseLabel: 'frère aîné de' } }
+		});
 
 		const [now] = gateway.listRelationHistory(accounts.sam, worldId, relationId)!;
 		expect(
@@ -573,7 +605,10 @@ describe("l'historique d'une Relation", () => {
 				baseRevisionId: now.revisionId
 			})
 		).toHaveProperty('revisionId');
-		expect(gateway.openRelation(accounts.lea, worldId, relationId)).toMatchObject({ label: 'sœur de', inverseLabel: null });
+		expect(gateway.openRelation(accounts.lea, worldId, relationId)).toMatchObject({
+			label: 'sœur de',
+			inverseLabel: null
+		});
 		expect(gateway.listRelationHistory(accounts.lea, worldId, relationId)![0]).toMatchObject({
 			nature: 'restore',
 			savedBy: { name: 'Sam' }
@@ -596,7 +631,10 @@ describe("un passage invisible à l'époque", () => {
 		});
 		const [first, hidden] = gateway.openEntry(accounts.lea, worldId, entryId)!.text.content! as Block[];
 		saveEntry(accounts.lea, entryId, {
-			text: doc(first, { ...hidden, attrs: { ...hidden.attrs, visibility: 'chosen_members', memberIds: [members.sam] } } as Block)
+			text: doc(first, {
+				...hidden,
+				attrs: { ...hidden.attrs, visibility: 'chosen_members', memberIds: [members.sam] }
+			} as Block)
 		});
 
 		const history = gateway.listEntryHistory(accounts.sam, worldId, entryId)!;
@@ -616,7 +654,10 @@ describe('revue : ce que la restauration et la Version ouverte ne doivent pas fa
 		const [first, hidden] = gateway.openEntry(accounts.lea, worldId, entryId)!.text.content! as Block[];
 		saveEntry(accounts.lea, entryId, {
 			name: 'Bren le Forgeron',
-			text: doc(first, { ...hidden, attrs: { ...hidden.attrs, visibility: 'chosen_members', memberIds: [members.sam] } } as Block)
+			text: doc(first, {
+				...hidden,
+				attrs: { ...hidden.attrs, visibility: 'chosen_members', memberIds: [members.sam] }
+			} as Block)
 		});
 		const [latest, created] = gateway.listEntryHistory(accounts.sam, worldId, entryId)!;
 
@@ -685,10 +726,17 @@ describe('revue : ce que la restauration et la Version ouverte ne doivent pas fa
 		const { gateway, accounts, worldId, givenEntry, saveEntry } = givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea);
 		const alia = givenEntry(accounts.lea, { name: 'Alia', visibility: { level: 'author_and_gm', memberIds: [] } });
-		const created = gateway.createRelation(accounts.lea, worldId, { fromEntryId: alia, toEntryId: bren, label: 'complice-SECRET11 de' });
+		const created = gateway.createRelation(accounts.lea, worldId, {
+			fromEntryId: alia,
+			toEntryId: bren,
+			label: 'complice-SECRET11 de'
+		});
 		if ('problem' in created) throw new Error(created.problem);
 		const opened = gateway.openRelation(accounts.lea, worldId, created.relationId)!;
-		gateway.saveRelation(accounts.lea, worldId, created.relationId, { label: 'sœur de', baseRevisionId: opened.revisionId });
+		gateway.saveRelation(accounts.lea, worldId, created.relationId, {
+			label: 'sœur de',
+			baseRevisionId: opened.revisionId
+		});
 		saveEntry(accounts.lea, alia, { visibility: { level: 'world', memberIds: [] } });
 		const relabeled = gateway.openRelation(accounts.lea, worldId, created.relationId)!;
 		gateway.saveRelation(accounts.lea, worldId, created.relationId, {

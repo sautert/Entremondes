@@ -13,11 +13,7 @@ function properties(output: string) {
 
 function serviceLine(host: Host, home: string) {
 	const shown = properties(
-		host.run('systemctl', [
-			'show',
-			'entremondes',
-			'--property=ActiveState,SubState,ActiveEnterTimestamp'
-		])
+		host.run('systemctl', ['show', 'entremondes', '--property=ActiveState,SubState,ActiveEnterTimestamp'])
 	);
 	const release = `livraison ${currentRelease(home) ?? 'aucune (jamais déployé)'}`;
 	if (shown.get('ActiveState') === 'active') {
@@ -81,11 +77,7 @@ export function status({
 	const tunnel = tunnelLine(host, port);
 	const backup = backupLine(backups, now);
 	return {
-		lines: [
-			`Service : ${service.line}`,
-			`Tunnel : ${tunnel.line}`,
-			`Dernière sauvegarde réussie : ${backup.line}`
-		],
+		lines: [`Service : ${service.line}`, `Tunnel : ${tunnel.line}`, `Dernière sauvegarde réussie : ${backup.line}`],
 		healthy: service.ok && tunnel.ok && backup.ok
 	};
 }

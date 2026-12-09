@@ -31,10 +31,7 @@ function fakeDiscord() {
 				expires_in: 604800
 			});
 		}
-		if (
-			url.origin === 'https://discord.com' &&
-			decodeURIComponent(url.pathname) === '/api/users/@me'
-		) {
+		if (url.origin === 'https://discord.com' && decodeURIComponent(url.pathname) === '/api/users/@me') {
 			const code = request.headers.get('authorization')?.replace('Bearer jeton-', '') ?? '';
 			const profile = profiles.get(code);
 			return profile ? Response.json(profile) : new Response(null, { status: 401 });
@@ -79,10 +76,7 @@ function setUp() {
 	 * l'Invitation, s'il y en a une), la personne `code` s'y connecte et Discord
 	 * renvoie vers l'adresse de retour d'Entremondes.
 	 */
-	async function signInWithDiscord(
-		code: string,
-		options: { invite?: string; returnTo?: string } = {}
-	) {
+	async function signInWithDiscord(code: string, options: { invite?: string; returnTo?: string } = {}) {
 		const started = await auth.api.signInSocial({
 			body: {
 				provider: 'discord',

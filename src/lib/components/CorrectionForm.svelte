@@ -71,7 +71,9 @@
 	let structure = $state(start);
 	const items = $derived(correctionOf(structure));
 	const lineValues: Record<string, string> = $state(
-		Object.fromEntries(correctionBlocks(correctionOf(start)).flatMap((block) => block.lines.map((line) => [line.id, line.text])))
+		Object.fromEntries(
+			correctionBlocks(correctionOf(start)).flatMap((block) => block.lines.map((line) => [line.id, line.text]))
+		)
 	);
 	/** Les passages ajoutés par « Restreindre », annulables tant qu'on n'a pas enregistré. */
 	let added = $state(untrack(() => [...addedBefore]));
@@ -124,7 +126,10 @@
 	}
 
 	function passageTag(id: string, attrs: Record<string, unknown>) {
-		return savedPassages.get(id) ?? passageLabel(members, { ...(attrs as unknown as PassageAttrs), authorId: String(attrs.authorId ?? me.id) }, me.id);
+		return (
+			savedPassages.get(id) ??
+			passageLabel(members, { ...(attrs as unknown as PassageAttrs), authorId: String(attrs.authorId ?? me.id) }, me.id)
+		);
 	}
 
 	function lineLabel(line: CorrectionLine) {
@@ -165,9 +170,7 @@
 						🔒 {passageTag(item.id, item.attrs)}
 						{#if pending}
 							<input type="hidden" name="ajoute" value={item.id} />
-							<button type="button" onclick={() => cancel(item.id)}>
-								Annuler la restriction
-							</button>
+							<button type="button" onclick={() => cancel(item.id)}> Annuler la restriction </button>
 						{/if}
 					</p>
 					{#each item.blocks as block (block.id)}
@@ -210,8 +213,10 @@
 						<button
 							type="button"
 							disabled={!chosenIds.length}
-							onclick={() => restrict({ level: 'chosen_members', memberIds: chosenIds })}>Restreindre à ces Membres</button
+							onclick={() => restrict({ level: 'chosen_members', memberIds: chosenIds })}
 						>
+							Restreindre à ces Membres
+						</button>
 					</fieldset>
 				{/if}
 			{/if}
@@ -234,8 +239,7 @@
 			class={line.style}
 			aria-label={lineLabel(line)}
 			rows={Math.max(2, Math.ceil(lineValues[line.id].length / 32))}
-			bind:value={lineValues[line.id]}
-		></textarea>
+			bind:value={lineValues[line.id]}></textarea>
 	{/each}
 {/snippet}
 

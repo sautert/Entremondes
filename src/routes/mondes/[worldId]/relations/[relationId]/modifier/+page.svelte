@@ -13,8 +13,7 @@
 
 	const draftKey = $derived(keyFor(data.world.id, data.world.myMemberId, `relation/${data.relation.id}`));
 	/** Ce qui vient d'être envoyé, sinon le brouillon local repris (`restored`), sinon rien. */
-	const sentOr = (restored: FormData | null) =>
-		form?.values ?? (restored && shownValues(readRelationForm(restored)));
+	const sentOr = (restored: FormData | null) => form?.values ?? (restored && shownValues(readRelationForm(restored)));
 	function initialFrom(restored: FormData | null) {
 		return (
 			sentOr(restored) ?? {
@@ -43,8 +42,8 @@
 	<h1>Modifier la Relation</h1>
 	<p>
 		De <a href="/mondes/{data.world.id}/fiches/{data.relation.from.id}">{data.relation.from.name}</a>
-		vers <a href="/mondes/{data.world.id}/fiches/{data.relation.to.id}">{data.relation.to.name}</a>.
-		Pour relier d'autres Fiches, supprime-la et crée-en une autre.
+		vers <a href="/mondes/{data.world.id}/fiches/{data.relation.to.id}">{data.relation.to.name}</a>. Pour relier
+		d'autres Fiches, supprime-la et crée-en une autre.
 	</p>
 	<div class="columns">
 		<div>
@@ -74,7 +73,8 @@
 				<DeleteForm
 					action="?/delete&fiche={data.returnEntryId}"
 					label="Supprimer la Relation"
-					question="Supprimer la Relation « {data.relation.label} » entre {data.relation.from.name} et {data.relation.to.name} ?"
+					question="Supprimer la Relation « {data.relation.label} » entre {data.relation.from.name} et {data.relation.to
+						.name} ?"
 				/>
 			</p>
 		</div>

@@ -23,12 +23,9 @@ const host: Host = {
 	}
 };
 
-const running = [
-	'ActiveState=active',
-	'SubState=running',
-	'ActiveEnterTimestamp=Tue 2026-12-08 21:30:05 CET',
-	''
-].join('\n');
+const running = ['ActiveState=active', 'SubState=running', 'ActiveEnterTimestamp=Tue 2026-12-08 21:30:05 CET', ''].join(
+	'\n'
+);
 
 const open = [
 	'# Funnel on:',

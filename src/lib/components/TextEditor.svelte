@@ -114,11 +114,18 @@
 		if (!me) return [];
 		const choice = (visibility: Visibility) => ({
 			visibility,
-			label: passageLabel(members, { authorId: me.id, visibility: visibility.level, memberIds: visibility.memberIds }, me.id)
+			label: passageLabel(
+				members,
+				{ authorId: me.id, visibility: visibility.level, memberIds: visibility.memberIds },
+				me.id
+			)
 		});
 		return [
 			{ ...choice({ level: 'author_and_gm', memberIds: [] }), searchWords: 'moi mj' },
-			...allowedFor(me.id).map((m) => ({ ...choice({ level: 'chosen_members', memberIds: [m.id] }), searchWords: m.name }))
+			...allowedFor(me.id).map((m) => ({
+				...choice({ level: 'chosen_members', memberIds: [m.id] }),
+				searchWords: m.name
+			}))
 		];
 	});
 
@@ -149,7 +156,6 @@
 		}
 		openChooser({ from: pos, to: pos + editor.state.doc.nodeAt(pos)!.nodeSize }, pos + 1, true);
 	}
-
 
 	/** Les suggestions `@` ouvertes : les Fiches proposées, et de quoi insérer la Mention choisie. */
 	type MentionMenu = {
@@ -381,7 +387,9 @@
 		const created = new Editor({
 			element,
 			extensions: [
-				...textExtensions.map((e) => (e === RestrictedPassage ? EditablePassage : e === EntryMention ? SuggestedMention : e)),
+				...textExtensions.map((e) =>
+					e === RestrictedPassage ? EditablePassage : e === EntryMention ? SuggestedMention : e
+				),
 				RestrictByKeyboard
 			],
 			content,
@@ -417,7 +425,6 @@
 		void transactionCount;
 		return editor?.isActive(mark) ?? false;
 	}
-
 </script>
 
 <svelte:window onpointerdown={onWindowPointerDown} />
@@ -429,8 +436,10 @@
 				type="button"
 				aria-pressed={isActive(tool.mark)}
 				disabled={!editor}
-				onclick={() => editor && tool.run(editor)}>{tool.label}</button
+				onclick={() => editor && tool.run(editor)}
 			>
+				{tool.label}
+			</button>
 		{/each}
 	</div>
 	<div class="content" bind:this={element}></div>
@@ -444,8 +453,10 @@
 			style:left="{bubble.left}px"
 			onmousedown={(event) => event.preventDefault()}
 			aria-keyshortcuts={shortcut.aria}
-			onclick={openNew}>🔒 Restreindre <kbd aria-hidden="true">{shortcut.label}</kbd></button
+			onclick={openNew}
 		>
+			🔒 Restreindre <kbd aria-hidden="true">{shortcut.label}</kbd>
+		</button>
 	{/if}
 
 	{#if slash}
@@ -504,7 +515,9 @@
 		{@const author = chooser.mode === 'new' ? me : passageAuthor(members, chooser.authorId)}
 		{@const allowed = [
 			...allowedFor(author.id),
-			...(chooser.mode === 'edit' ? chooser.removedChosen.map((id) => ({ ...passageAuthor(members, id), isMe: false })) : [])
+			...(chooser.mode === 'edit'
+				? chooser.removedChosen.map((id) => ({ ...passageAuthor(members, id), isMe: false }))
+				: [])
 		]}
 		<div
 			class="chooser"
@@ -537,7 +550,10 @@
 				<fieldset>
 					<legend>{chooser.mode === 'new' ? 'Plusieurs Membres…' : 'Membres choisis et le MJ'}</legend>
 					{#if !author.isGameMaster}
-						<label><input type="checkbox" checked disabled /> {author.id === me.id ? 'moi' : author.name} (Auteur)</label>
+						<label>
+							<input type="checkbox" checked disabled />
+							{author.id === me.id ? 'moi' : author.name} (Auteur)
+						</label>
 					{/if}
 					{#each allowed as member (member.id)}
 						<label>

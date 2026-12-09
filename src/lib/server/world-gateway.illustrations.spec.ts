@@ -42,7 +42,7 @@ function givenWorldWithMembers() {
 	return { ...bed, worldId, members, kindId, givenEntry, givenIllustration };
 }
 
-describe("donner une Illustration à une Fiche", () => {
+describe('donner une Illustration à une Fiche', () => {
 	it("tout Membre qui voit la Fiche voit l'Illustration, réduite en WebP", async () => {
 		const { gateway, accounts, worldId, givenEntry, givenIllustration } = givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea, 'Bren');
@@ -59,14 +59,16 @@ describe("donner une Illustration à une Fiche", () => {
 	});
 });
 
-describe("une petite image", () => {
+describe('une petite image', () => {
 	it("n'est pas agrandie", async () => {
 		const { gateway, accounts, worldId, givenEntry, givenIllustration } = givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea, 'Bren');
 
 		const illustration = await givenIllustration(accounts.lea, bren, 300, 200);
 
-		const { width, height } = await sharp(gateway.openIllustration(accounts.lea, worldId, bren, illustration)!).metadata();
+		const { width, height } = await sharp(
+			gateway.openIllustration(accounts.lea, worldId, bren, illustration)!
+		).metadata();
 		expect([width, height]).toEqual([300, 200]);
 	});
 });
@@ -123,13 +125,21 @@ describe("l'adresse d'une Illustration", () => {
 		const bren = givenEntry(accounts.lea, 'Bren');
 		const before = await givenIllustration(accounts.lea, bren);
 
-		gateway.saveEntry(accounts.lea, worldId, bren, asOpened({
-			name: 'Bren',
-			kindId,
-			aliases: [],
-			text: emptyDoc,
-			visibility: { level: 'chosen_members', memberIds: [members.tom] }
-		}, gateway.openEntry(accounts.lea, worldId, bren)));
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			bren,
+			asOpened(
+				{
+					name: 'Bren',
+					kindId,
+					aliases: [],
+					text: emptyDoc,
+					visibility: { level: 'chosen_members', memberIds: [members.tom] }
+				},
+				gateway.openEntry(accounts.lea, worldId, bren)
+			)
+		);
 
 		const after = gateway.openEntry(accounts.tom, worldId, bren)!.illustration!;
 		expect(after).not.toBe(before);
@@ -143,8 +153,24 @@ describe("l'adresse d'une Illustration", () => {
 		const first = await givenIllustration(accounts.lea, bren);
 		const input = { name: 'Bren', kindId, aliases: [], text: emptyDoc };
 
-		gateway.saveEntry(accounts.lea, worldId, bren, asOpened({ ...input, visibility: { level: 'author_and_gm', memberIds: [] } }, gateway.openEntry(accounts.lea, worldId, bren)));
-		gateway.saveEntry(accounts.lea, worldId, bren, asOpened({ ...input, visibility: { level: 'world', memberIds: [] } }, gateway.openEntry(accounts.lea, worldId, bren)));
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			bren,
+			asOpened(
+				{ ...input, visibility: { level: 'author_and_gm', memberIds: [] } },
+				gateway.openEntry(accounts.lea, worldId, bren)
+			)
+		);
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			bren,
+			asOpened(
+				{ ...input, visibility: { level: 'world', memberIds: [] } },
+				gateway.openEntry(accounts.lea, worldId, bren)
+			)
+		);
 
 		const again = gateway.openEntry(accounts.tom, worldId, bren)!.illustration!;
 		expect(again).not.toBe(first);
@@ -157,7 +183,15 @@ describe("l'adresse d'une Illustration", () => {
 		const bren = givenEntry(accounts.lea, 'Bren');
 		const illustration = await givenIllustration(accounts.lea, bren);
 
-		gateway.saveEntry(accounts.tom, worldId, bren, asOpened({ name: 'Bren le Forgeron', kindId, aliases: ['le Forgeron'], text: emptyDoc }, gateway.openEntry(accounts.tom, worldId, bren)));
+		gateway.saveEntry(
+			accounts.tom,
+			worldId,
+			bren,
+			asOpened(
+				{ name: 'Bren le Forgeron', kindId, aliases: ['le Forgeron'], text: emptyDoc },
+				gateway.openEntry(accounts.tom, worldId, bren)
+			)
+		);
 
 		expect(gateway.openEntry(accounts.lea, worldId, bren)!.illustration).toBe(illustration);
 		expect(gateway.openIllustration(accounts.lea, worldId, bren, illustration)).not.toBeNull();
@@ -186,7 +220,9 @@ describe('changer l’Illustration d’une Fiche invisible', () => {
 		for (const upload of [await picture(100, 100), new TextEncoder().encode('pas une image')]) {
 			const onInvisible = await gateway.setIllustration(accounts.tom, worldId, secret, upload);
 			expect(onInvisible).toEqual({ problem: 'not-found' });
-			expect(onInvisible).toEqual(await gateway.setIllustration(accounts.tom, worldId, 'fiche-qui-n-existe-pas', upload));
+			expect(onInvisible).toEqual(
+				await gateway.setIllustration(accounts.tom, worldId, 'fiche-qui-n-existe-pas', upload)
+			);
 		}
 		expect(gateway.removeIllustration(accounts.tom, worldId, secret)).toEqual({ problem: 'not-found' });
 		expect(gateway.removeIllustration(accounts.tom, worldId, secret)).toEqual(

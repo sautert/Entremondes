@@ -45,6 +45,6 @@ export function restoreProblemMessage(problem: string, item: string): string {
 		case 'gone':
 			return `Tu ne peux plus restaurer ici : ${item} a été supprimée ou n'est plus visible pour toi.`;
 		default:
-			return "Cette Version ne peut pas être restaurée.";
+			return 'Cette Version ne peut pas être restaurée.';
 	}
 }

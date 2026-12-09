@@ -35,7 +35,21 @@
 		ends?: Snippet;
 	}
 
-	let { members, author, initial, fromName, toName, problem, submitLabel, cancelHref, action, ends, savedFrom, conflictPending, draftKey }: Props = $props();
+	let {
+		members,
+		author,
+		initial,
+		fromName,
+		toName,
+		problem,
+		submitLabel,
+		cancelHref,
+		action,
+		ends,
+		savedFrom,
+		conflictPending,
+		draftKey
+	}: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : ses valeurs de départ ne changent pas.
 	const start = untrack(() => $state.snapshot(initial));
@@ -47,7 +61,14 @@
 
 	<div class="field">
 		<label for="relation-label">Libellé</label>
-		<input id="relation-label" name="label" required value={start.label} placeholder="sœur de" aria-describedby="relation-label-reads" />
+		<input
+			id="relation-label"
+			name="label"
+			required
+			value={start.label}
+			placeholder="sœur de"
+			aria-describedby="relation-label-reads"
+		/>
 		<small id="relation-label-reads">Se lit de {fromName} vers {other}.</small>
 	</div>
 

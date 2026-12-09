@@ -52,13 +52,7 @@ describe('ouvrir un Monde', () => {
 		const opened = gateway.openWorld(accounts.camille, id);
 
 		expect(opened).toMatchObject({ id, name: 'Les Terres Brisées', isGameMaster: true, color: 'violet' });
-		expect(opened?.kinds.map((k) => k.name)).toEqual([
-			'Personnage',
-			'Lieu',
-			'Faction',
-			'Objet',
-			'Événement'
-		]);
+		expect(opened?.kinds.map((k) => k.name)).toEqual(['Personnage', 'Lieu', 'Faction', 'Objet', 'Événement']);
 	});
 
 	it('un Monde reçoit aussi sa liste de Types de Note de départ, à part de celle des Fiches', () => {
@@ -218,7 +212,12 @@ describe('la liste des Membres', () => {
 		gateway.joinByInvite(accounts.lea, invite, { memberName: 'Lili' });
 
 		const expected = [
-			{ name: 'La Conteuse', accountName: 'Camille', accountImage: 'https://avatars.test/camille.png', isGameMaster: true },
+			{
+				name: 'La Conteuse',
+				accountName: 'Camille',
+				accountImage: 'https://avatars.test/camille.png',
+				isGameMaster: true
+			},
 			{ name: 'Lili', accountName: 'Léa', accountImage: 'https://avatars.test/lea.png', isGameMaster: false }
 		];
 		expect(gateway.listMembers(accounts.lea, id)).toMatchObject(expected);

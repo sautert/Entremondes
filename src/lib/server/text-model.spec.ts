@@ -27,7 +27,13 @@ describe('les segments d’un texte', () => {
 		const passageId = text.content![1].attrs!.id;
 
 		expect(segmentsOf(text, 'lea', { level: 'world', memberIds: [] })).toEqual([
-			{ passageId: null, authorId: 'lea', visibility: { level: 'world', memberIds: [] }, plainText: 'Bren tient la forge.\nForge', mentions: [] },
+			{
+				passageId: null,
+				authorId: 'lea',
+				visibility: { level: 'world', memberIds: [] },
+				plainText: 'Bren tient la forge.\nForge',
+				mentions: []
+			},
 			{
 				passageId,
 				authorId: 'sam',
