@@ -511,12 +511,15 @@ export interface OpenedNote {
 export interface ListedNote {
 	id: string;
 	title: string;
+	kind: Kind;
 	createdAt: Date;
 }
 
-/** Le compteur de la liste des Notes, pour un lecteur. */
+/** Les compteurs de la liste des Notes, pour un lecteur. */
 export interface NoteCounts {
 	total: number;
+	/** Par identifiant de Type de Note. */
+	byKind: Record<string, number>;
 }
 
 export type AddKindResult =
@@ -643,7 +646,7 @@ function listedEntry({ id, name, kind }: ListedEntry): ListedEntry {
 /** Des Notes listées par date (celle de leur création), la plus récente d'abord. */
 function byDate(notes: ListedNote[]): ListedNote[] {
 	return notes
-		.map(({ id, title, createdAt }) => ({ id, title, createdAt }))
+		.map(({ id, title, kind, createdAt }) => ({ id, title, kind, createdAt }))
 		.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
 }
 
@@ -2244,19 +2247,25 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 
 		/**
 		 * Les Notes du Monde que le lecteur voit, par date (celle de leur création), la plus
-		 * récente d'abord ; `null` pour qui n'est pas Membre du Monde.
+		 * récente d'abord, éventuellement d'un seul Type ; `null` pour qui n'est pas Membre du Monde.
 		 */
-		listNotes(account: Account, worldId: string): ListedNote[] | null {
+		listNotes(account: Account, worldId: string, filter: { kindId?: string } = {}): ListedNote[] | null {
 			const reader = readerOf(account, worldId);
 			if (!reader) return null;
-			return byDate(visibleNotes(reader, worldId));
+			return byDate(visibleNotes(reader, worldId, filter.kindId ? eq(noteKind.id, filter.kindId) : undefined));
 		},
 
-		/** Le compteur de la liste des Notes : combien le lecteur en voit ; `null` pour qui n'est pas Membre. */
+		/**
+		 * Les compteurs de la liste des Notes : combien le lecteur en voit en tout et par Type
+		 * (un Type sans Note visible n'y figure pas) ; `null` pour qui n'est pas Membre.
+		 */
 		countNotes(account: Account, worldId: string): NoteCounts | null {
 			const reader = readerOf(account, worldId);
 			if (!reader) return null;
-			return { total: visibleNotes(reader, worldId).length };
+			const notes = visibleNotes(reader, worldId);
+			const byKind: Record<string, number> = {};
+			for (const n of notes) byKind[n.kind.id] = (byKind[n.kind.id] ?? 0) + 1;
+			return { total: notes.length, byKind };
 		},
 
 		/** Crée une Fiche dans le Monde, avec sa première Version ; la personne en est l'Auteur. */

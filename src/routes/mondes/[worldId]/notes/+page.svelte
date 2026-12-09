@@ -1,30 +1,59 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { formatDate } from '#lib/dates.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const base = $derived(`/mondes/${data.world.id}/notes`);
+	const kindName = $derived(data.world.noteKinds.find((k) => k.id === data.kindId)?.name);
+	const shown = $derived(kindName ? (data.counts.byKind[data.kindId!] ?? 0) : data.counts.total);
 </script>
 
 <svelte:head><title>Notes · {data.world.name} · Entremondes</title></svelte:head>
 
 <main>
-	<h1>Notes ({data.counts.total})</h1>
+	<h1>Notes{#if kindName}&nbsp;: {kindName}{/if} ({shown})</h1>
 
-	<p class="desktop-only"><a class="new" href="{base}/nouvelle">Nouvelle Note</a></p>
+	<div class="toolbar">
+		<form method="get" action={base}>
+			<label for="kind-filter">Type</label>
+			<select
+				id="kind-filter"
+				name="type"
+				value={data.kindId ?? ''}
+				onchange={(e) => {
+					const type = e.currentTarget.value;
+					goto(type ? `${base}?type=${encodeURIComponent(type)}` : base, { reset: false });
+				}}
+			>
+				<option value="">Tous les Types ({data.counts.total})</option>
+				{#each data.world.noteKinds as kind (kind.id)}
+					<option value={kind.id}>{kind.name} ({data.counts.byKind[kind.id] ?? 0})</option>
+				{/each}
+			</select>
+			<noscript><button>Filtrer</button></noscript>
+		</form>
+
+		<p class="desktop-only">
+			<a class="new" href="{base}/nouvelle{data.kindId ? `?type=${encodeURIComponent(data.kindId)}` : ''}"
+				>Nouvelle Note</a
+			>
+		</p>
+	</div>
 
 	{#if data.notes.length}
 		<ol aria-label="Notes">
 			{#each data.notes as note (note.id)}
 				<li>
 					<time datetime={note.createdAt.toISOString()}>{formatDate(note.createdAt)}</time>
+					{#if !kindName}<span class="kind">{note.kind.name}</span>{/if}
 					<a href="{base}/{note.id}">{note.title}</a>
 				</li>
 			{/each}
 		</ol>
 	{:else}
-		<p>Aucune Note pour l'instant.</p>
+		<p>Aucune Note{#if kindName}&nbsp;de ce Type{/if} pour l'instant.</p>
 	{/if}
 </main>
 
@@ -33,6 +62,35 @@
 		max-width: 40rem;
 		margin: 2rem auto;
 		padding: 0 1rem;
+	}
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.toolbar p {
+		margin: 0 0 0 auto;
+	}
+	form {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	select {
+		border-radius: var(--radius-pill);
+		padding-inline: 0.9em;
+	}
+	.kind {
+		display: inline-block;
+		margin-right: 0.4rem;
+		padding: 0.05rem 0.6rem;
+		border-radius: var(--radius-pill);
+		background: var(--world-soft);
+		color: var(--text);
+		font-size: 0.8rem;
+		font-weight: 650;
+		vertical-align: 0.15em;
 	}
 	.new {
 		display: inline-block;

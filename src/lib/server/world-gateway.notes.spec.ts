@@ -212,11 +212,38 @@ describe('la liste des Notes', () => {
 		vi.setSystemTime(new Date('2026-04-01T20:00:00Z'));
 		gateway.saveNote(accounts.camille, worldId, theory, asOpened({ kindId: noteKind(worldId), title: 'Théorie sur Bren, revue', text: text() }, gateway.openNote(accounts.camille, worldId, theory)));
 
-		expect(gateway.listNotes(accounts.camille, worldId)).toEqual([
+		expect(gateway.listNotes(accounts.camille, worldId)).toMatchObject([
 			{ id: second, title: 'Séance 2', createdAt: new Date('2026-03-21T20:00:00Z') },
 			{ id: first, title: 'Séance 1', createdAt: new Date('2026-02-14T20:00:00Z') },
 			{ id: theory, title: 'Théorie sur Bren, revue', createdAt: new Date('2026-01-10T20:00:00Z') }
 		]);
+	});
+
+	it("donne le Type de chaque Note, et se filtre par Type sans perdre l'ordre", () => {
+		const { gateway, accounts, givenWorld, noteKind } = createTestBed();
+		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const writtenOn = (date: string, title: string, kind: string) => {
+			vi.setSystemTime(new Date(date));
+			const created = gateway.createNote(accounts.camille, worldId, { kindId: noteKind(worldId, kind), title, text: text() });
+			if ('problem' in created) throw new Error(created.problem);
+			return created.noteId;
+		};
+		const first = writtenOn('2026-02-14T20:00:00Z', 'Séance 1', 'Séance');
+		const theory = writtenOn('2026-03-01T20:00:00Z', 'Théorie sur Bren', 'Théorie');
+		const second = writtenOn('2026-03-21T20:00:00Z', 'Séance 2', 'Séance');
+		const seance = { id: noteKind(worldId, 'Séance'), name: 'Séance' };
+
+		expect(gateway.listNotes(accounts.camille, worldId)?.map((n) => [n.id, n.kind.name])).toEqual([
+			[second, 'Séance'],
+			[theory, 'Théorie'],
+			[first, 'Séance']
+		]);
+		expect(gateway.listNotes(accounts.camille, worldId, { kindId: seance.id })).toEqual([
+			{ id: second, title: 'Séance 2', kind: seance, createdAt: new Date('2026-03-21T20:00:00Z') },
+			{ id: first, title: 'Séance 1', kind: seance, createdAt: new Date('2026-02-14T20:00:00Z') }
+		]);
+		expect(gateway.listNotes(accounts.camille, worldId, { kindId: noteKind(worldId, 'Autre') })).toEqual([]);
 	});
 
 	it("est introuvable pour qui n'est pas Membre du Monde", () => {
@@ -366,27 +393,31 @@ describe('tests de fuite : page de Note, liste et compteurs', () => {
 	function givenSecretForTom() {
 		const world = givenWorldWithMembers();
 		const marker = 'Secret-7Q2X';
+		const theory = world.noteKind(world.worldId, 'Théorie');
+		const session = world.noteKind(world.worldId, 'Séance');
 		const secretId = world.note('lea', {
 			title: `${marker} : le plan`,
+			kindId: theory,
 			text: text(`Le texte ${marker}.`),
 			visibility: { level: 'chosen_members', memberIds: [world.members.tom] }
 		});
-		const publicId = world.note('sam', { title: 'Séance 1' });
-		return { ...world, marker, secretId, publicId };
+		const publicId = world.note('sam', { title: 'Séance 1', kindId: session });
+		return { ...world, marker, secretId, publicId, theory, session };
 	}
 
 	/** Tout ce que les écrans de Notes reçoivent pour ce Membre. */
 	function everythingSeenBy(world: ReturnType<typeof givenSecretForTom>, who: 'lea' | 'tom' | 'sam' | 'camille') {
-		const { gateway, accounts, worldId, secretId } = world;
+		const { gateway, accounts, worldId, secretId, theory } = world;
 		const account = accounts[who];
 		return {
 			page: gateway.openNote(account, worldId, secretId),
 			list: gateway.listNotes(account, worldId),
+			filtered: gateway.listNotes(account, worldId, { kindId: theory }),
 			counts: gateway.countNotes(account, worldId)
 		};
 	}
 
-	it("l'exclu ne reçoit aucune trace du secret, et son compteur ne le compte pas", () => {
+	it("l'exclu ne reçoit aucune trace du secret, et ni son compteur ni celui du Type ne le comptent", () => {
 		const world = givenSecretForTom();
 		const seen = everythingSeenBy(world, 'sam');
 
@@ -394,7 +425,8 @@ describe('tests de fuite : page de Note, liste et compteurs', () => {
 		expectNoLeak(seen, world.secretId);
 		expect(seen.page).toBeNull();
 		expect(seen.list?.map((n) => n.id)).toEqual([world.publicId]);
-		expect(seen.counts).toEqual({ total: 1 });
+		expect(seen.filtered).toEqual([]);
+		expect(seen.counts).toEqual({ total: 1, byKind: { [world.session]: 1 } });
 	});
 
 	const allowed = { tom: 'le Membre choisi', lea: "l'Auteure", camille: 'la MJ' } as const;
@@ -406,7 +438,8 @@ describe('tests de fuite : page de Note, liste et compteurs', () => {
 			expect(seen.page?.title).toBe(`${world.marker} : le plan`);
 			expect(seen.page?.text.content?.[0].content?.[0].text).toBe(`Le texte ${world.marker}.`);
 			expect(seen.list?.map((n) => n.id).sort()).toEqual([world.publicId, world.secretId].sort());
-			expect(seen.counts).toEqual({ total: 2 });
+			expect(seen.filtered?.map((n) => n.id)).toEqual([world.secretId]);
+			expect(seen.counts).toEqual({ total: 2, byKind: { [world.session]: 1, [world.theory]: 1 } });
 		});
 	}
 });

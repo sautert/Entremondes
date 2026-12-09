@@ -6,12 +6,19 @@ async function signInAs(page: Page, name: string) {
 	await expect(page.getByRole('heading', { name: 'Mes Mondes' })).toBeVisible();
 }
 
-async function writeNote(page: Page, worldUrl: string, title: string, body: string, visibility = 'tout le Monde') {
+async function writeNote(
+	page: Page,
+	worldUrl: string,
+	title: string,
+	body: string,
+	visibility = 'tout le Monde',
+	kind = 'Séance'
+) {
 	await page.goto(worldUrl);
 	await page.getByRole('navigation', { name: 'Ce Monde' }).getByRole('link', { name: 'Notes' }).click();
 	await page.getByRole('link', { name: 'Nouvelle Note' }).click();
 	await page.getByLabel('Titre').fill(title);
-	await page.getByLabel('Type', { exact: true }).selectOption('Séance');
+	await page.getByLabel('Type', { exact: true }).selectOption(kind);
 	await page.getByRole('textbox', { name: 'Texte' }).click();
 	await page.keyboard.type(body);
 	await page.getByRole('radio', { name: visibility, exact: true }).check();
@@ -118,4 +125,62 @@ test("une Note a un Type : choisi à sa création, changé pour un nouveau Type,
 	// Les Types de Fiche ne connaissent pas les Types de Note.
 	await page.goto(`${worldUrl}/fiches/nouvelle`);
 	await expect(page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Rêve' })).toHaveCount(0);
+});
+
+test('filtrer les Notes par Type : chaque Type avec le compte des seules Notes visibles, et « Nouvelle Note » propose le Type filtré', async ({
+	page
+}) => {
+	await signInAs(page, 'Camille');
+	await page.getByLabel('Nom du Monde').fill('Les Landes Sourdes');
+	await page.getByRole('button', { name: 'Créer le Monde' }).click();
+	const worldUrl = page.url();
+	const invite = await page.getByLabel('Invitation').inputValue();
+	await signInAs(page, 'Tom');
+	await page.goto(invite);
+	await page.getByRole('button', { name: 'Entrer dans le Monde' }).click();
+
+	await signInAs(page, 'Léa');
+	await page.goto(invite);
+	await page.getByRole('button', { name: 'Entrer dans le Monde' }).click();
+	await writeNote(page, worldUrl, 'Séance 1', 'Le village.', 'tout le Monde', 'Séance');
+	await writeNote(page, worldUrl, 'Qui est le Corbeau ?', 'Bren.', 'tout le Monde', 'Théorie');
+	await writeNote(page, worldUrl, 'Secret-7Q2X', 'Mon plan.', 'moi et le MJ', 'Théorie');
+
+	// Tom ne voit pas la Note secrète, ni dans la liste ni dans les comptes.
+	await signInAs(page, 'Tom');
+	await page.goto(`${worldUrl}/notes`);
+	const notes = page.getByRole('list', { name: 'Notes' }).getByRole('listitem');
+	const filter = page.getByLabel('Type', { exact: true });
+	await expect(filter.locator('option')).toHaveText([
+		'Tous les Types (2)',
+		'Séance (1)',
+		'Théorie (1)',
+		'Réflexion perso (0)',
+		'Autre (0)'
+	]);
+	// Sans filtre, chaque Note porte son Type.
+	await expect(notes).toHaveCount(2);
+	await expect(notes.nth(0)).toContainText('Théorie');
+	await expect(notes.nth(0)).toContainText('Qui est le Corbeau ?');
+	await expect(notes.nth(1)).toContainText('Séance');
+
+	await filter.selectOption({ label: 'Théorie (1)' });
+	await expect(page).toHaveURL(/\/notes\?type=/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Notes : Théorie' })).toBeVisible();
+	await expect(notes.getByRole('link')).toHaveText(['Qui est le Corbeau ?']);
+	expect(await page.content()).not.toContain('Secret-7Q2X');
+
+	// « Nouvelle Note » propose le Type filtré.
+	await page.getByRole('link', { name: 'Nouvelle Note' }).click();
+	await expect(page).toHaveURL(/\/notes\/nouvelle\?type=/);
+	await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText('Théorie');
+
+	await page.goto(`${worldUrl}/notes`);
+	await filter.selectOption({ label: 'Autre (0)' });
+	await expect(page.getByText("Aucune Note de ce Type pour l'instant.")).toBeVisible();
+
+	// La MJ voit la Note secrète, et la compte.
+	await signInAs(page, 'Camille');
+	await page.goto(`${worldUrl}/notes`);
+	await expect(filter.locator('option')).toContainText(['Tous les Types (3)', 'Séance (1)', 'Théorie (2)']);
 });

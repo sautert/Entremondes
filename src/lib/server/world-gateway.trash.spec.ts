@@ -170,7 +170,8 @@ describe('supprimer une Note', () => {
 			};
 			expect(seen.note).toBeNull();
 			expect(seen.list?.map((n) => n.title)).toEqual(['Séance 2']);
-			expect(seen.counts).toEqual({ total: 1 });
+			expect(seen.counts?.total).toBe(1);
+			expect(Object.values(seen.counts?.byKind ?? {})).toEqual([1]);
 			expect(seen.search).toEqual({ total: 0, hits: [] });
 			expect(seen.bren?.mentionedIn).toEqual([]);
 			expect(seen.history).toBeNull();
