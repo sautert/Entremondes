@@ -1,5 +1,6 @@
 import type { AddKindResult, SaveNoteResult } from './server/world-gateway.ts';
 import { goneMessage } from './gone.ts';
+import { kindProblems } from './kinds.ts';
 
 type Problem<R> = Exclude<Extract<R, { problem: string }>['problem'], 'not-found'>;
 
@@ -12,6 +13,5 @@ export const noteProblems = {
 	'invalid-text': "Le texte n'a pas pu être lu ; réessaie.",
 	'invalid-visibility': 'Choisis qui peut voir la Note.',
 	'self-exclusion-unconfirmed': 'Avec cette Visibilité, tu ne verras plus la Note : coche la case pour confirmer.',
-	'kind-name-required': 'Donne un nom au nouveau Type.',
-	'kind-name-taken': 'Ce Type existe déjà : choisis-le dans la liste.'
+	...kindProblems
 } as const satisfies Record<Problem<SaveNoteResult> | Problem<AddKindResult> | 'gone', string>;

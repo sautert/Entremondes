@@ -8,8 +8,9 @@
 	import type { Kind } from '#lib/server/world-gateway.ts';
 	import type { KnownMember } from '#lib/members.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
-	import { entryProblems, newKindChoice } from '#lib/entry-problems.ts';
+	import { entryProblems } from '#lib/entry-problems.ts';
 	import { tick, untrack } from 'svelte';
+	import KindField from './KindField.svelte';
 	import TextEditor from './TextEditor.svelte';
 	import VisibilityField from './VisibilityField.svelte';
 
@@ -44,7 +45,6 @@
 	const start = untrack(() => $state.snapshot(initial));
 	/** La Visibilité du texte telle qu'elle est choisie : aucun passage n'est proposé plus large. */
 	let textVisibility = $state(start.visibility);
-	let kindId = $state(start.kindId);
 	let nextKey = 0;
 	let aliases = $state(start.aliases.map((value) => ({ key: nextKey++, value })));
 	let aliasInputs: Record<number, HTMLInputElement> = $state({});
@@ -67,22 +67,7 @@
 		<input name="name" required value={start.name} />
 	</label>
 
-	<div class="field">
-		<label for="entry-kind">Type</label>
-		<select id="entry-kind" name="kindId" bind:value={kindId} required>
-			<option value="" disabled>Choisir un Type</option>
-			{#each kinds as kind (kind.id)}
-				<option value={kind.id}>{kind.name}</option>
-			{/each}
-			<option value={newKindChoice}>Nouveau Type…</option>
-		</select>
-	</div>
-	{#if kindId === newKindChoice}
-		<label>
-			Nom du nouveau Type
-			<input name="newKind" required value={start.newKind ?? ''} />
-		</label>
-	{/if}
+	<KindField id="entry-kind" {kinds} initial={start.kindId} initialNewKind={start.newKind} />
 
 	<fieldset>
 		<legend>Alias</legend>

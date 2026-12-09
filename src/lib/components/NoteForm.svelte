@@ -8,8 +8,8 @@
 	import type { KnownMember } from '#lib/members.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { noteProblems } from '#lib/note-problems.ts';
-	import { newKindChoice } from '#lib/entry-problems.ts';
 	import { untrack } from 'svelte';
+	import KindField from './KindField.svelte';
 	import TextEditor from './TextEditor.svelte';
 	import VisibilityField from './VisibilityField.svelte';
 
@@ -38,7 +38,6 @@
 	const start = untrack(() => $state.snapshot(initial));
 	/** La Visibilité du texte telle qu'elle est choisie : aucun passage n'est proposé plus large. */
 	let textVisibility = $state(start.visibility);
-	let kindId = $state(start.kindId);
 </script>
 
 <form method="post" use:enhance={keepDraft(draftKey)} use:localDraft={draftKey}>
@@ -47,22 +46,7 @@
 		<input name="title" required value={start.title} />
 	</label>
 
-	<div class="field">
-		<label for="note-kind">Type</label>
-		<select id="note-kind" name="kindId" bind:value={kindId} required>
-			<option value="" disabled>Choisir un Type</option>
-			{#each kinds as kind (kind.id)}
-				<option value={kind.id}>{kind.name}</option>
-			{/each}
-			<option value={newKindChoice}>Nouveau Type…</option>
-		</select>
-	</div>
-	{#if kindId === newKindChoice}
-		<label>
-			Nom du nouveau Type
-			<input name="newKind" required value={start.newKind ?? ''} />
-		</label>
-	{/if}
+	<KindField id="note-kind" {kinds} initial={start.kindId} initialNewKind={start.newKind} />
 
 	<div class="field">
 		<span aria-hidden="true">Texte</span>
