@@ -1,6 +1,6 @@
 # Une Fiche a une Datation
 
-Status: ready-for-agent
+Status: resolved
 
 Voir `../spec.md` (sections Modèle, Datation, Affichage d'une date).
 
