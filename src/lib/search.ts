@@ -17,7 +17,7 @@ export function isSearchable(query: string) {
 
 /**
  * Un résultat de recherche. Une Fiche montre son nom, son Type, et l'Alias trouvé ou un
- * extrait du segment trouvé (`null` si c'est le nom qui a été trouvé) ; une Note, son titre,
+ * extrait du segment trouvé (`null` si c'est le nom qui a été trouvé) ; une Note, son titre, son Type,
  * sa date et un extrait du segment trouvé (`null` si seul le titre l'a été). La date est
  * une `Date`, ou un texte ISO une fois passée en JSON.
  */
@@ -29,7 +29,14 @@ export type SearchHit<When = Date> =
 			kind: { id: string; name: string };
 			found: { alias: Highlighted } | { excerpt: Highlighted } | null;
 	  }
-	| { type: 'note'; id: string; title: Highlighted; createdAt: When; excerpt: Highlighted | null };
+	| {
+			type: 'note';
+			id: string;
+			title: Highlighted;
+			kind: { id: string; name: string };
+			createdAt: When;
+			excerpt: Highlighted | null;
+	  };
 
 /** Les résultats d'une recherche, pour un lecteur : les Fiches d'abord, puis les Notes. */
 export interface SearchResults<When = Date> {

@@ -435,12 +435,13 @@ describe('ce que la restauration reprend', () => {
 });
 
 describe("l'historique d'une Note", () => {
-	/** Une Note de Léa, puis un enregistrement de Tom qui change le titre et le texte. */
+	/** Une Séance de Léa, puis un enregistrement de Tom qui change le titre, le Type et le texte. */
 	function givenEditedNote() {
 		const world = givenWorldWithMembers();
-		const { gateway, accounts, worldId, members } = world;
+		const { gateway, accounts, worldId, members, noteKind } = world;
 		const created = gateway.createNote(accounts.lea, worldId, {
 			title: 'Séance 1',
+			kindId: noteKind(worldId, 'Séance'),
 			text: doc(p('Arrivée au village.'), passage('chosen_members', [members.sam], p('Sam a volé-SECRET7 la clé.')))
 		});
 		if ('problem' in created) throw new Error(created.problem);
@@ -449,6 +450,7 @@ describe("l'historique d'une Note", () => {
 		const [first] = opened.text.content! as Block[];
 		const saved = gateway.saveNote(accounts.tom, worldId, noteId, {
 			title: 'Séance 1 : le village',
+			kindId: noteKind(worldId, 'Théorie'),
 			text: doc({ ...first, content: [{ type: 'text', text: 'Arrivée au village de nuit.' }] }),
 			baseRevisionId: opened.revisionId
 		});
@@ -462,7 +464,7 @@ describe("l'historique d'une Note", () => {
 		const history = gateway.listNoteHistory(accounts.lea, worldId, noteId)!;
 
 		expect(history.map((v) => [v.savedBy.name, v.changed])).toEqual([
-			['Tom', ['title', 'text']],
+			['Tom', ['title', 'kind', 'text']],
 			['Léa', null]
 		]);
 		expect(gateway.listNoteHistory(accounts.lea, worldId, 'inexistante')).toBeNull();
@@ -473,7 +475,7 @@ describe("l'historique d'une Note", () => {
 		const [, created] = gateway.listNoteHistory(accounts.tom, worldId, noteId)!;
 
 		const opened = gateway.openNoteRevision(accounts.tom, worldId, noteId, created.revisionId)!;
-		expect(opened).toMatchObject({ title: 'Séance 1', latest: false, savedBy: { name: 'Léa' } });
+		expect(opened).toMatchObject({ title: 'Séance 1', kind: { name: 'Séance' }, latest: false, savedBy: { name: 'Léa' } });
 		expect(outline(opened.text)).toEqual(['Arrivée au village.']);
 		expectNoLeak(opened, 'SECRET7');
 		const forSam = gateway.openNoteRevision(accounts.sam, worldId, noteId, created.revisionId)!;
@@ -486,12 +488,12 @@ describe("l'historique d'une Note", () => {
 
 		expect(restored).toHaveProperty('revisionId');
 		const now = gateway.openNote(accounts.sam, worldId, noteId)!;
-		expect(now.title).toBe('Séance 1');
+		expect(now).toMatchObject({ title: 'Séance 1', kind: { name: 'Séance' } });
 		expect(outline(now.text)).toEqual(['Arrivée au village.', '[Sam a volé-SECRET7 la clé.]']);
 		expect(gateway.listNoteHistory(accounts.sam, worldId, noteId)![0]).toMatchObject({
 			nature: 'restore',
 			savedBy: { name: 'Tom' },
-			changed: ['title', 'text']
+			changed: ['title', 'kind', 'text']
 		});
 	});
 
@@ -500,7 +502,7 @@ describe("l'historique d'une Note", () => {
 		const [, created] = gateway.listNoteHistory(accounts.tom, worldId, noteId)!;
 		const { latestRevisionId } = gateway.openNoteRevision(accounts.tom, worldId, noteId, created.revisionId)!;
 		const opened = gateway.openNote(accounts.lea, worldId, noteId)!;
-		gateway.saveNote(accounts.lea, worldId, noteId, { title: 'Séance 1 bis', text: opened.text, baseRevisionId: opened.revisionId });
+		gateway.saveNote(accounts.lea, worldId, noteId, { title: 'Séance 1 bis', kindId: opened.kind.id, text: opened.text, baseRevisionId: opened.revisionId });
 
 		expect(
 			gateway.restoreNoteRevision(accounts.tom, worldId, noteId, { revisionId: created.revisionId, baseRevisionId: latestRevisionId })

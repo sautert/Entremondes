@@ -13,10 +13,10 @@ function text(...paragraphs: string[]) {
 
 describe('écrire et ouvrir une Note', () => {
 	it('un Membre écrit une Note avec un titre et un texte, puis la rouvre', () => {
-		const { gateway, accounts, givenWorld } = createTestBed();
+		const { gateway, accounts, givenWorld, noteKind } = createTestBed();
 		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 
-		const created = gateway.createNote(accounts.camille, worldId, {
+		const created = gateway.createNote(accounts.camille, worldId, { kindId: noteKind(worldId),
 			title: '  Séance 1  ',
 			text: text('Les héros arrivent au village.')
 		});
@@ -36,17 +36,17 @@ describe('écrire et ouvrir une Note', () => {
 
 describe('modifier une Note, façon wiki', () => {
 	it('tout Membre modifie toute Note, et chaque enregistrement crée une nouvelle Version', () => {
-		const { gateway, accounts, givenWorld, givenMember } = createTestBed();
+		const { gateway, accounts, givenWorld, givenMember, noteKind } = createTestBed();
 		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 		givenMember(worldId, accounts.lea, 'Léa');
-		const created = gateway.createNote(accounts.camille, worldId, { title: 'Séance 1', text: text('Début.') });
+		const created = gateway.createNote(accounts.camille, worldId, { kindId: noteKind(worldId), title: 'Séance 1', text: text('Début.') });
 		if ('problem' in created) throw new Error(created.problem);
 
-		const first = gateway.saveNote(accounts.lea, worldId, created.noteId, asOpened({
+		const first = gateway.saveNote(accounts.lea, worldId, created.noteId, asOpened({ kindId: noteKind(worldId),
 			title: 'Séance 1 : le village',
 			text: text('Les héros arrivent.')
 		}, gateway.openNote(accounts.lea, worldId, created.noteId)));
-		const second = gateway.saveNote(accounts.camille, worldId, created.noteId, asOpened({
+		const second = gateway.saveNote(accounts.camille, worldId, created.noteId, asOpened({ kindId: noteKind(worldId),
 			title: 'Séance 1 : le village',
 			text: text('Les héros arrivent au village.')
 		}, gateway.openNote(accounts.camille, worldId, created.noteId)));
@@ -61,30 +61,120 @@ describe('modifier une Note, façon wiki', () => {
 
 describe('ce que la porte refuse dans une Note', () => {
 	it('refuse un titre vide et un texte invalide, sans rien changer', () => {
-		const { gateway, accounts, givenWorld } = createTestBed();
+		const { gateway, accounts, givenWorld, noteKind } = createTestBed();
 		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
-		const created = gateway.createNote(accounts.camille, worldId, { title: 'Séance 1', text: text('x') });
+		const created = gateway.createNote(accounts.camille, worldId, { kindId: noteKind(worldId), title: 'Séance 1', text: text('x') });
 		if ('problem' in created) throw new Error(created.problem);
 
-		expect(gateway.createNote(accounts.camille, worldId, { title: '  ', text: text('x') })).toEqual({
+		expect(gateway.createNote(accounts.camille, worldId, { kindId: noteKind(worldId), title: '  ', text: text('x') })).toEqual({
 			problem: 'note-title-required'
 		});
-		expect(gateway.createNote(accounts.camille, worldId, { title: 'Séance 2', text: 'du texte' })).toEqual({
+		expect(gateway.createNote(accounts.camille, worldId, { kindId: noteKind(worldId), title: 'Séance 2', text: 'du texte' })).toEqual({
 			problem: 'invalid-text'
 		});
-		expect(gateway.saveNote(accounts.camille, worldId, created.noteId, asOpened({ title: '', text: text('y') }, gateway.openNote(accounts.camille, worldId, created.noteId)))).toEqual({
+		expect(gateway.saveNote(accounts.camille, worldId, created.noteId, asOpened({ kindId: noteKind(worldId), title: '', text: text('y') }, gateway.openNote(accounts.camille, worldId, created.noteId)))).toEqual({
 			problem: 'note-title-required'
 		});
 		expect(gateway.openNote(accounts.camille, worldId, created.noteId)?.revisionId).toBe(created.revisionId);
 	});
 });
 
-describe('une Note introuvable', () => {
-	it("une Note inexistante, d'un autre Monde ou d'un Monde dont on n'est pas Membre est introuvable, à la lecture comme à l'écriture", () => {
-		const { gateway, accounts, givenWorld } = createTestBed();
+describe("le Type d'une Note", () => {
+	it('une Note a un Type, choisi à sa création et changé à son enregistrement', () => {
+		const { gateway, accounts, givenWorld, givenMember, noteKind } = createTestBed();
+		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		givenMember(worldId, accounts.lea, 'Léa');
+
+		const created = gateway.createNote(accounts.camille, worldId, {
+			title: 'Séance 1',
+			kindId: noteKind(worldId, 'Séance'),
+			text: text('x')
+		});
+		if ('problem' in created) throw new Error(created.problem);
+		expect(gateway.openNote(accounts.lea, worldId, created.noteId)?.kind).toEqual({
+			id: noteKind(worldId, 'Séance'),
+			name: 'Séance'
+		});
+
+		const saved = gateway.saveNote(accounts.lea, worldId, created.noteId, asOpened({
+			title: 'Séance 1',
+			kindId: noteKind(worldId, 'Théorie'),
+			text: text('x')
+		}, gateway.openNote(accounts.lea, worldId, created.noteId)));
+
+		expect(saved).toHaveProperty('revisionId');
+		expect(gateway.openNote(accounts.camille, worldId, created.noteId)?.kind.name).toBe('Théorie');
+	});
+
+	it("refuse une Note sans Type, avec un Type de Fiche ou un Type de Note d'un autre Monde, sans rien changer", () => {
+		const { gateway, accounts, givenWorld, noteKind } = createTestBed();
 		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 		const otherWorldId = givenWorld(accounts.camille, 'Ailleurs', 'Camille');
-		const input = { title: 'Séance-7Q2X', text: text('x') };
+		const entryKindId = gateway.openWorld(accounts.camille, worldId)!.kinds[0].id;
+		const created = gateway.createNote(accounts.camille, worldId, { title: 'Séance 1', kindId: noteKind(worldId), text: text('x') });
+		if ('problem' in created) throw new Error(created.problem);
+
+		for (const kindId of ['', entryKindId, noteKind(otherWorldId, 'Séance')]) {
+			expect(gateway.createNote(accounts.camille, worldId, { title: 'Séance 2', kindId, text: text('x') })).toEqual({
+				problem: 'kind-required'
+			});
+			const opened = gateway.openNote(accounts.camille, worldId, created.noteId);
+			expect(gateway.saveNote(accounts.camille, worldId, created.noteId, asOpened({ title: 'Séance 1', kindId, text: text('x') }, opened))).toEqual({
+				problem: 'kind-required'
+			});
+		}
+		expect(gateway.listNotes(accounts.camille, worldId)).toHaveLength(1);
+		expect(gateway.openNote(accounts.camille, worldId, created.noteId)?.revisionId).toBe(created.revisionId);
+	});
+});
+
+describe('ajouter un Type de Note', () => {
+	it('tout Membre ajoute un Type de Note, à la fin de la liste des Types de Note, et peut le donner à une Note', () => {
+		const { gateway, accounts, givenWorld, givenMember, noteKind } = createTestBed();
+		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		givenMember(worldId, accounts.lea, 'Léa');
+
+		const added = gateway.addNoteKind(accounts.lea, worldId, { name: '  Lieu ' });
+		if (!('kindId' in added)) throw new Error(added.problem);
+
+		const world = gateway.openWorld(accounts.camille, worldId)!;
+		expect(world.noteKinds.at(-1)).toEqual({ id: added.kindId, name: 'Lieu' });
+		expect(world.kinds.filter((k) => k.name === 'Lieu')).toHaveLength(1);
+		const created = gateway.createNote(accounts.camille, worldId, { title: 'Port-Sel', kindId: added.kindId, text: text() });
+		if ('problem' in created) throw new Error(created.problem);
+		expect(gateway.openNote(accounts.lea, worldId, created.noteId)?.kind.name).toBe('Lieu');
+	});
+
+	it("refuse un nom vide ou déjà pris parmi les Types de Note (casse ignorée), et un Monde dont on n'est pas Membre", () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+
+		expect(gateway.addNoteKind(accounts.camille, worldId, { name: ' ' })).toEqual({ problem: 'kind-name-required' });
+		expect(gateway.addNoteKind(accounts.camille, worldId, { name: 'séance' })).toEqual({ problem: 'kind-name-taken' });
+		expect(gateway.addNoteKind(accounts.tom, worldId, { name: 'Rêve' })).toEqual({ problem: 'not-found' });
+		expect(gateway.openWorld(accounts.camille, worldId)!.noteKinds).toHaveLength(4);
+	});
+
+	it("un Type de Note ne s'ajoute pas aux Types de Fiche, ni l'inverse", () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+
+		expect(gateway.addNoteKind(accounts.camille, worldId, { name: 'Rêve' })).toHaveProperty('kindId');
+		expect(gateway.addKind(accounts.camille, worldId, { name: 'Rêve' })).toHaveProperty('kindId');
+		expect(gateway.addKind(accounts.camille, worldId, { name: 'Bestiaire' })).toHaveProperty('kindId');
+
+		const world = gateway.openWorld(accounts.camille, worldId)!;
+		expect(world.noteKinds.map((k) => k.name)).toEqual(['Séance', 'Théorie', 'Réflexion perso', 'Autre', 'Rêve']);
+		expect(world.kinds.map((k) => k.name)).toEqual(['Personnage', 'Lieu', 'Faction', 'Objet', 'Événement', 'Rêve', 'Bestiaire']);
+	});
+});
+
+describe('une Note introuvable', () => {
+	it("une Note inexistante, d'un autre Monde ou d'un Monde dont on n'est pas Membre est introuvable, à la lecture comme à l'écriture", () => {
+		const { gateway, accounts, givenWorld, noteKind } = createTestBed();
+		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+		const otherWorldId = givenWorld(accounts.camille, 'Ailleurs', 'Camille');
+		const input = { kindId: noteKind(worldId), title: 'Séance-7Q2X', text: text('x') };
 		const created = gateway.createNote(accounts.camille, worldId, input);
 		if ('problem' in created) throw new Error(created.problem);
 
@@ -107,12 +197,12 @@ describe('la liste des Notes', () => {
 	});
 
 	it("est triée par date, la plus récente d'abord ; modifier une Note ne la déplace pas", () => {
-		const { gateway, accounts, givenWorld } = createTestBed();
+		const { gateway, accounts, givenWorld, noteKind } = createTestBed();
 		const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 		vi.useFakeTimers({ toFake: ['Date'] });
 		const writtenOn = (date: string, title: string) => {
 			vi.setSystemTime(new Date(date));
-			const created = gateway.createNote(accounts.camille, worldId, { title, text: text() });
+			const created = gateway.createNote(accounts.camille, worldId, { kindId: noteKind(worldId), title, text: text() });
 			if ('problem' in created) throw new Error(created.problem);
 			return created.noteId;
 		};
@@ -120,7 +210,7 @@ describe('la liste des Notes', () => {
 		const first = writtenOn('2026-02-14T20:00:00Z', 'Séance 1');
 		const second = writtenOn('2026-03-21T20:00:00Z', 'Séance 2');
 		vi.setSystemTime(new Date('2026-04-01T20:00:00Z'));
-		gateway.saveNote(accounts.camille, worldId, theory, asOpened({ title: 'Théorie sur Bren, revue', text: text() }, gateway.openNote(accounts.camille, worldId, theory)));
+		gateway.saveNote(accounts.camille, worldId, theory, asOpened({ kindId: noteKind(worldId), title: 'Théorie sur Bren, revue', text: text() }, gateway.openNote(accounts.camille, worldId, theory)));
 
 		expect(gateway.listNotes(accounts.camille, worldId)).toEqual([
 			{ id: second, title: 'Séance 2', createdAt: new Date('2026-03-21T20:00:00Z') },
@@ -143,7 +233,7 @@ describe('la liste des Notes', () => {
  */
 function givenWorldWithMembers() {
 	const bed = createTestBed();
-	const { gateway, accounts, givenWorld, givenMember } = bed;
+	const { gateway, accounts, givenWorld, givenMember, noteKind } = bed;
 	const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 	const members = {
 		camille: gateway.listMembers(accounts.camille, worldId)![0].id,
@@ -153,7 +243,7 @@ function givenWorldWithMembers() {
 	};
 
 	function note(account: keyof typeof accounts, input: Partial<NoteInput> = {}) {
-		const created = gateway.createNote(accounts[account], worldId, { title: 'Séance 1', text: text(), ...input });
+		const created = gateway.createNote(accounts[account], worldId, { kindId: noteKind(worldId), title: 'Séance 1', text: text(), ...input });
 		if ('problem' in created) throw new Error(`Note refusée : ${created.problem}`);
 		return created.noteId;
 	}
@@ -194,10 +284,10 @@ describe('la Visibilité d’une Note', () => {
 	});
 
 	it('refuse un niveau inconnu', () => {
-		const { gateway, accounts, worldId } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, noteKind } = givenWorldWithMembers();
 
 		expect(
-			gateway.createNote(accounts.lea, worldId, {
+			gateway.createNote(accounts.lea, worldId, { kindId: noteKind(worldId),
 				title: 'Séance 1',
 				text: text(),
 				visibility: { level: 'personne' as never, memberIds: [] }
@@ -208,10 +298,10 @@ describe('la Visibilité d’une Note', () => {
 
 describe('écrire sur une Note invisible', () => {
 	it("reçoit la même réponse « introuvable » qu'une Note inexistante, et ne change rien", () => {
-		const { gateway, accounts, worldId, note } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, note, noteKind } = givenWorldWithMembers();
 		const noteId = note('lea', { title: 'Secret-7Q2X', visibility: { level: 'author_and_gm', memberIds: [] } });
 		const before = gateway.openNote(accounts.lea, worldId, noteId);
-		const input = { title: 'Écrasé', text: text('x'), visibility: { level: 'world' as const, memberIds: [] } };
+		const input = { kindId: noteKind(worldId), title: 'Écrasé', text: text('x'), visibility: { level: 'world' as const, memberIds: [] } };
 
 		const onInvisible = gateway.saveNote(accounts.tom, worldId, noteId, asOpened(input, gateway.openNote(accounts.tom, worldId, noteId)));
 		const onMissing = gateway.saveNote(accounts.tom, worldId, 'note-qui-n-existe-pas', asOpened(input, gateway.openNote(accounts.tom, worldId, 'note-qui-n-existe-pas')));
@@ -224,10 +314,10 @@ describe('écrire sur une Note invisible', () => {
 
 describe('changer la Visibilité d’une Note', () => {
 	it("tout Membre qui la voit la change, sans pouvoir en exclure l'Auteur", () => {
-		const { gateway, accounts, worldId, members, note } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, members, note, noteKind } = givenWorldWithMembers();
 		const noteId = note('lea');
 
-		const saved = gateway.saveNote(accounts.tom, worldId, noteId, asOpened({
+		const saved = gateway.saveNote(accounts.tom, worldId, noteId, asOpened({ kindId: noteKind(worldId),
 			title: 'Séance 1',
 			text: text(),
 			visibility: { level: 'chosen_members', memberIds: [members.tom] }
@@ -239,9 +329,10 @@ describe('changer la Visibilité d’une Note', () => {
 	});
 
 	it("s'exclure soi-même demande d'avoir été averti ; sinon rien ne change", () => {
-		const { gateway, accounts, worldId, members, note } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, members, note, noteKind } = givenWorldWithMembers();
 		const noteId = note('lea');
 		const input = {
+			kindId: noteKind(worldId),
 			title: 'Séance 1',
 			text: text(),
 			visibility: { level: 'chosen_members' as const, memberIds: [members.sam] }
@@ -258,10 +349,10 @@ describe('changer la Visibilité d’une Note', () => {
 	});
 
 	it('un enregistrement sans Visibilité garde celle de la Note', () => {
-		const { gateway, accounts, worldId, note } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, note, noteKind } = givenWorldWithMembers();
 		const noteId = note('lea', { visibility: { level: 'author_and_gm', memberIds: [] } });
 
-		gateway.saveNote(accounts.lea, worldId, noteId, asOpened({ title: 'Séance 1', text: text('y') }, gateway.openNote(accounts.lea, worldId, noteId)));
+		gateway.saveNote(accounts.lea, worldId, noteId, asOpened({ kindId: noteKind(worldId), title: 'Séance 1', text: text('y') }, gateway.openNote(accounts.lea, worldId, noteId)));
 
 		expect(gateway.openNote(accounts.tom, worldId, noteId)).toBeNull();
 	});

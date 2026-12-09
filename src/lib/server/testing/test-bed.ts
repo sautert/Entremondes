@@ -48,7 +48,14 @@ export function createTestBed() {
 		return gateway.listMembers(account, worldId)!.find((m) => m.isMe)!.id;
 	}
 
-	return { gateway, accounts, givenWorld, givenMember };
+	/** L'identifiant du Type de Note de ce nom (par défaut « Autre ») dans le Monde. */
+	function noteKind(worldId: string, name = 'Autre') {
+		const found = gateway.openWorld(gameMasters.get(worldId)!, worldId)!.noteKinds.find((k) => k.name === name);
+		if (!found) throw new Error(`Type de Note inconnu : ${name}`);
+		return found.id;
+	}
+
+	return { gateway, accounts, givenWorld, givenMember, noteKind };
 }
 
 /** Un dossier d'Illustrations neuf, dans le dossier temporaire du système. */

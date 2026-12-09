@@ -39,7 +39,7 @@ function outline(text: JSONContent): string[] {
  */
 function givenWorldWithMembers() {
 	const bed = createTestBed();
-	const { gateway, accounts, givenWorld, givenMember } = bed;
+	const { gateway, accounts, givenWorld, givenMember, noteKind } = bed;
 	const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 	const members = {
 		camille: gateway.listMembers(accounts.camille, worldId)![0].id,
@@ -72,7 +72,7 @@ function givenWorldWithMembers() {
 	}
 
 	function note(account: keyof typeof accounts, text: unknown, more: Partial<NoteInput> = {}) {
-		const created = gateway.createNote(accounts[account], worldId, { title: 'Séance 3', text, ...more });
+		const created = gateway.createNote(accounts[account], worldId, { kindId: noteKind(worldId), title: 'Séance 3', text, ...more });
 		if ('problem' in created) throw new Error(`Note refusée : ${created.problem}`);
 		return created.noteId;
 	}

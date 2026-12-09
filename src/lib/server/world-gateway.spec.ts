@@ -61,6 +61,17 @@ describe('ouvrir un Monde', () => {
 		]);
 	});
 
+	it('un Monde reçoit aussi sa liste de Types de Note de départ, à part de celle des Fiches', () => {
+		const { gateway, accounts, givenWorld } = createTestBed();
+		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
+
+		const opened = gateway.openWorld(accounts.camille, id);
+
+		expect(opened?.noteKinds.map((k) => k.name)).toEqual(['Séance', 'Théorie', 'Réflexion perso', 'Autre']);
+		const entryKindIds = new Set(opened?.kinds.map((k) => k.id));
+		expect(opened?.noteKinds.some((k) => entryKindIds.has(k.id))).toBe(false);
+	});
+
 	it("un Monde dont on n'est pas Membre est introuvable, comme un Monde qui n'existe pas", () => {
 		const { gateway, accounts, givenWorld } = createTestBed();
 		const id = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');

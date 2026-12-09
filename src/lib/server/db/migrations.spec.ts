@@ -1,0 +1,79 @@
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { temporaryIllustrationFolder } from '../testing/test-bed.ts';
+import { createWorldGateway } from '../world-gateway.ts';
+import * as schema from './schema.ts';
+
+const migrationsFolder = resolve('drizzle');
+
+/** Un dossier de migrations qui s'arrête à la migration `tag` (comprise) : la base d'une livraison d'avant. */
+function migrationsUpTo(tag: string) {
+	const folder = mkdtempSync(join(tmpdir(), 'entremondes-migrations-'));
+	cpSync(migrationsFolder, folder, { recursive: true });
+	const journalFile = join(folder, 'meta', '_journal.json');
+	const journal = JSON.parse(readFileSync(journalFile, 'utf8'));
+	const last = journal.entries.findIndex((e: { tag: string }) => e.tag === tag);
+	if (last < 0) throw new Error(`Migration inconnue : ${tag}`);
+	journal.entries = journal.entries.slice(0, last + 1);
+	writeFileSync(journalFile, JSON.stringify(journal));
+	return folder;
+}
+
+/** Une base migrée jusqu'à `tag`, que `upgrade` migre ensuite par toutes les migrations. */
+function databaseAt(tag: string) {
+	const client = new Database(':memory:');
+	client.pragma('foreign_keys = ON');
+	const db = drizzle({ client, schema });
+	migrate(db, { migrationsFolder: migrationsUpTo(tag) });
+	return {
+		client,
+		upgrade() {
+			migrate(db, { migrationsFolder });
+			return createWorldGateway(db, temporaryIllustrationFolder());
+		}
+	};
+}
+
+const emptyDoc = JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] });
+
+describe('les Types de Note sur une base existante', () => {
+	it('les Mondes existants reçoivent la liste de départ, et leurs Notes le Type « Autre »', () => {
+		const { client, upgrade } = databaseAt('0011_couleur-du-monde');
+		client.exec(`
+			INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+				VALUES ('compte-camille', 'Camille', 'camille@test', 1, 0, 0);
+			INSERT INTO world (id, name, invite_token, created_by) VALUES ('monde-1', 'Les Terres Brisées', 'jeton-1', 'compte-camille');
+			INSERT INTO world (id, name, invite_token, created_by) VALUES ('monde-2', 'Port-Sel', 'jeton-2', 'compte-camille');
+			INSERT INTO member (id, world_id, user_id, name, name_key, is_game_master)
+				VALUES ('membre-1', 'monde-1', 'compte-camille', 'Camille', 'camille', 1);
+			INSERT INTO member (id, world_id, user_id, name, name_key, is_game_master)
+				VALUES ('membre-2', 'monde-2', 'compte-camille', 'Camille', 'camille', 1);
+			INSERT INTO note (id, world_id, author_id, current_revision_id) VALUES ('note-1', 'monde-1', 'membre-1', 'version-2');
+			INSERT INTO note_revision (id, note_id, author_id, nature, title, visibility, chosen_member_ids, text)
+				VALUES ('version-1', 'note-1', 'membre-1', 'save', 'Séance 1', 'world', '[]', '${emptyDoc}');
+			INSERT INTO note_revision (id, note_id, author_id, nature, title, visibility, chosen_member_ids, text)
+				VALUES ('version-2', 'note-1', 'membre-1', 'save', 'Séance 1 bis', 'world', '[]', '${emptyDoc}');
+		`);
+
+		const gateway = upgrade();
+
+		const camille = { id: 'compte-camille' };
+		for (const worldId of ['monde-1', 'monde-2']) {
+			expect(gateway.openWorld(camille, worldId)?.noteKinds.map((k) => k.name)).toEqual([
+				'Séance',
+				'Théorie',
+				'Réflexion perso',
+				'Autre'
+			]);
+		}
+		const autre = gateway.openWorld(camille, 'monde-1')!.noteKinds[3];
+		expect(gateway.openNote(camille, 'monde-1', 'note-1')).toMatchObject({ title: 'Séance 1 bis', kind: autre });
+		expect(gateway.openNoteRevision(camille, 'monde-1', 'note-1', 'version-1')).toMatchObject({ kind: autre });
+		expect(gateway.listNoteHistory(camille, 'monde-1', 'note-1')).toHaveLength(2);
+	});
+});

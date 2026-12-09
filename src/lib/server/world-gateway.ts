@@ -6,6 +6,7 @@ import {
 	kind,
 	member,
 	note,
+	noteKind,
 	noteRevision,
 	relation,
 	relationRevision,
@@ -54,6 +55,12 @@ export interface Account {
 /** La liste de Types copiée dans chaque nouveau Monde, qui peut ensuite l'enrichir. */
 export const startingKinds = ['Personnage', 'Lieu', 'Faction', 'Objet', 'Événement'] as const;
 
+/**
+ * La liste de Types de Note copiée dans chaque nouveau Monde, à part de celle des Fiches.
+ * La migration `0012_types-de-note` l'a donnée aux Mondes d'avant ; « Autre » y sert aux Notes d'avant.
+ */
+export const startingNoteKinds = ['Séance', 'Théorie', 'Réflexion perso', 'Autre'] as const;
+
 export interface WorldSummary {
 	id: string;
 	name: string;
@@ -62,14 +69,17 @@ export interface WorldSummary {
 	color: WorldColor;
 }
 
-/** Un Type d'un Monde. */
+/** Un Type d'un Monde, de Fiche ou de Note. */
 export interface Kind {
 	id: string;
 	name: string;
 }
 
 export interface OpenedWorld extends WorldSummary {
+	/** Les Types de Fiche, dans l'ordre de la liste. */
 	kinds: Kind[];
+	/** Les Types de Note, dans l'ordre de la liste. */
+	noteKinds: Kind[];
 	/** Le Membre que la personne est dans ce Monde. */
 	myMemberId: string;
 }
@@ -193,7 +203,7 @@ export interface Deletion {
 export type TrashedItem = Deletion &
 	(
 		| { sort: 'entry'; id: string; name: string; kind: Kind }
-		| { sort: 'note'; id: string; title: string }
+		| { sort: 'note'; id: string; title: string; kind: Kind }
 		| {
 				sort: 'relation';
 				id: string;
@@ -223,6 +233,7 @@ export interface TrashedEntry extends Deletion {
 export interface TrashedNote extends Deletion {
 	id: string;
 	title: string;
+	kind: Kind;
 	createdAt: Date;
 	text: TextDocument;
 	passages: ShownPassage[];
@@ -235,7 +246,7 @@ export const entryElements = ['name', 'kind', 'aliases', 'illustration', 'visibi
 export type EntryElement = (typeof entryElements)[number];
 
 /** Les éléments d'une Note qui comptent chacun à part pour le Conflit. */
-export const noteElements = ['title', 'visibility', 'text'] as const;
+export const noteElements = ['title', 'kind', 'visibility', 'text'] as const;
 export type NoteElement = (typeof noteElements)[number];
 
 /** Les éléments d'une Relation qui comptent chacun à part pour le Conflit. */
@@ -271,7 +282,7 @@ export type EntryConflict = Conflict<
 	EntryElement,
 	TheirText & { name: string; kind: Kind; aliases: string[]; illustration: string | null }
 >;
-export type NoteConflict = Conflict<NoteElement, TheirText & { title: string }>;
+export type NoteConflict = Conflict<NoteElement, TheirText & { title: string; kind: Kind }>;
 export type RelationConflict = Conflict<
 	RelationElement,
 	{ label: string; inverseLabel: string | null; author: Author; visibility: ShownVisibility }
@@ -333,6 +344,7 @@ export interface RelationHistoryRevision extends HistoryRevision<RelationElement
 
 export interface OpenedNoteRevision extends OpenedRevision<NoteElement> {
 	title: string;
+	kind: Kind;
 	/** Le texte : seulement les passages visibles pour le lecteur à l'époque et aujourd'hui. */
 	text: TextDocument;
 	passages: ShownPassage[];
@@ -457,6 +469,8 @@ export interface OpenedRelation {
 /** Ce que le Membre envoie pour écrire ou enregistrer une Note. */
 export interface NoteInput {
 	title: string;
+	/** Un Type de Note du Monde (jamais un Type de Fiche). */
+	kindId: string;
 	/** Le texte, JSON ProseMirror tel que l'éditeur l'envoie ; il est validé ici. */
 	text: unknown;
 	/** La Visibilité : « tout le Monde » à la création, inchangée à l'enregistrement, si absente. */
@@ -465,7 +479,7 @@ export interface NoteInput {
 	confirmSelfExclusion?: boolean;
 }
 
-export type NoteProblem = 'note-title-required' | 'invalid-text' | 'invalid-visibility';
+export type NoteProblem = 'note-title-required' | 'kind-required' | 'invalid-text' | 'invalid-visibility';
 
 /** Comme pour une Fiche : la nouvelle Version, ou un refus qui ne change rien. */
 export type SaveNoteResult =
@@ -479,6 +493,7 @@ export type CreateNoteResult = Exclude<SaveNoteResult, { conflict: unknown }>;
 export interface OpenedNote {
 	id: string;
 	title: string;
+	kind: Kind;
 	/** Le texte tel que le lecteur le voit : sans aucune trace des passages qu'il ne voit pas. */
 	text: TextDocument;
 	/** Les passages du texte que le lecteur voit, dans l'ordre. */
@@ -1192,8 +1207,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	}
 
 	/** Les clés des éléments d'un état de Note, tels que le lecteur les voit. */
-	function noteKeys(reader: Reader, n: { title: string; visibility: Visibility; text: TextDocument }): Record<NoteElement, string> {
-		return { title: n.title, visibility: visibilityKey(n.visibility), text: textKey(reader, n.text) };
+	function noteKeys(
+		reader: Reader,
+		n: { title: string; kindId: string; visibility: Visibility; text: TextDocument }
+	): Record<NoteElement, string> {
+		return { title: n.title, kind: n.kindId, visibility: visibilityKey(n.visibility), text: textKey(reader, n.text) };
 	}
 
 	/** Les clés des éléments d'un état de Relation. */
@@ -1387,6 +1405,43 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return notesWhere(worldId, and(isNotNull(note.deletedAt), also));
 	}
 
+	/**
+	 * Ajoute un Type à la fin d'une liste du Monde, celle des Fiches (`kind`) ou celle des
+	 * Notes (`noteKind`) : un nom non vide, libre dans cette liste (casse ignorée).
+	 */
+	function addKindTo(
+		list: typeof kind | typeof noteKind,
+		account: Account,
+		worldId: string,
+		input: { name: string }
+	): AddKindResult {
+		if (!activeMemberOf(account, worldId)) return { problem: 'not-found' };
+		const name = input.name.trim();
+		if (!name) return { problem: 'kind-name-required' };
+		const kinds = db
+			.select({ name: list.name, position: list.position })
+			.from(list)
+			.where(eq(list.worldId, worldId))
+			.all();
+		if (kinds.some((k) => caseFreeKey(k.name) === caseFreeKey(name))) {
+			return { problem: 'kind-name-taken' };
+		}
+		const kindId = randomId();
+		const position = Math.max(-1, ...kinds.map((k) => k.position)) + 1;
+		db.insert(list).values({ id: kindId, worldId, name, position }).run();
+		return { kindId };
+	}
+
+	/** Les Types de Note du Monde, dans l'ordre de la liste. */
+	function noteKindsOf(worldId: string): Kind[] {
+		return db
+			.select({ id: noteKind.id, name: noteKind.name })
+			.from(noteKind)
+			.where(eq(noteKind.worldId, worldId))
+			.orderBy(asc(noteKind.position))
+			.all();
+	}
+
 	/** Comme `entriesWhere`, pour les Notes. */
 	function notesWhere(worldId: string, also?: SQL) {
 		return db
@@ -1395,6 +1450,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				authorId: note.authorId,
 				createdAt: note.createdAt,
 				title: noteRevision.title,
+				kind: { id: noteKind.id, name: noteKind.name },
 				text: noteRevision.text,
 				revisionId: noteRevision.id,
 				visibilityLevel: noteRevision.visibility,
@@ -1404,10 +1460,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			})
 			.from(note)
 			.innerJoin(noteRevision, eq(noteRevision.id, note.currentRevisionId))
+			.innerJoin(noteKind, eq(noteKind.id, noteRevision.kindId))
 			.where(and(eq(note.worldId, worldId), also))
 			.all()
 			.map(({ visibilityLevel, chosenMemberIds, ...n }) => ({
 				...n,
+				kindId: n.kind.id,
 				visibility: { level: visibilityLevel, memberIds: chosenMemberIds }
 			}));
 	}
@@ -1479,12 +1537,18 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		saver: Reader,
 		stored?: TextDocument,
 		restoring?: Restoring
-	): { title: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem | 'not-found' } {
+	): { title: string; kindId: string; text: TextDocument; visibility: Visibility } | { problem: NoteProblem | 'not-found' } {
 		const title = input.title.trim();
 		if (!title) return { problem: 'note-title-required' };
+		const kindFound = db
+			.select({ id: noteKind.id })
+			.from(noteKind)
+			.where(and(eq(noteKind.worldId, worldId), eq(noteKind.id, input.kindId)))
+			.get();
+		if (!kindFound) return { problem: 'kind-required' };
 		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored, restoring);
 		if ('problem' in checked) return checked;
-		return { title, ...checked };
+		return { title, kindId: kindFound.id, ...checked };
 	}
 
 	type CheckedNote = Exclude<ReturnType<typeof checkNoteInput>, { problem: unknown }>;
@@ -1771,7 +1835,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					revisionId: found.revisionId,
 					elements: compared.conflicts,
 					changed: compared.changed,
-					theirs: { title: found.title, ...theirText(saver, worldId, opened.text, found) }
+					theirs: { title: found.title, kind: found.kind, ...theirText(saver, worldId, opened.text, found) }
 				}
 			};
 		}
@@ -1779,6 +1843,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const ours = (element: NoteElement) => compared.mine.has(element);
 		const saved = {
 			title: ours('title') ? mine.title : found.title,
+			kindId: ours('kind') ? mine.kindId : found.kindId,
 			text: ours('text') ? onCurrent.text : found.text,
 			visibility: ours('visibility') ? mine.visibility : found.visibility
 		};
@@ -1983,7 +2048,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					(e): TrashedItem => ({ sort: 'entry', id: e.id, name: e.name, kind: e.kind, ...deletionOf(names, e) })
 				),
 				...(wanted('note') ? trashedNotes(worldId) : []).map(
-					(n): TrashedItem => ({ sort: 'note', id: n.id, title: n.title, ...deletionOf(names, n) })
+					(n): TrashedItem => ({ sort: 'note', id: n.id, title: n.title, kind: n.kind, ...deletionOf(names, n) })
 				),
 				...(wanted('relation') ? trashedRelations(worldId) : []).map(
 					(r): TrashedItem => ({
@@ -2024,10 +2089,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const reader = gameMasterReader(account, worldId);
 			const found = reader && trashedNotes(worldId, eq(note.id, noteId))[0];
 			if (!reader || !found) return null;
-			const { id, title, createdAt, text, authorId, visibility } = found;
+			const { id, title, kind, createdAt, text, authorId, visibility } = found;
 			return {
 				id,
 				title,
+				kind,
 				createdAt,
 				...shownText(reader, worldId, text),
 				...shownVisibility(worldId, authorId, visibility),
@@ -2106,7 +2172,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		/**
 		 * Enregistre une Note (tout Membre peut modifier toute Note qu'il voit, façon wiki) :
 		 * crée une nouvelle Version complète, qui devient la Version courante. Le Conflit se
-		 * repère comme pour une Fiche (`saveEntry`), sur le titre, la Visibilité et le texte.
+		 * repère comme pour une Fiche (`saveEntry`), sur le titre, le Type, la Visibilité et le texte.
 		 */
 		saveNote(account: Account, worldId: string, noteId: string, input: NoteInput & SavedFrom): SaveNoteResult {
 			const saver = readerOf(account, worldId);
@@ -2135,6 +2201,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				latest: index === 0,
 				latestRevisionId: history.versions[0].revisionId,
 				title: revision.title,
+				kind: noteKindsOf(worldId).find((k) => k.id === revision.kindId)!,
 				...shownText(reader, worldId, filterText(revision.text, history.sees)),
 				...shownVisibility(worldId, history.found.authorId, revision.visibility)
 			};
@@ -2147,12 +2214,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!saver || !history) return { problem: 'not-found' };
 			const revision = history.versions.find((v) => v.revisionId === input.revisionId)?.revision;
 			if (!revision) return { problem: 'unknown-revision' };
-			const { title, visibility } = revision;
+			const { title, kindId, visibility } = revision;
 			return saveNoteOver(
 				saver,
 				worldId,
 				history.found,
-				{ ...input, title, visibility, text: filterText(revision.text, history.sees) },
+				{ ...input, title, kindId, visibility, text: filterText(revision.text, history.sees) },
 				restoringFrom(revision.text, history.sees)
 			);
 		},
@@ -2163,10 +2230,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			if (!reader) return null;
 			const found = visibleNote(reader, worldId, noteId);
 			if (!found) return null;
-			const { id, title, text, createdAt, revisionId, authorId, visibility } = found;
+			const { id, title, kind, text, createdAt, revisionId, authorId, visibility } = found;
 			return {
 				id,
 				title,
+				kind,
 				...shownText(reader, worldId, text),
 				createdAt,
 				revisionId,
@@ -2583,6 +2651,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 							type: 'note',
 							id: listed.id,
 							title: title ? highlighted(title) : plain(listed.title),
+							kind: listed.kind,
 							createdAt: listed.createdAt,
 							excerpt: excerpt ? paragraphExcerpt(excerpt) : openingExcerpt(listed)
 						};
@@ -2634,23 +2703,14 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				.sort((a, b) => byName.compare(a.name, b.name));
 		},
 
-		/** Ajoute un Type à la fin de la liste du Monde ; tout Membre le peut. */
+		/** Ajoute un Type de Fiche à la fin de la liste du Monde ; tout Membre le peut. */
 		addKind(account: Account, worldId: string, input: { name: string }): AddKindResult {
-			if (!activeMemberOf(account, worldId)) return { problem: 'not-found' };
-			const name = input.name.trim();
-			if (!name) return { problem: 'kind-name-required' };
-			const kinds = db
-				.select({ name: kind.name, position: kind.position })
-				.from(kind)
-				.where(eq(kind.worldId, worldId))
-				.all();
-			if (kinds.some((k) => caseFreeKey(k.name) === caseFreeKey(name))) {
-				return { problem: 'kind-name-taken' };
-			}
-			const kindId = randomId();
-			const position = Math.max(-1, ...kinds.map((k) => k.position)) + 1;
-			db.insert(kind).values({ id: kindId, worldId, name, position }).run();
-			return { kindId };
+			return addKindTo(kind, account, worldId, input);
+		},
+
+		/** Ajoute un Type de Note à la fin de la liste des Types de Note du Monde, comme `addKind`. */
+		addNoteKind(account: Account, worldId: string, input: { name: string }): AddKindResult {
+			return addKindTo(noteKind, account, worldId, input);
 		},
 
 		/** Crée un Monde, dont la personne devient Membre et MJ. */
@@ -2669,6 +2729,9 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					.run();
 				tx.insert(kind)
 					.values(startingKinds.map((name, position) => ({ id: randomId(), worldId, name, position })))
+					.run();
+				tx.insert(noteKind)
+					.values(startingNoteKinds.map((name, position) => ({ id: randomId(), worldId, name, position })))
 					.run();
 			});
 			return { id: worldId };
@@ -2689,7 +2752,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				.where(eq(kind.worldId, worldId))
 				.orderBy(asc(kind.position))
 				.all();
-			return { ...found, kinds, myMemberId: activeMemberOf(account, worldId)!.id };
+			return { ...found, kinds, noteKinds: noteKindsOf(worldId), myMemberId: activeMemberOf(account, worldId)!.id };
 		},
 
 		/** Le jeton de l'Invitation du Monde, pour son MJ seulement ; `null` pour tout autre. */

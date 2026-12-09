@@ -18,7 +18,7 @@ function text(...paragraphs: string[]) {
  */
 function worldWithMembers() {
 	const bed = createTestBed();
-	const { accounts, givenWorld, givenMember } = bed;
+	const { accounts, givenWorld, givenMember, noteKind } = bed;
 	const worldId = givenWorld(accounts.camille, 'Les Marches', 'Camille');
 	const lea = givenMember(worldId, accounts.lea, 'Léa');
 	const tom = givenMember(worldId, accounts.tom, 'Tom');
@@ -92,7 +92,7 @@ describe('retirer un Membre', () => {
 
 describe('ce que laisse un Membre retiré', () => {
 	it('ses Fiches restent, modifiables façon wiki ; son nom reste affiché « (retiré) »', () => {
-		const { gateway, accounts, worldId, lea, entry } = worldWithMembers();
+		const { gateway, accounts, worldId, lea, entry, noteKind } = worldWithMembers();
 		const entryId = entry('lea');
 		gateway.removeMember(accounts.camille, worldId, lea);
 
@@ -107,7 +107,7 @@ describe('ce que laisse un Membre retiré', () => {
 	});
 
 	it('ses Fiches « l’Auteur et le MJ » gardent cette Visibilité : le MJ seul les voit, et peut les élargir', () => {
-		const { gateway, accounts, worldId, lea, entry } = worldWithMembers();
+		const { gateway, accounts, worldId, lea, entry, noteKind } = worldWithMembers();
 		const entryId = entry('lea', { visibility: { level: 'author_and_gm', memberIds: [] } });
 		gateway.removeMember(accounts.camille, worldId, lea);
 
@@ -128,7 +128,7 @@ describe('ce que laisse un Membre retiré', () => {
 	});
 
 	it('cité dans des Membres choisis, il y reste affiché « (retiré) », sans effet', () => {
-		const { gateway, accounts, worldId, lea, entry } = worldWithMembers();
+		const { gateway, accounts, worldId, lea, entry, noteKind } = worldWithMembers();
 		const entryId = entry('tom', { visibility: { level: 'chosen_members', memberIds: [lea] } });
 		gateway.removeMember(accounts.camille, worldId, lea);
 
@@ -195,7 +195,7 @@ describe('les Membres retirés', () => {
 
 describe('restaurer une Version qui cite un Membre retiré', () => {
 	it('la restaure telle quelle, lui compris, toujours sans effet pour lui', () => {
-		const { gateway, accounts, worldId, lea, entry } = worldWithMembers();
+		const { gateway, accounts, worldId, lea, entry, noteKind } = worldWithMembers();
 		const entryId = entry('tom', { visibility: { level: 'chosen_members', memberIds: [lea] } });
 		const cited = gateway.openEntry(accounts.tom, worldId, entryId)!;
 		const input = { name: 'Bren', kindId: cited.kind.id, aliases: [], text: cited.text };
@@ -219,7 +219,7 @@ describe('restaurer une Version qui cite un Membre retiré', () => {
 
 describe('tests de fuite : le Membre retiré', () => {
 	it('ne reçoit plus rien de ce qu’il voyait, sur aucun chemin de lecture', async () => {
-		const { gateway, accounts, worldId, lea, entry } = worldWithMembers();
+		const { gateway, accounts, worldId, lea, entry, noteKind } = worldWithMembers();
 		const bren = entry('lea', { name: 'FUITE-FICHE', aliases: ['FUITE-ALIAS'] });
 		const alia = entry('tom', { name: 'Alia', visibility: { level: 'chosen_members', memberIds: [lea] } });
 		const png = new Uint8Array(
@@ -228,7 +228,7 @@ describe('tests de fuite : le Membre retiré', () => {
 		const illustrated = await gateway.setIllustration(accounts.lea, worldId, bren, png);
 		if ('problem' in illustrated) throw new Error(illustrated.problem);
 		const address = gateway.openEntry(accounts.lea, worldId, bren)!.illustration!;
-		const created = gateway.createNote(accounts.lea, worldId, { title: 'FUITE-NOTE', text: text('FUITE-TEXTE') });
+		const created = gateway.createNote(accounts.lea, worldId, { kindId: noteKind(worldId), title: 'FUITE-NOTE', text: text('FUITE-TEXTE') });
 		if ('problem' in created) throw new Error(created.problem);
 		const relation = gateway.createRelation(accounts.tom, worldId, {
 			fromEntryId: bren,

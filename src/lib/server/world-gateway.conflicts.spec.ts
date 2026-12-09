@@ -338,13 +338,13 @@ describe('un texte qui disparaît pendant qu’on écrit', () => {
 describe("le Conflit d'une Note", () => {
 	function givenNote() {
 		const bed = givenWorldWithMembers();
-		const { gateway, accounts, worldId } = bed;
-		const created = gateway.createNote(accounts.lea, worldId, { title: 'Séance 1', text: doc(p('On arrive au port.')) });
+		const { gateway, accounts, worldId, noteKind } = bed;
+		const created = gateway.createNote(accounts.lea, worldId, { kindId: noteKind(worldId), title: 'Séance 1', text: doc(p('On arrive au port.')) });
 		if ('problem' in created) throw new Error(created.problem);
 		const { noteId } = created;
 		function noteFrom(account: Account, changes: Partial<NoteInput> = {}) {
 			const opened = gateway.openNote(account, worldId, noteId)!;
-			return { title: opened.title, text: opened.text, baseRevisionId: opened.revisionId, ...changes };
+			return { title: opened.title, kindId: opened.kind.id, text: opened.text, baseRevisionId: opened.revisionId, ...changes };
 		}
 		return { ...bed, noteId, noteFrom };
 	}
@@ -358,6 +358,29 @@ describe("le Conflit d'une Note", () => {
 
 		expect(saved).toMatchObject({ conflict: { elements: ['title'], theirs: { title: 'Séance 1 : Port-Sel' } } });
 		expect(gateway.openNote(accounts.tom, worldId, noteId)!.title).toBe('Séance 1 : Port-Sel');
+	});
+
+	it('le Type changé par deux Membres est un Conflit ; rien ne change', () => {
+		const { gateway, accounts, worldId, noteId, noteFrom, noteKind } = givenNote();
+		const tomDraft = noteFrom(accounts.tom, { kindId: noteKind(worldId, 'Théorie') });
+		gateway.saveNote(accounts.lea, worldId, noteId, noteFrom(accounts.lea, { kindId: noteKind(worldId, 'Séance') }));
+
+		const saved = gateway.saveNote(accounts.tom, worldId, noteId, tomDraft);
+
+		expect(saved).toMatchObject({
+			conflict: { elements: ['kind'], changed: ['kind'], theirs: { kind: { id: noteKind(worldId, 'Séance'), name: 'Séance' } } }
+		});
+		expect(gateway.openNote(accounts.tom, worldId, noteId)!.kind.name).toBe('Séance');
+	});
+
+	it("le Type de l'un et le titre de l'autre sont gardés tous les deux", () => {
+		const { gateway, accounts, worldId, noteId, noteFrom, noteKind } = givenNote();
+		const tomDraft = noteFrom(accounts.tom, { title: 'Séance 1 : le port' });
+		gateway.saveNote(accounts.lea, worldId, noteId, noteFrom(accounts.lea, { kindId: noteKind(worldId, 'Séance') }));
+
+		expect(gateway.saveNote(accounts.tom, worldId, noteId, tomDraft)).toHaveProperty('revisionId');
+
+		expect(gateway.openNote(accounts.sam, worldId, noteId)).toMatchObject({ title: 'Séance 1 : le port', kind: { name: 'Séance' } });
 	});
 
 	it("le titre de l'un et le texte de l'autre sont gardés tous les deux", () => {

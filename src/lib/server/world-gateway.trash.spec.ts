@@ -36,7 +36,7 @@ function doc(...blocks: Block[]) {
 /** Un Monde dont Camille est la MJ, avec Léa, Tom et Sam. */
 function givenWorldWithMembers() {
 	const bed = createTestBed();
-	const { gateway, accounts, givenWorld, givenMember } = bed;
+	const { gateway, accounts, givenWorld, givenMember, noteKind } = bed;
 	const worldId = givenWorld(accounts.camille, 'Les Terres Brisées', 'Camille');
 	const members = {
 		lea: givenMember(worldId, accounts.lea, 'Léa'),
@@ -60,7 +60,7 @@ function givenWorldWithMembers() {
 
 	/** Écrit une Note qui doit être acceptée ; rend son identifiant. */
 	function givenNote(account: Account, title: string, text: unknown = doc(p(t('Compte rendu.')))) {
-		const created = gateway.createNote(account, worldId, { title, text });
+		const created = gateway.createNote(account, worldId, { kindId: noteKind(worldId), title, text });
 		if ('problem' in created) throw new Error(created.problem);
 		return created.noteId;
 	}
@@ -184,6 +184,7 @@ describe('supprimer une Note', () => {
 		const noteId = givenNote(accounts.lea, 'Secrète');
 		gateway.saveNote(accounts.lea, worldId, noteId, {
 			title: 'Secrète',
+			kindId: gateway.openNote(accounts.lea, worldId, noteId)!.kind.id,
 			text: doc(p(t('Compte rendu.'))),
 			visibility: { level: 'author_and_gm', memberIds: [] },
 			baseRevisionId: gateway.openNote(accounts.lea, worldId, noteId)!.revisionId
@@ -233,7 +234,7 @@ describe('« Supprimé · Annuler »', () => {
 
 describe('la Corbeille du MJ', () => {
 	it('liste les Fiches, Notes et Relations supprimées (sorte, Type, qui, quand), la plus récente d’abord, filtrable par sorte', () => {
-		const { gateway, accounts, worldId, members, kinds, givenEntry, givenNote, givenRelation } = givenWorldWithMembers();
+		const { gateway, accounts, worldId, members, kinds, givenEntry, givenNote, givenRelation, noteKind } = givenWorldWithMembers();
 		const bren = givenEntry(accounts.lea, 'Bren', { kindId: kinds.lieu.id });
 		const alia = givenEntry(accounts.lea, 'Alia');
 		const cael = givenEntry(accounts.lea, 'Cael');
@@ -261,6 +262,7 @@ describe('la Corbeille du MJ', () => {
 				sort: 'note',
 				id: noteId,
 				title: 'Séance 1',
+				kind: { id: noteKind(worldId), name: 'Autre' },
 				deletedBy: { id: members.lea, name: 'Léa' },
 				deletedAt: new Date('2026-12-01T11:00:00Z')
 			},
@@ -325,7 +327,7 @@ describe('restaurer depuis la Corbeille', () => {
 		const noteId = givenNote(accounts.lea, 'Séance 1');
 		gateway.deleteNote(accounts.tom, worldId, noteId);
 
-		expect(gateway.openTrashedNote(accounts.camille, worldId, noteId)?.title).toBe('Séance 1');
+		expect(gateway.openTrashedNote(accounts.camille, worldId, noteId)).toMatchObject({ title: 'Séance 1', kind: { name: 'Autre' } });
 		expect(gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'note', id: noteId })).toEqual({ ok: true });
 
 		expect(gateway.listNotes(accounts.sam, worldId)?.map((n) => n.id)).toEqual([noteId]);
@@ -364,7 +366,7 @@ describe('restaurer depuis la Corbeille', () => {
 		const noteId = givenNote(accounts.lea, 'Séance 1', doc(p(t('On croise '), mention(bren, 'Bren'), t('.'))));
 		gateway.deleteEntry(accounts.tom, worldId, bren);
 		const opened = gateway.openNote(accounts.sam, worldId, noteId)!;
-		gateway.saveNote(accounts.sam, worldId, noteId, { title: 'Séance 1 bis', text: opened.text, baseRevisionId: opened.revisionId });
+		gateway.saveNote(accounts.sam, worldId, noteId, { title: 'Séance 1 bis', kindId: opened.kind.id, text: opened.text, baseRevisionId: opened.revisionId });
 
 		gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'entry', id: bren });
 

@@ -61,6 +61,21 @@ export const kind = sqliteTable(
 	(t) => [index('kind_world_id_idx').on(t.worldId)]
 );
 
+/** Un Type de Note : la liste des Types de Note d'un Monde est à part de celle des Fiches (`kind`). */
+export const noteKind = sqliteTable(
+	'note_kind',
+	{
+		id: text('id').primaryKey(),
+		worldId: text('world_id')
+			.notNull()
+			.references(() => world.id),
+		name: text('name').notNull(),
+		position: integer('position').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('note_kind_world_id_idx').on(t.worldId)]
+);
+
 /**
  * Une Fiche : son identité dans le Monde. Son contenu est dans ses Versions ; la
  * Version courante est la dernière enregistrée.
@@ -169,6 +184,9 @@ export const noteRevision = sqliteTable(
 			.references(() => member.id),
 		nature: text('nature').$type<RevisionNature>().notNull(),
 		title: text('title').notNull(),
+		kindId: text('kind_id')
+			.notNull()
+			.references(() => noteKind.id),
 		/** La Visibilité, relative à l'Auteur de la Note. */
 		visibility: text('visibility').$type<VisibilityLevel>().notNull(),
 		/** Les Membres choisis (sans l'Auteur), pour la Visibilité `chosen_members`. */
