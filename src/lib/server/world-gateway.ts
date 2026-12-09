@@ -1435,14 +1435,19 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		return { kindId };
 	}
 
-	/** Les Types de Note du Monde, dans l'ordre de la liste. */
-	function noteKindsOf(worldId: string): Kind[] {
+	/** Les Types d'une liste du Monde, celle des Fiches (`kind`) ou celle des Notes (`noteKind`), dans l'ordre. */
+	function kindsOf(list: typeof kind | typeof noteKind, worldId: string): Kind[] {
 		return db
-			.select({ id: noteKind.id, name: noteKind.name })
-			.from(noteKind)
-			.where(eq(noteKind.worldId, worldId))
-			.orderBy(asc(noteKind.position))
+			.select({ id: list.id, name: list.name })
+			.from(list)
+			.where(eq(list.worldId, worldId))
+			.orderBy(asc(list.position))
 			.all();
+	}
+
+	/** Un Type d'une liste (`kind` ou `noteKind`) par son identifiant, qui existe. */
+	function kindOf(list: typeof kind | typeof noteKind, kindId: string): Kind {
+		return db.select({ id: list.id, name: list.name }).from(list).where(eq(list.id, kindId)).get()!;
 	}
 
 	/** Comme `entriesWhere`, pour les Notes. */
@@ -1468,7 +1473,6 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			.all()
 			.map(({ visibilityLevel, chosenMemberIds, ...n }) => ({
 				...n,
-				kindId: n.kind.id,
 				visibility: { level: visibilityLevel, memberIds: chosenMemberIds }
 			}));
 	}
@@ -1826,10 +1830,11 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const onCurrent = checkNoteInput(worldId, found.authorId, found.visibility, input, saver, found.text, restoring);
 		if ('problem' in onCurrent) return onCurrent;
 
+		const current = { ...found, kindId: found.kind.id };
 		const compared = compareElements(noteElements, {
 			opened: noteKeys(saver, opened),
 			over: noteKeys(saver, over),
-			current: noteKeys(saver, found),
+			current: noteKeys(saver, current),
 			mine: noteKeys(saver, mine)
 		});
 		if (compared.conflicts.length) {
@@ -1846,7 +1851,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const ours = (element: NoteElement) => compared.mine.has(element);
 		const saved = {
 			title: ours('title') ? mine.title : found.title,
-			kindId: ours('kind') ? mine.kindId : found.kindId,
+			kindId: ours('kind') ? mine.kindId : current.kindId,
 			text: ours('text') ? onCurrent.text : found.text,
 			visibility: ours('visibility') ? mine.visibility : found.visibility
 		};
@@ -2204,7 +2209,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				latest: index === 0,
 				latestRevisionId: history.versions[0].revisionId,
 				title: revision.title,
-				kind: noteKindsOf(worldId).find((k) => k.id === revision.kindId)!,
+				kind: kindOf(noteKind, revision.kindId),
 				...shownText(reader, worldId, filterText(revision.text, history.sees)),
 				...shownVisibility(worldId, history.found.authorId, revision.visibility)
 			};
@@ -2391,13 +2396,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const index = history ? history.versions.findIndex((v) => v.revisionId === revisionId) : -1;
 			if (!reader || !history || index < 0) return null;
 			const { revision, ...version } = history.versions[index];
-			const kindOf = db.select({ id: kind.id, name: kind.name }).from(kind).where(eq(kind.id, revision.kindId)).get()!;
 			return {
 				...version,
 				latest: index === 0,
 				latestRevisionId: history.versions[0].revisionId,
 				name: revision.name,
-				kind: kindOf,
+				kind: kindOf(kind, revision.kindId),
 				aliases: revision.aliases,
 				...shownText(reader, worldId, filterText(revision.text, history.sees)),
 				hasIllustration: revision.illustrationFile !== null,
@@ -2755,13 +2759,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		openWorld(account: Account, worldId: string): OpenedWorld | null {
 			const found = worldsOf(account, eq(world.id, worldId)).get();
 			if (!found) return null;
-			const kinds = db
-				.select({ id: kind.id, name: kind.name })
-				.from(kind)
-				.where(eq(kind.worldId, worldId))
-				.orderBy(asc(kind.position))
-				.all();
-			return { ...found, kinds, noteKinds: noteKindsOf(worldId), myMemberId: activeMemberOf(account, worldId)!.id };
+			return {
+				...found,
+				kinds: kindsOf(kind, worldId),
+				noteKinds: kindsOf(noteKind, worldId),
+				myMemberId: activeMemberOf(account, worldId)!.id
+			};
 		},
 
 		/** Le jeton de l'Invitation du Monde, pour son MJ seulement ; `null` pour tout autre. */
