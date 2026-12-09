@@ -875,6 +875,8 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/**
 	 * Les faits de la Frise que le lecteur voit, triés par le début de leur Datation, puis à
 	 * rang égal par leur place (l'ordre manuel), avec cette place, qui ne doit pas être rendue.
+	 * Un fait sans place (la porte n'en laisse pas, mais la base pourrait en avoir) vient en
+	 * dernier à son rang.
 	 */
 	function timelineFacts(reader: Reader, worldId: string) {
 		const facts = visibleEntries(reader, worldId).flatMap(({ dating, ...e }) =>
@@ -891,27 +893,30 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					)
 				)
 				.all()
-				.map(({ id, place }) => [id, place ?? 0])
+				.map(({ id, place }) => [id, place])
 		);
+		// Deux faits sans place : Infinity - Infinity vaut NaN, d'où le `|| 0` (ordre stable).
+		const order = (place: number | null) => place ?? Infinity;
 		return facts
-			.map((fact) => ({ fact, place: places.get(fact.id)! }))
-			.sort((a, b) => compareBounds(a.fact.dating.start, b.fact.dating.start) || a.place - b.place);
+			.map((fact) => ({ fact, place: places.get(fact.id) ?? null }))
+			.sort(
+				(a, b) => compareBounds(a.fact.dating.start, b.fact.dating.start) || order(a.place) - order(b.place) || 0
+			);
 	}
 
 	/**
 	 * Donne à la Fiche une place sur la Frise après toutes celles du Monde : elle reçoit un
 	 * rang, et s'y range après les faits qui l'occupent déjà.
 	 */
-	function placeLastOnTimeline(tx: Tx, worldId: string, entryId: string) {
+	function placeLastOnTimeline(tx: Tx, worldId: string, entryId: string): number {
 		const { last } = tx
 			.select({ last: sql<number | null>`max(${entry.timelinePlace})` })
 			.from(entry)
 			.where(eq(entry.worldId, worldId))
 			.get()!;
-		tx.update(entry)
-			.set({ timelinePlace: (last ?? 0) + 1 })
-			.where(eq(entry.id, entryId))
-			.run();
+		const place = (last ?? 0) + 1;
+		tx.update(entry).set({ timelinePlace: place }).where(eq(entry.id, entryId)).run();
+		return place;
 	}
 
 	/** La Fiche, si le lecteur la voit ; `undefined` si elle est invisible ou n'existe pas. */
@@ -2862,8 +2867,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 				const neighbour = at < 0 ? undefined : facts[direction === 'up' ? at - 1 : at + 1];
 				if (!moved || !neighbour || compareBounds(moved.fact.dating.start, neighbour.fact.dating.start) !== 0)
 					return { problem: 'refused' as const };
-				tx.update(entry).set({ timelinePlace: neighbour.place }).where(eq(entry.id, moved.fact.id)).run();
-				tx.update(entry).set({ timelinePlace: moved.place }).where(eq(entry.id, neighbour.fact.id)).run();
+				// Un fait sans place en reçoit une d'abord, dans l'ordre affiché, avant l'échange.
+				const [upper, lower] = direction === 'up' ? [neighbour, moved] : [moved, neighbour];
+				const upperPlace = upper.place ?? placeLastOnTimeline(tx, worldId, upper.fact.id);
+				const lowerPlace = lower.place ?? placeLastOnTimeline(tx, worldId, lower.fact.id);
+				tx.update(entry).set({ timelinePlace: lowerPlace }).where(eq(entry.id, upper.fact.id)).run();
+				tx.update(entry).set({ timelinePlace: upperPlace }).where(eq(entry.id, lower.fact.id)).run();
 				return { ok: true as const };
 			});
 		},

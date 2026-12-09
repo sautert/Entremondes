@@ -11,7 +11,8 @@ import type { Account, SavedFrom } from '../world-gateway.ts';
 /**
  * Une base SQLite en mémoire, migrée par les vraies migrations, avec un compte
  * pour chaque personne fictive (Léa, Tom, Sam, Camille) et la porte branchée dessus,
- * avec un dossier d'Illustrations neuf.
+ * avec un dossier d'Illustrations neuf. `db` ne sert qu'à poser un état que la porte ne
+ * produit pas (une base d'avant une migration, par exemple).
  */
 export function createTestBed() {
 	const db = openDatabase(':memory:');
@@ -55,7 +56,7 @@ export function createTestBed() {
 		return found.id;
 	}
 
-	return { gateway, accounts, givenWorld, givenMember, noteKind };
+	return { db, gateway, accounts, givenWorld, givenMember, noteKind };
 }
 
 /** Un dossier d'Illustrations neuf, dans le dossier temporaire du système. */

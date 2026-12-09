@@ -1,4 +1,6 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { entry } from './db/schema.ts';
 import type { Dating, DatingBound } from '../dating.ts';
 import { expectNoLeak } from './testing/leak.ts';
 import { asOpened, createTestBed } from './testing/test-bed.ts';
@@ -194,5 +196,21 @@ describe("l'ordre manuel au même rang", () => {
 		gateway.restoreFromTrash(accounts.camille, worldId, { sort: 'entry', id: jete });
 
 		expect(names(accounts.lea)).toEqual(['Deuxième', 'Premier', 'Venu d’ailleurs', 'Jeté']);
+	});
+
+	it('range en dernier à son rang un fait daté sans place, et sait le déplacer', () => {
+		const { db, gateway, accounts, worldId, givenEntry, names } = givenWorld();
+		const sansPlace = givenEntry('Sans place', { dating: instant(bound(312)) });
+		givenEntry('Premier', { dating: instant(bound(312)) });
+		givenEntry('Deuxième', { dating: instant(bound(312)) });
+		givenEntry('Plus tard', { dating: instant(bound(400)) });
+		// Un état que la porte ne produit pas : une Fiche datée restée sans place.
+		db.update(entry).set({ timelinePlace: null }).where(eq(entry.id, sansPlace)).run();
+
+		expect(names(accounts.lea)).toEqual(['Premier', 'Deuxième', 'Sans place', 'Plus tard']);
+		expect(gateway.moveOnTimeline(accounts.lea, worldId, sansPlace, 'up')).toEqual({ ok: true });
+		expect(names(accounts.lea)).toEqual(['Premier', 'Sans place', 'Deuxième', 'Plus tard']);
+		expect(gateway.moveOnTimeline(accounts.lea, worldId, sansPlace, 'up')).toEqual({ ok: true });
+		expect(names(accounts.lea)).toEqual(['Sans place', 'Premier', 'Deuxième', 'Plus tard']);
 	});
 });
