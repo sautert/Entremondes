@@ -1,6 +1,6 @@
 # La page Frise
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 Voir `../spec.md` (sections Ordre, La page Frise, Accès, Vocabulaire dans le code).
