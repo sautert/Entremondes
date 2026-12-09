@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { formatBound, formatDating, monthNames } from '#lib/dating.ts';
+	import { page } from '$app/state';
+	import { compareBounds, formatBound, formatDating, monthNames } from '#lib/dating.ts';
 	import { datingProblems } from '#lib/entry-problems.ts';
 	import { byCentury, centuryLabel, currentDateWithin, factAnchor, withCurrentDate } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
@@ -30,6 +31,11 @@
 		}
 	);
 
+	/** Deux faits voisins au même rang : l'ordre manuel peut les échanger. La Date en cours n'en sépare jamais. */
+	type Row = (typeof rows)[number];
+	const sameRank = (a: Row | undefined, b: Row | undefined) =>
+		!!a && !!b && 'dating' in a && 'dating' in b && compareBounds(a.dating.start, b.dating.start) === 0;
+
 	// Le filtre de période. Sans JavaScript, le formulaire GET suffit (un champ vide est ignoré) ;
 	// avec, un champ vide n'entre pas dans l'adresse.
 	const filtered = $derived(data.period.from !== null || data.period.to !== null);
@@ -46,6 +52,21 @@
 </script>
 
 <svelte:head><title>Frise · {data.world.name} · Entremondes</title></svelte:head>
+
+<!-- L'ordre manuel, sur ordinateur : seulement vers un voisin visible de même rang. -->
+{#snippet reorder(fact: { id: string; name: string }, up: boolean, down: boolean)}
+	{#if up || down}
+		<form method="POST" action="{base}/frise/deplacer{page.url.search}" class="reorder desktop-only">
+			<input type="hidden" name="entryId" value={fact.id} />
+			{#if up}
+				<button name="direction" value="monter" aria-label="Monter « {fact.name} »" title="Monter">↑</button>
+			{/if}
+			{#if down}
+				<button name="direction" value="descendre" aria-label="Descendre « {fact.name} »" title="Descendre">↓</button>
+			{/if}
+		</form>
+	{/if}
+{/snippet}
 
 <main>
 	<h1>Frise</h1>
@@ -116,7 +137,7 @@
 			<section aria-labelledby={century.anchor}>
 				<h2 id={century.anchor}>{centuryLabel(century, eras)}</h2>
 				<ol>
-					{#each rows as row ('currentDate' in row ? 'aujourd-hui' : row.id)}
+					{#each rows as row, i ('currentDate' in row ? 'aujourd-hui' : row.id)}
 						{#if 'currentDate' in row}
 							<li class="today">Aujourd’hui · {formatBound(row.currentDate, eras)}</li>
 						{:else}
@@ -124,6 +145,7 @@
 								<span class="date">{formatDating(row.dating, eras)}</span>
 								<a href="{base}/fiches/{row.id}">{row.name}</a>
 								<span class="kind">{row.kind.name}</span>
+								{@render reorder(row, sameRank(rows[i - 1], row), sameRank(row, rows[i + 1]))}
 							</li>
 						{/if}
 					{/each}
@@ -266,6 +288,26 @@
 	li a {
 		font-size: 1.1rem;
 		font-weight: 600;
+	}
+	.reorder {
+		display: inline-flex;
+		gap: 0.2rem;
+		margin-left: 0.4rem;
+		vertical-align: 0.15em;
+	}
+	.reorder button {
+		padding: 0 0.45rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-pill);
+		background: none;
+		color: var(--text-muted);
+		font-size: 0.8rem;
+		line-height: 1.4;
+		cursor: pointer;
+	}
+	.reorder button:hover {
+		border-color: var(--world);
+		color: var(--world);
 	}
 	.kind {
 		display: inline-block;

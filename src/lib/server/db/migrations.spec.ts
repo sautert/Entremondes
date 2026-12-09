@@ -157,3 +157,65 @@ describe('les réglages de la Frise sur une base existante', () => {
 		});
 	});
 });
+
+describe("l'ordre de la Frise sur une base existante", () => {
+	const dated = (year: number, approximate = false) =>
+		JSON.stringify({ form: 'instant', start: { year, month: null, day: null, approximate } });
+	const period = (start: number, end: number) =>
+		JSON.stringify({
+			form: 'period',
+			start: { year: start, month: null, day: null, approximate: false },
+			end: { year: end, month: null, day: null, approximate: false }
+		});
+
+	it('garde aux faits de même rang l’ordre où ils ont reçu ce rang, et les Fiches restent modifiables', () => {
+		const { client, upgrade } = databaseAt('0014_reglages-de-la-frise');
+		const revision = (id: string, entryId: string, nature: string, name: string, dating: string | null) => `
+			INSERT INTO entry_revision (id, entry_id, author_id, nature, name, kind_id, aliases, text, dating)
+				VALUES ('${id}', '${entryId}', 'membre-1', '${nature}', '${name}', 'type-1', '[]', '${emptyDoc}',
+					${dating === null ? 'NULL' : `'${dating}'`});`;
+		// Les Fiches sont créées dans l'ordre inverse de celui de la Frise, et leurs dernières
+		// Versions ne suivent pas non plus cet ordre.
+		client.exec(`
+			INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+				VALUES ('compte-camille', 'Camille', 'camille@test', 1, 0, 0);
+			INSERT INTO world (id, name, invite_token, created_by) VALUES ('monde-1', 'Les Terres Brisées', 'jeton-1', 'compte-camille');
+			INSERT INTO member (id, world_id, user_id, name, name_key, is_game_master)
+				VALUES ('membre-1', 'monde-1', 'compte-camille', 'Camille', 'camille', 1);
+			INSERT INTO kind (id, world_id, name, position) VALUES ('type-1', 'monde-1', 'Événement', 0);
+			INSERT INTO entry (id, world_id, author_id, current_revision_id) VALUES ('fiche-e', 'monde-1', 'membre-1', 'v0');
+			INSERT INTO entry (id, world_id, author_id, current_revision_id) VALUES ('fiche-d', 'monde-1', 'membre-1', 'v8');
+			INSERT INTO entry (id, world_id, author_id, current_revision_id) VALUES ('fiche-c', 'monde-1', 'membre-1', 'v6');
+			INSERT INTO entry (id, world_id, author_id, current_revision_id) VALUES ('fiche-b', 'monde-1', 'membre-1', 'v2');
+			INSERT INTO entry (id, world_id, author_id, current_revision_id) VALUES ('fiche-a', 'monde-1', 'membre-1', 'v4');
+			${revision('v0', 'fiche-e', 'save', 'Sans date', null)}
+			${revision('v1', 'fiche-a', 'save', 'A', dated(312))}
+			${revision('v2', 'fiche-b', 'save', 'B', dated(312, true))}
+			${revision('v3', 'fiche-c', 'save', 'C', dated(100))}
+			${revision('v4', 'fiche-a', 'save', 'A', period(312, 320))}
+			${revision('v5', 'fiche-d', 'save', 'D', dated(312))}
+			${revision('v6', 'fiche-c', 'save', 'C', dated(312))}
+			${revision('v7', 'fiche-d', 'deletion', 'D', dated(312))}
+			${revision('v8', 'fiche-d', 'recovery', 'D', dated(312))}
+		`);
+
+		const gateway = upgrade();
+
+		const camille = { id: 'compte-camille' };
+		const names = () => gateway.timeline(camille, 'monde-1')?.map((f) => f.name);
+		expect(names()).toEqual(['A', 'B', 'C', 'D']);
+		expect(gateway.moveOnTimeline(camille, 'monde-1', 'fiche-c', 'up')).toEqual({ ok: true });
+		expect(names()).toEqual(['A', 'C', 'B', 'D']);
+
+		const opened = gateway.openEntry(camille, 'monde-1', 'fiche-e')!;
+		gateway.saveEntry(camille, 'monde-1', 'fiche-e', {
+			name: 'E',
+			kindId: opened.kind.id,
+			aliases: [],
+			text: opened.text,
+			dating: JSON.parse(dated(312)),
+			baseRevisionId: opened.revisionId
+		});
+		expect(names()).toEqual(['A', 'C', 'B', 'D', 'E']);
+	});
+});

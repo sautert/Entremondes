@@ -1,6 +1,6 @@
 # Ordre manuel au même rang
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 
 Voir `../spec.md` (section Ordre).
