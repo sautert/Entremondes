@@ -43,6 +43,7 @@
 					<a href="{home}/fiches?type={encodeURIComponent(kind.id)}">{kind.name}</a>
 				{/each}
 				<a href="{home}/notes">Notes</a>
+				<a href="{home}/frise">Frise</a>
 			</nav>
 		</section>
 	</div>

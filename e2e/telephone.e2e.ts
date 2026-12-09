@@ -94,7 +94,15 @@ test('consulter sur téléphone : accueil de recherche, page de Fiche à onglets
 	await expect(page.getByRole('combobox', { name: 'Rechercher' })).toBeHidden();
 	await expect(page.getByRole('link', { name: 'Rechercher' })).toBeHidden();
 	const browse = page.getByRole('navigation', { name: 'Parcourir' });
-	await expect(browse.getByRole('link')).toHaveText(['Personnage', 'Lieu', 'Faction', 'Objet', 'Événement', 'Notes']);
+	await expect(browse.getByRole('link')).toHaveText([
+		'Personnage',
+		'Lieu',
+		'Faction',
+		'Objet',
+		'Événement',
+		'Notes',
+		'Frise'
+	]);
 
 	// Par Type, puis la page de Bren : Illustration en tête, nom, Type, Alias, puis les blocs.
 	await browse.getByRole('link', { name: 'Personnage' }).click();

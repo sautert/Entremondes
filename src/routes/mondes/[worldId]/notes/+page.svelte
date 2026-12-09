@@ -42,7 +42,7 @@
 	</div>
 
 	{#if data.notes.length}
-		<ol aria-label="Notes">
+		<ol class="notes-by-date" aria-label="Notes">
 			{#each data.notes as note (note.id)}
 				<li>
 					<time datetime={note.createdAt.toISOString()}>{formatDate(note.createdAt)}</time>
@@ -102,8 +102,8 @@
 		font-weight: 600;
 		text-decoration: none;
 	}
-	/* Les Notes en frise, la plus récente en haut. */
-	ol {
+	/* Les Notes par date, sur un fil, la plus récente en haut. */
+	.notes-by-date {
 		margin: 1.5rem 0 0;
 		padding: 0 0 0 1.25rem;
 		border-left: 2px solid var(--world-soft);

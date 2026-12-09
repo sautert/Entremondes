@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDate, formatDateTime } from '#lib/dates.ts';
 	import { formatDating } from '#lib/dating.ts';
+	import { factAnchor } from '#lib/timeline.ts';
 	import { changedLabel, natureLabel } from '#lib/history.ts';
 	import { visibilityLabel } from '#lib/visibility.ts';
 	import ConflictView from '#lib/components/ConflictView.svelte';
@@ -69,7 +70,11 @@
 			</a>
 			<h1>{data.entry.name}</h1>
 			{#if data.entry.dating}
-				<p class="dating">{formatDating(data.entry.dating)}</p>
+				<p class="dating">
+					<a href="/mondes/{data.world.id}/frise#{factAnchor(data.entry.id)}" title="Voir sur la Frise">
+						{formatDating(data.entry.dating)}
+					</a>
+				</p>
 			{/if}
 		</div>
 	</header>
@@ -167,7 +172,7 @@
 
 	<div id="panneau-notes" role="tabpanel" aria-labelledby="onglet-notes" hidden={tab !== 'notes'}>
 		{#if data.entry.mentionedIn.length}
-			<ol class="timeline" aria-label="Notes qui la mentionnent">
+			<ol class="notes-by-date" aria-label="Notes qui la mentionnent">
 				{#each data.entry.mentionedIn as note (note.id)}
 					<li>
 						<time datetime={note.createdAt.toISOString()}>{formatDate(note.createdAt)}</time>
@@ -339,6 +344,11 @@
 		font-family: var(--font-display);
 		font-size: 1.25rem;
 		color: var(--text-muted);
+	}
+	.dating a {
+		color: inherit;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
 	}
 	.illustrated .dating {
 		color: #fff;
@@ -603,18 +613,18 @@
 		color: var(--world);
 	}
 
-	/* Les Notes qui la mentionnent, en frise. */
-	.timeline {
+	/* Les Notes qui la mentionnent, par date, sur un fil. */
+	.notes-by-date {
 		margin: 0;
 		padding: 0 0 0 1.25rem;
 		border-left: 2px solid var(--world-soft);
 		list-style: none;
 	}
-	.timeline li {
+	.notes-by-date li {
 		position: relative;
 		padding: 0.4rem 0 0.9rem;
 	}
-	.timeline li::before {
+	.notes-by-date li::before {
 		content: '';
 		position: absolute;
 		left: -1.25rem;
@@ -626,12 +636,12 @@
 		background: var(--world);
 		box-shadow: 0 0 0 4px var(--bg);
 	}
-	.timeline time {
+	.notes-by-date time {
 		display: block;
 		font-size: 0.85rem;
 		color: var(--text-muted);
 	}
-	.timeline a {
+	.notes-by-date a {
 		font-size: 1.1rem;
 		font-weight: 600;
 	}

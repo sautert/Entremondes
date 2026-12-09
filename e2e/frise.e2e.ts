@@ -1,0 +1,74 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// La page Frise (spec Frise) : les Fiches datées, de la plus ancienne en haut, par siècle.
+
+const phone = { width: 390, height: 800 };
+
+async function signInAndCreateWorld(page: Page, who: string, world: string) {
+	await page.goto('/connexion');
+	await page.getByRole('button', { name: who }).click();
+	await page.getByLabel('Nom du Monde').fill(world);
+	await page.getByRole('button', { name: 'Créer le Monde' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: world })).toBeVisible();
+	return page.url();
+}
+
+/** Crée une Fiche « Événement », datée d'un instant (année, et mois facultatif). */
+async function createDatedEntry(page: Page, worldUrl: string, name: string, year: number, month?: string) {
+	await page.goto(`${worldUrl}/fiches/nouvelle`);
+	await page.getByLabel('Nom', { exact: true }).fill(name);
+	await page.getByLabel('Type', { exact: true }).selectOption('Événement');
+	await page.getByLabel('Place sur la Frise').selectOption('Un instant');
+	const date = page.getByRole('group', { name: 'Date' });
+	await date.getByLabel('Année').fill(String(year));
+	if (month) await date.getByLabel('Mois').selectOption(month);
+	await page.getByRole('button', { name: 'Créer la Fiche' }).click();
+	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+test('la Frise : vide, puis les faits dans l’ordre, par siècle, avec un aller-retour vers la Fiche', async ({
+	page
+}) => {
+	const worldUrl = await signInAndCreateWorld(page, 'Camille', 'Les Chroniques de Valmor');
+
+	// Une Frise vide explique comment dater une Fiche.
+	await page.getByRole('navigation', { name: 'Ce Monde' }).getByRole('link', { name: 'Frise' }).click();
+	await expect(page).toHaveURL(`${worldUrl}/frise`);
+	await expect(page.getByRole('heading', { level: 1, name: 'Frise' })).toBeVisible();
+	await expect(page.getByText('Aucun fait sur la Frise pour l’instant.')).toBeVisible();
+
+	await createDatedEntry(page, worldUrl, 'Le siège de Valmor', 312, 'mai');
+	await createDatedEntry(page, worldUrl, 'La Chute de Valmor', 250);
+	await createDatedEntry(page, worldUrl, 'La guerre des Cendres', 312);
+
+	await page.goto(`${worldUrl}/frise`);
+	// Chaque siècle est une région, titrée par son repère, avec la liste de ses faits.
+	const facts = page.getByRole('main').getByRole('region').getByRole('listitem');
+	await expect(facts).toHaveText([
+		/250\s*La Chute de Valmor\s*Événement/,
+		/312\s*La guerre des Cendres\s*Événement/,
+		/mai 312\s*Le siège de Valmor\s*Événement/
+	]);
+
+	// Les repères de siècle, et la liste des siècles présents qui y saute.
+	const centuries = page.getByRole('navigation', { name: 'Siècles' }).getByRole('link');
+	await expect(centuries).toHaveText(['200 – 299', '300 – 399']);
+	await centuries.last().click();
+	await expect(page).toHaveURL(`${worldUrl}/frise#siecle-300`);
+	await expect(page.getByRole('heading', { level: 2, name: '300 – 399' })).toBeInViewport();
+
+	// De la Frise à la Fiche, et de la Fiche à son fait sur la Frise.
+	await page.getByRole('link', { name: 'Le siège de Valmor' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Le siège de Valmor' })).toBeVisible();
+	const entryId = page.url().split('/').at(-1);
+	await page.getByRole('link', { name: 'mai 312' }).click();
+	await expect(page).toHaveURL(`${worldUrl}/frise#fait-${entryId}`);
+	await expect(page.locator(`#fait-${entryId}`)).toContainText('Le siège de Valmor');
+
+	// Sur téléphone, le raccourci « Frise » de l'accueil du Monde.
+	await page.setViewportSize(phone);
+	await page.goto(worldUrl);
+	await page.getByRole('navigation', { name: 'Parcourir' }).getByRole('link', { name: 'Frise' }).click();
+	await expect(page).toHaveURL(`${worldUrl}/frise`);
+	await expect(facts).toHaveCount(3);
+});

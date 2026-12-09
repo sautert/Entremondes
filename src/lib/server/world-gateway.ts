@@ -34,7 +34,7 @@ import {
 	type TextChange
 } from './text-model.ts';
 import { emptyText, type TextDocument } from '../text/document.ts';
-import { datingProblem, type Dating, type DatingBound, type DatingProblem } from '../dating.ts';
+import { compareBounds, datingProblem, type Dating, type DatingBound, type DatingProblem } from '../dating.ts';
 import type { Highlighted, SearchHit, SearchResults } from '../search.ts';
 import {
 	defaultVisibility,
@@ -536,6 +536,11 @@ export interface ListedEntry {
 	kind: Kind;
 }
 
+/** Un fait de la Frise : une Fiche datée, avec son nom, son Type et sa Datation. */
+export interface TimelineFact extends ListedEntry {
+	dating: Dating;
+}
+
 /** Les compteurs de la liste des Fiches, pour un lecteur. */
 export interface EntryCounts {
 	total: number;
@@ -842,6 +847,39 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/** Les Fiches du Monde que le lecteur voit (`also` restreint encore). */
 	function visibleEntries(reader: Reader, worldId: string, also?: SQL) {
 		return currentEntries(worldId, also).filter((e) => canSee(reader, e));
+	}
+
+	/**
+	 * Depuis quand chaque fait de la Frise occupe son rang : l'ordre d'écriture (rowid) de la
+	 * plus ancienne de ses dernières Versions dont le début de Datation est à ce même rang,
+	 * sans remonter avant un retour de la Corbeille (la Fiche y reçoit son rang à nouveau).
+	 * Sert à départager les faits de même rang ; rien n'en est rendu.
+	 */
+	function rankedSince(facts: { id: string; dating: Dating }[]) {
+		const since = new Map<string, number>();
+		if (!facts.length) return since;
+		const starts = new Map(facts.map((f) => [f.id, f.dating.start]));
+		const revisions = db
+			.select({
+				entryId: entryRevision.entryId,
+				nature: entryRevision.nature,
+				dating: entryRevision.dating,
+				order: sql<number>`rowid`
+			})
+			.from(entryRevision)
+			.where(inArray(entryRevision.entryId, [...starts.keys()]))
+			.orderBy(desc(sql`rowid`))
+			.all();
+		const settled = new Set<string>();
+		for (const { entryId, nature, dating, order } of revisions) {
+			if (settled.has(entryId)) continue;
+			if (!dating || compareBounds(dating.start, starts.get(entryId)!) !== 0) settled.add(entryId);
+			else {
+				since.set(entryId, order);
+				if (nature === 'recovery') settled.add(entryId);
+			}
+		}
+		return since;
 	}
 
 	/** La Fiche, si le lecteur la voit ; `undefined` si elle est invisible ou n'existe pas. */
@@ -2752,6 +2790,21 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			return visibleEntries(reader, worldId, filter.kindId ? eq(kind.id, filter.kindId) : undefined)
 				.map(listedEntry)
 				.sort((a, b) => byName.compare(a.name, b.name));
+		},
+
+		/**
+		 * La Frise : les Fiches datées que le lecteur voit, hors Corbeille, de la plus ancienne
+		 * à la plus récente, rangées par le début de leur Datation (`compareBounds`) ; à rang
+		 * égal, dans l'ordre où elles ont reçu ce rang. `null` pour qui n'est pas Membre.
+		 */
+		timeline(account: Account, worldId: string): TimelineFact[] | null {
+			const reader = readerOf(account, worldId);
+			if (!reader) return null;
+			const facts = visibleEntries(reader, worldId).flatMap(({ dating, ...e }) =>
+				dating ? [{ ...listedEntry(e), dating }] : []
+			);
+			const since = rankedSince(facts);
+			return facts.sort((a, b) => compareBounds(a.dating.start, b.dating.start) || since.get(a.id)! - since.get(b.id)!);
 		},
 
 		/**

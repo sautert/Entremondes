@@ -30,6 +30,7 @@
 	const sections = $derived([
 		['Fiches', 'fiches'],
 		['Notes', 'notes'],
+		['Frise', 'frise'],
 		['Membres', 'membres'],
 		...(data.world.isGameMaster ? [['Corbeille', 'corbeille']] : [])
 	]);
