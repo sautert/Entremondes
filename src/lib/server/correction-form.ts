@@ -30,9 +30,12 @@ export async function submitEntryCorrection(request: Request, account: Account, 
 	redirect(303, `/mondes/${worldId}/fiches/${entryId}`);
 }
 
-/** L'action « Corriger » d'une Note (téléphone) : son titre et son texte, comme `submitEntryCorrection`. */
+/**
+ * L'action « Corriger » d'une Note (téléphone) : son titre et son texte, comme
+ * `submitEntryCorrection` ; son Type est envoyé tel qu'ouvert.
+ */
 export async function submitNoteCorrection(request: Request, account: Account, worldId: string, noteId: string) {
-	const { name: _n, kindId: _k, aliases: _a, ...values } = await readCorrection(request, account, worldId);
+	const { name: _n, aliases: _a, ...values } = await readCorrection(request, account, worldId);
 	const result = gateway.saveNote(account, worldId, noteId, values);
 	if ('conflict' in result || 'problem' in result) return refusedSave(result, values);
 	redirect(303, `/mondes/${worldId}/notes/${noteId}`);

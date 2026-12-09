@@ -11,7 +11,7 @@
 <main>
 	<header>
 		<h1>{data.note.title}</h1>
-		<p><time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time></p>
+		<p>{data.note.kind.name} · <time datetime={data.note.createdAt.toISOString()}>{formatDate(data.note.createdAt)}</time></p>
 		<TrashedHeader
 			worldId={data.world.id}
 			meId={data.world.myMemberId}

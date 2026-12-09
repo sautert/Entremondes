@@ -88,6 +88,7 @@ test("l'enregistrement en cours d'un Membre retiré est refusé, et ses brouillo
 	await nav(lea, 'Notes');
 	await lea.getByRole('link', { name: 'Nouvelle Note' }).click();
 	await lea.getByLabel('Titre').fill('Séance 1');
+	await lea.getByLabel('Type', { exact: true }).selectOption('Séance');
 	await lea.getByRole('textbox', { name: 'Texte' }).click();
 	await lea.keyboard.type('Ce que Léa écrivait.');
 	const worldId = new URL(worldUrl).pathname.split('/')[2];

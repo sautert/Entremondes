@@ -62,6 +62,7 @@ async function givenWorldForTheSession(page: Page) {
 
 	await page.goto(`${worldUrl}/notes/nouvelle`);
 	await page.getByLabel('Titre').fill('Séance 3');
+	await page.getByLabel('Type', { exact: true }).selectOption('Séance');
 	await page.getByRole('textbox', { name: 'Texte' }).click();
 	await page.keyboard.type('On croise @forg');
 	await expect(page.getByRole('listbox', { name: 'Mentionner une Fiche' }).getByRole('option')).toHaveCount(1);

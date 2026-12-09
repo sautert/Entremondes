@@ -31,6 +31,7 @@
 			textAuthor={data.note.author}
 			textVisibility={editableVisibility(data.note.visibility)}
 			title={sent?.title ?? data.note.title}
+			noteKindId={sent?.kindId ?? data.note.kind.id}
 			{problem}
 			cancelHref="/mondes/{data.world.id}/notes/{data.note.id}"
 			savedFrom={{
@@ -48,6 +49,7 @@
 			{conflict}
 			fields={[
 				{ element: 'title', label: 'Titre', value: theirs.title },
+				{ element: 'kind', label: 'Type', value: theirs.kind.name },
 				{ element: 'visibility', label: 'Visibilité', value: visibilityLabel(theirs.visibility, theirs.author, meId) }
 			]}
 			textChanges={theirs.textChanges}

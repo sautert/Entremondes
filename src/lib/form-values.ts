@@ -54,6 +54,8 @@ export function readEntryForm(form: FormData) {
 export function readNoteForm(form: FormData) {
 	return {
 		title: field(form, 'title'),
+		kindId: field(form, 'kindId'),
+		newKind: field(form, 'newKind'),
 		text: parseText(field(form, 'text')),
 		...readVisibilityFields(form),
 		...readSavedFrom(form)
@@ -85,7 +87,7 @@ export const correctionLinePrefix = 'ligne:';
 /**
  * Ce qu'envoie le formulaire « Corriger » (téléphone) : le texte tel qu'ouvert, avec les
  * passages ajoutés (`text`), et chaque ligne corrigée en texte simple, par identifiant.
- * Pour une Note, son titre ; pour une Fiche, ses nom, Type et Alias tels qu'ouverts.
+ * Pour une Note, ses titre et Type (tel qu'ouvert) ; pour une Fiche, ses nom, Type et Alias tels qu'ouverts.
  * Jamais de Visibilité : elle ne change pas sur téléphone.
  */
 export function readCorrectionForm(form: FormData) {

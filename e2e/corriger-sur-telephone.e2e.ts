@@ -153,6 +153,7 @@ test('corriger une Note sur téléphone, avec le même Conflit que sur ordinateu
 	const { lea, tom, worldUrl } = await givenWorld(browser);
 	await lea.goto(`${worldUrl}/notes/nouvelle`);
 	await lea.getByLabel('Titre').fill('Séance 4');
+	await lea.getByLabel('Type', { exact: true }).selectOption('Séance');
 	await lea.getByRole('textbox', { name: 'Texte' }).click();
 	await lea.keyboard.type('On a vu Alia.');
 	await lea.getByRole('button', { name: 'Créer la Note' }).click();

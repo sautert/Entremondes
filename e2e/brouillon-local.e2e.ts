@@ -141,6 +141,7 @@ test('le brouillon d’une nouvelle Note est retrouvé après un rechargement', 
 	await tom.getByRole('navigation', { name: 'Ce Monde' }).getByRole('link', { name: 'Notes' }).click();
 	await tom.getByRole('link', { name: 'Nouvelle Note' }).click();
 	await tom.getByLabel('Titre').fill('Séance 3');
+	await tom.getByLabel('Type', { exact: true }).selectOption('Séance');
 	await tom.getByRole('textbox', { name: 'Texte' }).click();
 	await tom.keyboard.type('Le pont est tombé.');
 

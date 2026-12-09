@@ -11,6 +11,7 @@ async function writeNote(page: Page, worldUrl: string, title: string, body: stri
 	await page.getByRole('navigation', { name: 'Ce Monde' }).getByRole('link', { name: 'Notes' }).click();
 	await page.getByRole('link', { name: 'Nouvelle Note' }).click();
 	await page.getByLabel('Titre').fill(title);
+	await page.getByLabel('Type', { exact: true }).selectOption('Séance');
 	await page.getByRole('textbox', { name: 'Texte' }).click();
 	await page.keyboard.type(body);
 	await page.getByRole('radio', { name: visibility, exact: true }).check();
@@ -67,4 +68,54 @@ test('écrire une Note, la modifier, la retrouver dans la liste par date ; une N
 	await expect(page.getByRole('heading', { level: 1, name: 'Notes (1)' })).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Notes' }).getByRole('link')).toHaveText(['Séance 1 : le village']);
 	expect(await page.content()).not.toContain('Secret-7Q2X');
+});
+
+test("une Note a un Type : choisi à sa création, changé pour un nouveau Type, proposé par l'adresse", async ({ page }) => {
+	await signInAs(page, 'Camille');
+	await page.getByLabel('Nom du Monde').fill('Les Rives Pâles');
+	await page.getByRole('button', { name: 'Créer le Monde' }).click();
+	const worldUrl = page.url();
+
+	// Sans Type proposé, le champ est vide et doit être choisi.
+	await page.goto(`${worldUrl}/notes/nouvelle`);
+	const kind = page.getByLabel('Type', { exact: true });
+	await expect(kind).toHaveValue('');
+	await expect(kind.locator('option')).toHaveText([
+		'Choisir un Type',
+		'Séance',
+		'Théorie',
+		'Réflexion perso',
+		'Autre',
+		'Nouveau Type…'
+	]);
+	await page.getByLabel('Titre').fill('Qui est le Corbeau ?');
+	await page.getByRole('button', { name: 'Créer la Note' }).click();
+	await expect(page).toHaveURL(`${worldUrl}/notes/nouvelle`);
+
+	await kind.selectOption('Théorie');
+	await page.getByRole('textbox', { name: 'Texte' }).click();
+	await page.keyboard.type('Sans doute Bren.');
+	await page.getByRole('button', { name: 'Créer la Note' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Qui est le Corbeau ?' })).toBeVisible();
+	await expect(page.locator('main header')).toContainText('Théorie');
+	const noteUrl = page.url();
+
+	// Modifier : un nouveau Type de Note, ajouté depuis le formulaire.
+	await page.getByRole('link', { name: 'Modifier' }).click();
+	await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText('Théorie');
+	await page.getByLabel('Type', { exact: true }).selectOption('Nouveau Type…');
+	await page.getByLabel('Nom du nouveau Type').fill('Rêve');
+	await page.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(page).toHaveURL(noteUrl);
+	await expect(page.locator('main header')).toContainText('Rêve');
+
+	// L'adresse propose un Type (celui du filtre de la page Notes).
+	await page.getByRole('link', { name: 'Modifier' }).click();
+	const reve = await page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Rêve' }).getAttribute('value');
+	await page.goto(`${worldUrl}/notes/nouvelle?type=${reve}`);
+	await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText('Rêve');
+
+	// Les Types de Fiche ne connaissent pas les Types de Note.
+	await page.goto(`${worldUrl}/fiches/nouvelle`);
+	await expect(page.getByLabel('Type', { exact: true }).locator('option', { hasText: 'Rêve' })).toHaveCount(0);
 });

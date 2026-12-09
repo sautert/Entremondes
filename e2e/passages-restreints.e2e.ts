@@ -98,6 +98,7 @@ test("restreindre au clavier : `/léa` ouvre un passage pour Léa et le MJ, Entr
 	// Tom écrit en pleine partie, sans lâcher le clavier.
 	await page.goto(`${worldUrl}/notes/nouvelle`);
 	await page.getByLabel('Titre').fill('Séance 4');
+	await page.getByLabel('Type', { exact: true }).selectOption('Séance');
 	await page.getByRole('radio', { name: 'tout le Monde', exact: true }).check();
 	const editor = page.getByRole('textbox', { name: 'Texte' });
 	await editor.click();

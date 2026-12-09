@@ -54,7 +54,7 @@
 								{/if}
 							{/if}
 						</td>
-						<td>{item.sort === 'entry' ? item.kind.name : ''}</td>
+						<td>{item.sort === 'relation' ? '' : item.kind.name}</td>
 						<td>{item.deletedBy.name}</td>
 						<td><time datetime={item.deletedAt.toISOString()}>{formatDateTime(item.deletedAt)}</time></td>
 						<td>

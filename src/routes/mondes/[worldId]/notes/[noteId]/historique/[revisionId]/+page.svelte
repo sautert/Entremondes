@@ -26,6 +26,7 @@
 
 	<header>
 		<h1>{revision.title}</h1>
+		<p>{revision.kind.name}</p>
 		<p class="visibility">Visible par&nbsp;: {visibilityLabel(revision.visibility, revision.author, meId)}</p>
 	</header>
 
@@ -49,6 +50,7 @@
 						conflict={form.conflict}
 						fields={[
 							{ element: 'title', label: 'Titre', value: theirs.title },
+							{ element: 'kind', label: 'Type', value: theirs.kind.name },
 							{ element: 'visibility', label: 'Visibilité', value: visibilityLabel(theirs.visibility, theirs.author, meId) }
 						]}
 						textChanges={theirs.textChanges}

@@ -29,6 +29,7 @@ test('mentionner une Fiche par son Alias : `@forg` insère « Bren », un lien, 
 	await page.getByRole('navigation', { name: 'Ce Monde' }).getByRole('link', { name: 'Notes' }).click();
 	await page.getByRole('link', { name: 'Nouvelle Note' }).click();
 	await page.getByLabel('Titre').fill('Séance 3');
+	await page.getByLabel('Type', { exact: true }).selectOption('Séance');
 	await page.getByRole('textbox', { name: 'Texte' }).click();
 	await page.keyboard.type('On croise @forg');
 

@@ -17,7 +17,12 @@
 		const sent = sentOr(restored);
 		return sent
 			? { ...sent, text: sent.text ?? data.note.text }
-			: { title: data.note.title, text: data.note.text, visibility: editableVisibility(data.note.visibility) };
+			: {
+					title: data.note.title,
+					kindId: data.note.kind.id,
+					text: data.note.text,
+					visibility: editableVisibility(data.note.visibility)
+				};
 	}
 	// La Version de départ reste celle ouverte (ou celle du brouillon) ; après un Conflit, la Version courante vue s'y ajoute.
 	function savedFromWith(restored: FormData | null) {
@@ -40,6 +45,7 @@
 				{#snippet children(restored)}
 					{#key form}
 						<NoteForm
+							kinds={data.world.noteKinds}
 							members={knownMembers(data.members, data.note)}
 							author={data.note.author}
 							initial={initialFrom(restored)}
@@ -61,6 +67,7 @@
 				{conflict}
 				fields={[
 					{ element: 'title', label: 'Titre', value: theirs.title },
+					{ element: 'kind', label: 'Type', value: theirs.kind.name },
 					{
 						element: 'visibility',
 						label: 'Visibilité',

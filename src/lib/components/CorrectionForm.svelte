@@ -38,6 +38,8 @@
 		textVisibility: Visibility;
 		/** Le titre d'une Note ; absent pour une Fiche. */
 		title?: string;
+		/** Le Type d'une Note, tel qu'ouvert : renvoyé sans changement. */
+		noteKindId?: string;
 		/** Les nom, Type et Alias d'une Fiche, tels qu'ouverts : renvoyés sans changement. */
 		unchanged?: { name: string; kindId: string; aliases: string[] };
 		problem?: string;
@@ -55,6 +57,7 @@
 		textAuthor,
 		textVisibility,
 		title,
+		noteKindId,
 		unchanged,
 		problem,
 		cancelHref,
@@ -142,6 +145,7 @@
 			Titre
 			<input name="title" required value={title} />
 		</label>
+		<input type="hidden" name="kindId" value={noteKindId} />
 	{/if}
 	{#if unchanged}
 		<input type="hidden" name="name" value={unchanged.name} />

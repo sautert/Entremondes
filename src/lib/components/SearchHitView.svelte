@@ -21,7 +21,7 @@
 {:else}
 	{@const date = new Date(hit.createdAt)}
 	<span class="title"><Highlight parts={hit.title} /></span>
-	<small>Note · <time datetime={date.toISOString()}>{formatDate(date)}</time></small>
+	<small>Note · {hit.kind.name} · <time datetime={date.toISOString()}>{formatDate(date)}</time></small>
 	{#if hit.excerpt}
 		<span class="found"><Highlight parts={hit.excerpt} /></span>
 	{/if}

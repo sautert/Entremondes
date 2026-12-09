@@ -15,7 +15,7 @@
 		const sent = form?.values ?? (restored && shownValues(readNoteForm(restored)));
 		return sent
 			? { ...sent, text: sent.text ?? data.text }
-			: { title: '', text: data.text, visibility: defaultVisibility };
+			: { title: '', kindId: data.kindId, text: data.text, visibility: defaultVisibility };
 	}
 	const me = $derived(data.members.find((m) => m.isMe)!);
 </script>
@@ -27,6 +27,7 @@
 	<LocalDraftGate {draftKey} sent={!!form}>
 		{#snippet children(restored)}
 			<NoteForm
+				kinds={data.world.noteKinds}
 				members={knownMembers(data.members)}
 				author={me}
 				initial={initialFrom(restored)}
