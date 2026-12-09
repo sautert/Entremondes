@@ -56,7 +56,7 @@
 		justify-content: center;
 		min-height: 3rem;
 		padding: 0.25rem 0;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--border);
 		color: inherit;
 		text-decoration: none;
 	}
@@ -65,6 +65,6 @@
 	}
 	small,
 	.empty {
-		color: #666;
+		color: var(--text-muted);
 	}
 </style>

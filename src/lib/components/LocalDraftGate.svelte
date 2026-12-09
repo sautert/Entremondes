@@ -58,9 +58,9 @@
 <style>
 	.found {
 		padding: 1rem;
-		border: 1px solid #c9a227;
+		border: 1px solid var(--warning-line);
 		border-radius: 4px;
-		background: #fffbea;
+		background: var(--warning-soft);
 	}
 	h2 {
 		margin-top: 0;

@@ -26,6 +26,15 @@ export const actions: Actions = {
 		}
 	},
 
+	color: async ({ request, locals, params }) => {
+		const color = String((await request.formData()).get('color') ?? '');
+		const result = gateway.chooseWorldColor(requireAccount(locals), params.worldId, color);
+		if ('problem' in result) {
+			if (result.problem === 'not-found') error(404, 'Introuvable');
+			return fail(400, { colorProblem: result.problem });
+		}
+	},
+
 	remove: async ({ request, locals, params }) => {
 		// Le MJ n'a pas de bouton pour se retirer lui-même : seul un envoi forgé arrive à ce refus.
 		const result = gateway.removeMember(requireAccount(locals), params.worldId, await memberIdOf(request));

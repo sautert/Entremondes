@@ -6,6 +6,7 @@
 	import PhoneSearch from '#lib/components/PhoneSearch.svelte';
 	import DeletedNotice from '#lib/components/DeletedNotice.svelte';
 	import { openPhoneSearch } from '#lib/phone.ts';
+	import { worldColorStyle } from '#lib/world-colors.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -25,6 +26,12 @@
 		else depth += 1;
 	});
 
+	/** Marque le lien de la partie du Monde où l'on se trouve. */
+	function current(section: string) {
+		const path = page.url.pathname;
+		return path === `${home}/${section}` || path.startsWith(`${home}/${section}/`) ? ('page' as const) : undefined;
+	}
+
 	function back(event: MouseEvent) {
 		if (depth === 0) return;
 		event.preventDefault();
@@ -32,6 +39,8 @@
 	}
 </script>
 
+<!-- La Couleur que la personne a choisie pour ce Monde teinte tout ce qu'il contient. -->
+<div class="world" style={worldColorStyle(data.world.color)}>
 <header>
 	{#if !onHome}
 		<a class="back" href={home} onclick={back} aria-label="Retour">
@@ -39,11 +48,15 @@
 		</a>
 	{/if}
 	<details class="worlds">
-		<summary aria-label="Changer de Monde">{data.world.name}</summary>
+		<summary aria-label="Changer de Monde"><span class="dot" aria-hidden="true"></span>{data.world.name}</summary>
 		<nav aria-label="Mes Mondes">
 			<ul>
 				{#each otherWorlds as world (world.id)}
-					<li><a href="/mondes/{world.id}">{world.name}</a></li>
+					<li>
+						<a href="/mondes/{world.id}" style={worldColorStyle(world.color)}>
+							<span class="dot" aria-hidden="true"></span>{world.name}
+						</a>
+					</li>
 				{/each}
 				<li><a href="/">Tous mes Mondes</a></li>
 			</ul>
@@ -55,11 +68,11 @@
 		</a>
 	{/if}
 	<nav class="desktop" aria-label="Ce Monde">
-		<a href={home}>Accueil</a>
-		<a href="{home}/fiches">Fiches</a>
-		<a href="{home}/notes">Notes</a>
-		<a href="{home}/membres">Membres</a>
-		{#if data.world.isGameMaster}<a href="{home}/corbeille">Corbeille</a>{/if}
+		<a href={home} aria-current={onHome ? 'page' : undefined}>Accueil</a>
+		<a href="{home}/fiches" aria-current={current('fiches')}>Fiches</a>
+		<a href="{home}/notes" aria-current={current('notes')}>Notes</a>
+		<a href="{home}/membres" aria-current={current('membres')}>Membres</a>
+		{#if data.world.isGameMaster}<a href="{home}/corbeille" aria-current={current('corbeille')}>Corbeille</a>{/if}
 	</nav>
 	<div class="desktop search"><SearchBox worldId={data.world.id} /></div>
 	{#if data.account}<div class="desktop account"><AccountBar account={data.account} /></div>{/if}
@@ -75,18 +88,48 @@
 {#if page.state.phoneSearch}<PhoneSearch world={data.world} />{/if}
 
 <DeletedNotice worldId={data.world.id} />
+</div>
 
 <style>
+	.world {
+		display: contents;
+	}
 	header {
 		display: flex;
 		gap: 1.5rem;
-		align-items: start;
+		align-items: center;
 		padding: 0.5rem 1rem;
-		border-bottom: 1px solid #ddd;
+		background: var(--surface);
+		border-top: 4px solid var(--world);
+		border-bottom: 1px solid var(--border);
 	}
 	summary {
 		cursor: pointer;
 		font-weight: bold;
+		color: var(--world);
+	}
+	.dot {
+		display: inline-block;
+		width: 0.7em;
+		height: 0.7em;
+		margin-right: 0.45em;
+		border-radius: 50%;
+		background: var(--world);
+		vertical-align: 0.02em;
+	}
+	header > nav a {
+		color: var(--text);
+		text-decoration: none;
+		padding-bottom: 0.1rem;
+		border-bottom: 2px solid transparent;
+	}
+	header > nav a:hover {
+		border-bottom-color: var(--world);
+	}
+	header > nav a[aria-current='page'] {
+		color: var(--world);
+		font-weight: 600;
+		border-bottom-color: var(--world);
 	}
 	header > nav {
 		display: flex;
@@ -94,7 +137,12 @@
 	}
 	nav ul {
 		margin: 0.5rem 0 0;
-		padding-left: 1rem;
+		padding-left: 0;
+		list-style: none;
+	}
+	nav ul a {
+		display: inline-block;
+		padding: 0.15rem 0;
 	}
 	.search {
 		display: contents;
@@ -125,7 +173,7 @@
 			align-items: center;
 			min-height: 3.25rem;
 			padding: 0.25rem 0.5rem;
-			background: white;
+			background: var(--surface);
 		}
 		.desktop {
 			display: none;
@@ -153,13 +201,17 @@
 			right: 0;
 			z-index: 6;
 			padding: 0 1rem 0.5rem;
-			background: white;
-			border-bottom: 1px solid #ddd;
+			background: var(--surface);
+			border-bottom: 1px solid var(--border);
 			box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.3);
 		}
 		.worlds nav a {
 			display: block;
 			padding: 0.6rem 0;
+		}
+		/* Le bouton rond ne cache jamais le bas de la page. */
+		.world :global(main) {
+			padding-bottom: 6rem;
 		}
 		.fab {
 			display: grid;
@@ -171,7 +223,7 @@
 			width: 3.75rem;
 			height: 3.75rem;
 			border-radius: 50%;
-			background: #4a2a5e;
+			background: var(--world);
 			color: white;
 			box-shadow: 0 8px 20px -6px rgb(0 0 0 / 0.45);
 		}

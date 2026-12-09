@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AccountBar from '#lib/components/AccountBar.svelte';
 	import { memberNameProblems } from '#lib/member-name-problems.ts';
+	import { worldColorStyle } from '#lib/world-colors.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -18,9 +19,9 @@
 	<h1>Mes Mondes</h1>
 
 	{#if data.worlds.length > 0}
-		<ul>
+		<ul class="worlds">
 			{#each data.worlds as world (world.id)}
-				<li>
+				<li style={worldColorStyle(world.color)}>
 					<a href="/mondes/{world.id}">{world.name}</a>
 					{#if world.isGameMaster}<span class="role">MJ</span>{/if}
 				</li>
@@ -65,12 +66,50 @@
 		display: grid;
 		gap: 0.25rem;
 	}
+	.worlds {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		gap: 0.6rem;
+	}
+	.worlds li {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.8rem 1rem;
+		background: var(--world-soft);
+		border-left: 6px solid var(--world);
+		border-radius: var(--radius);
+	}
+	.worlds a {
+		color: var(--world);
+		font-size: 1.15rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	/* Toute la carte mène au Monde. */
+	.worlds a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.worlds li:hover a {
+		text-decoration: underline;
+	}
 	.role {
-		font-size: 0.8em;
-		margin-left: 0.5em;
-		opacity: 0.7;
+		margin-left: auto;
+		padding: 0 0.5em;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--world);
+		border: 1px solid var(--world);
+		border-radius: 99px;
+	}
+	section {
+		margin-top: 2.5rem;
 	}
 	.problem {
-		color: #b00020;
+		color: var(--danger);
 	}
 </style>

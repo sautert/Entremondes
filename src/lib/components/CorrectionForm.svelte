@@ -259,7 +259,7 @@
 		align-items: start;
 	}
 	.block.chosen {
-		outline: 2px solid #8a5cc2;
+		outline: 2px solid var(--restricted-line);
 		outline-offset: 2px;
 	}
 	.content {
@@ -295,13 +295,13 @@
 		display: grid;
 		gap: 0.5rem;
 		padding: 0.25rem 0.75rem 0.75rem;
-		border-left: 3px solid #8a5cc2;
-		background: #f6f1fb;
+		border-left: 3px solid var(--restricted-line);
+		background: var(--restricted-soft);
 	}
 	.passage-label {
 		margin: 0.25rem 0;
 		font-size: 0.85em;
-		color: #5b3a85;
+		color: var(--restricted);
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
@@ -311,9 +311,9 @@
 		display: grid;
 		gap: 0.5rem;
 		padding: 0.75rem;
-		border: 1px solid #c9b6e4;
+		border: 1px solid var(--restricted-line);
 		border-radius: 6px;
-		background: #fbf8fe;
+		background: var(--restricted-soft);
 	}
 	.question {
 		margin: 0;
@@ -337,7 +337,7 @@
 		gap: 0.25rem;
 	}
 	.problem {
-		color: #b00020;
+		color: var(--danger);
 	}
 	.visually-hidden {
 		position: absolute;

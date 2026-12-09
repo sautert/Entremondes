@@ -34,7 +34,7 @@
 <style>
 	.trashed {
 		padding: 0.5rem 0.75rem;
-		border-left: 3px solid #a15c00;
-		background: #fff7ec;
+		border-left: 3px solid var(--warning-line);
+		background: var(--warning-soft);
 	}
 </style>

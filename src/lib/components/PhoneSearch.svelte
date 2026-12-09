@@ -36,7 +36,7 @@
 		z-index: 20;
 		overflow-y: auto;
 		padding: 0.5rem 1rem 2rem;
-		background: white;
+		background: var(--surface);
 	}
 	.bar {
 		display: flex;
@@ -65,6 +65,6 @@
 	h2 {
 		margin: 1.25rem 0 0.25rem;
 		font-size: 0.85rem;
-		color: #666;
+		color: var(--text-muted);
 	}
 </style>

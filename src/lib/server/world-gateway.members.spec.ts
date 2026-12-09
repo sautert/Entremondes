@@ -274,3 +274,47 @@ describe('tests de fuite : le Membre retiré', () => {
 		expect(gateway.openEntry(accounts.tom, worldId, alia)?.relations).toHaveLength(1);
 	});
 });
+
+describe('la Couleur du Monde', () => {
+	it('est celle par défaut tant que le Membre n’en a pas choisi', () => {
+		const { gateway, accounts, worldId } = worldWithMembers();
+
+		expect(gateway.openWorld(accounts.lea, worldId)?.color).toBe('violet');
+	});
+
+	it('chaque Membre choisit la sienne, sans changer celle des autres', () => {
+		const { gateway, accounts, worldId } = worldWithMembers();
+
+		expect(gateway.chooseWorldColor(accounts.lea, worldId, 'sarcelle')).toEqual({ ok: true });
+
+		expect(gateway.openWorld(accounts.lea, worldId)?.color).toBe('sarcelle');
+		expect(gateway.openWorld(accounts.tom, worldId)?.color).toBe('violet');
+		expect(gateway.openWorld(accounts.camille, worldId)?.color).toBe('violet');
+	});
+
+	it('suit le Monde dans la liste des Mondes de la personne', () => {
+		const { gateway, accounts, worldId, givenWorld } = worldWithMembers();
+		const otherWorldId = givenWorld(accounts.lea, 'Autre Monde', 'Léa');
+		gateway.chooseWorldColor(accounts.lea, otherWorldId, 'ambre');
+
+		expect(gateway.listMyWorlds(accounts.lea).map(({ id, color }) => ({ id, color }))).toEqual([
+			{ id: otherWorldId, color: 'ambre' },
+			{ id: worldId, color: 'violet' }
+		]);
+	});
+
+	it('se choisit seulement dans la palette', () => {
+		const { gateway, accounts, worldId } = worldWithMembers();
+
+		expect(gateway.chooseWorldColor(accounts.lea, worldId, '#00ff00')).toEqual({ problem: 'unknown-color' });
+		expect(gateway.openWorld(accounts.lea, worldId)?.color).toBe('violet');
+	});
+
+	it('un Membre retiré, ou une personne hors du Monde, ne peut pas la choisir', () => {
+		const { gateway, accounts, worldId, lea } = worldWithMembers();
+		gateway.removeMember(accounts.camille, worldId, lea);
+
+		expect(gateway.chooseWorldColor(accounts.lea, worldId, 'vert')).toEqual({ problem: 'not-found' });
+		expect(gateway.chooseWorldColor(accounts.sam, worldId, 'vert')).toEqual({ problem: 'not-found' });
+	});
+});

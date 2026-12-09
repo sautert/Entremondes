@@ -204,7 +204,7 @@
 	.relation-history {
 		margin: 0.5rem 0 1rem 1rem;
 		padding: 0.5rem 1rem;
-		border-left: 3px solid #ccc;
+		border-left: 3px solid var(--border-strong);
 	}
 	.relation-history ol {
 		padding-left: 1rem;
@@ -225,7 +225,7 @@
 		font-size: 0.8em;
 		padding: 0 0.3rem;
 		border-radius: 3px;
-		background: #eef2ff;
+		background: var(--world-soft);
 	}
 	main {
 		max-width: 48rem;
@@ -298,7 +298,7 @@
 		}
 		.block {
 			margin: 0;
-			border-top: 1px solid #e6e2ea;
+			border-top: 1px solid var(--border);
 		}
 		.text > summary {
 			display: block;
@@ -319,22 +319,22 @@
 	article :global(.restricted-passage) {
 		margin: 0.75rem 0;
 		padding: 0.25rem 0.75rem;
-		border-left: 3px solid #8a5cc2;
-		background: #f6f1fb;
+		border-left: 3px solid var(--restricted-line);
+		background: var(--restricted-soft);
 	}
 	article :global(.passage-label) {
 		margin: 0.25rem 0;
 		font-size: 0.85em;
-		color: #5b3a85;
+		color: var(--restricted);
 	}
 	article :global(.mention) {
 		padding: 0 0.15em;
 		border-radius: 3px;
-		background: #eef2ff;
+		background: var(--mention-soft);
 	}
 	.restricted {
 		font-size: 0.85em;
-		color: #5b3a85;
+		color: var(--restricted);
 	}
 	article :global(.mention.unlinked) {
 		background: none;

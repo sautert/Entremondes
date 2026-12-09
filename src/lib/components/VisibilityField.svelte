@@ -88,7 +88,7 @@
 
 <style>
 	fieldset {
-		border: 1px solid #ddd;
+		border: 1px solid var(--border);
 		border-radius: 4px;
 		display: grid;
 		gap: 0.25rem;
@@ -101,11 +101,11 @@
 	.warning {
 		margin-top: 0.5rem;
 		padding: 0.5rem;
-		border: 1px solid #b00020;
+		border: 1px solid var(--danger);
 		border-radius: 4px;
 	}
 	.warning p {
 		margin: 0 0 0.25rem;
-		color: #b00020;
+		color: var(--danger);
 	}
 </style>

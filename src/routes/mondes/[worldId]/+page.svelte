@@ -140,15 +140,15 @@
 			gap: 0.5rem;
 			height: 3.5rem;
 			padding: 0 0.75rem;
-			border: 2px solid #888;
+			border: 2px solid var(--border-strong);
 			border-radius: 1rem;
-			color: #666;
+			color: var(--text-muted);
 			text-decoration: none;
 		}
 		.phone section h2 {
 			margin: 1.5rem 0 0.25rem;
 			font-size: 0.85rem;
-			color: #666;
+			color: var(--text-muted);
 		}
 		.shortcuts {
 			display: flex;
@@ -160,9 +160,9 @@
 			align-items: center;
 			min-height: 2.5rem;
 			padding: 0 0.9rem;
-			border: 1px solid #ddd;
+			border: 1px solid var(--border);
 			border-radius: 99px;
-			background: #f5f1f8;
+			background: var(--world-soft);
 			color: inherit;
 			text-decoration: none;
 		}

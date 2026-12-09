@@ -573,18 +573,18 @@
 <style>
 	.text-editor {
 		position: relative;
-		border: 1px solid #bbb;
+		border: 1px solid var(--border-strong);
 		border-radius: 4px;
 	}
 	[role='toolbar'] {
 		display: flex;
 		gap: 0.25rem;
 		padding: 0.25rem;
-		border-bottom: 1px solid #ddd;
+		border-bottom: 1px solid var(--border);
 	}
 	[aria-pressed='true'] {
 		font-weight: bold;
-		background: #ddd;
+		background: var(--border);
 	}
 	.content :global(.tiptap) {
 		min-height: 12rem;
@@ -594,26 +594,26 @@
 	.content :global(.restricted-passage) {
 		margin: 0.5rem 0;
 		padding: 0.25rem 0.5rem;
-		border-left: 3px solid #8a5cc2;
-		background: #f6f1fb;
+		border-left: 3px solid var(--restricted-line);
+		background: var(--restricted-soft);
 	}
 	.content :global(.mention) {
 		padding: 0 0.15em;
 		border-radius: 3px;
-		background: #eef2ff;
+		background: var(--mention-soft);
 	}
 	.mentions .kind,
 	.mentions .alias {
 		margin-left: 0.5em;
 		font-size: 0.85em;
-		color: #666;
+		color: var(--text-muted);
 	}
 	.content :global(.passage-label) {
 		font-size: 0.85em;
 		border: none;
 		background: none;
 		padding: 0;
-		color: #5b3a85;
+		color: var(--restricted);
 		cursor: pointer;
 	}
 	.bubble,
@@ -622,8 +622,8 @@
 	.mentions {
 		position: absolute;
 		z-index: 1;
-		background: white;
-		border: 1px solid #bbb;
+		background: var(--surface);
+		border: 1px solid var(--border-strong);
 		border-radius: 4px;
 		box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
 	}
@@ -641,19 +641,19 @@
 	}
 	.slash [aria-selected='true'],
 	.mentions [aria-selected='true'] {
-		background: #f0e8f8;
+		background: var(--world-soft);
 	}
 	.slash .empty,
 	.mentions .empty {
-		color: #666;
+		color: var(--text-muted);
 		cursor: default;
 	}
 	kbd {
 		font-size: 0.8em;
 		padding: 0 0.25em;
-		border: 1px solid #ccc;
+		border: 1px solid var(--border-strong);
 		border-radius: 3px;
-		color: #555;
+		color: var(--text-muted);
 	}
 	.chooser {
 		display: grid;
@@ -675,7 +675,7 @@
 	fieldset {
 		display: grid;
 		gap: 0.25rem;
-		border: 1px solid #ddd;
+		border: 1px solid var(--border);
 		border-radius: 4px;
 	}
 	.actions {
@@ -684,6 +684,6 @@
 	}
 	.warning p {
 		margin: 0 0 0.25rem;
-		color: #b00020;
+		color: var(--danger);
 	}
 </style>

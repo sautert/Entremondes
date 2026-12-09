@@ -44,6 +44,7 @@ import {
 } from '../visibility.ts';
 import { canSee, type Reader, type Visible } from '../visibility-rule.ts';
 import { undoDelay, type TrashRef, type TrashSort } from '../trash.ts';
+import { defaultWorldColor, isWorldColor, type WorldColor } from '../world-colors.ts';
 
 /** Un compte connecté, résolu depuis la session. */
 export interface Account {
@@ -57,6 +58,8 @@ export interface WorldSummary {
 	id: string;
 	name: string;
 	isGameMaster: boolean;
+	/** La Couleur que la personne a choisie pour ce Monde, ou celle par défaut. */
+	color: WorldColor;
 }
 
 /** Un Type d'un Monde. */
@@ -88,6 +91,8 @@ export type JoinByInviteResult =
 	| { problem: 'invalid-invite' | MemberNameProblem };
 
 export type RenameMemberResult = { ok: true } | { problem: 'not-found' | MemberNameProblem };
+
+export type ChooseWorldColorResult = { ok: true } | { problem: 'not-found' | 'unknown-color' };
 
 /** Retirer un Membre : le MJ (le seul du Monde, son créateur) ne peut pas l'être. */
 export type RemoveMemberResult = { ok: true } | { problem: 'not-found' | 'cannot-remove-game-master' };
@@ -671,7 +676,12 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/** Les Mondes où le compte est Membre, sans être retiré (`also` restreint encore). */
 	function worldsOf(account: Account, also?: SQL) {
 		return db
-			.select({ id: world.id, name: world.name, isGameMaster: member.isGameMaster })
+			.select({
+				id: world.id,
+				name: world.name,
+				isGameMaster: member.isGameMaster,
+				color: sql<WorldColor>`coalesce(${member.color}, ${defaultWorldColor})`
+			})
 			.from(member)
 			.innerJoin(world, eq(world.id, member.worldId))
 			.where(and(eq(member.userId, account.id), isNull(member.removedAt), also));
@@ -2751,6 +2761,15 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 			const checked = checkMemberName(worldId, input.memberName, membership.id);
 			if ('problem' in checked) return checked;
 			db.update(member).set(checked).where(eq(member.id, membership.id)).run();
+			return { ok: true };
+		},
+
+		/** Choisit la Couleur du Monde pour la personne seule ; les autres Membres gardent la leur. */
+		chooseWorldColor(account: Account, worldId: string, color: string): ChooseWorldColorResult {
+			const membership = membershipOf(account, worldId);
+			if (!membership || membership.removedAt) return { problem: 'not-found' };
+			if (!isWorldColor(color)) return { problem: 'unknown-color' };
+			db.update(member).set({ color }).where(eq(member.id, membership.id)).run();
 			return { ok: true };
 		},
 

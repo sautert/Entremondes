@@ -200,7 +200,7 @@
 		padding: 0.75rem;
 		font-size: 1rem;
 		border-radius: 0.75rem;
-		border: 2px solid #888;
+		border: 2px solid var(--border-strong);
 	}
 	.full-screen .dropdown {
 		position: static;
@@ -219,8 +219,8 @@
 		top: calc(100% + 0.25rem);
 		left: 0;
 		right: 0;
-		background: white;
-		border: 1px solid #ccc;
+		background: var(--surface);
+		border: 1px solid var(--border-strong);
 		border-radius: 4px;
 		box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
 	}
@@ -237,14 +237,14 @@
 	}
 	li[aria-selected='true'] a,
 	li a:hover {
-		background: #eef2ff;
+		background: var(--world-soft);
 	}
 	.all,
 	p {
 		display: block;
 		margin: 0;
 		padding: 0.4rem 0.6rem;
-		border-top: 1px solid #eee;
+		border-top: 1px solid var(--border);
 		font-size: 0.9em;
 	}
 </style>

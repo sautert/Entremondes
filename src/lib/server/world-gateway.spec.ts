@@ -12,7 +12,7 @@ describe('créer un Monde', () => {
 		});
 
 		expect(gateway.listMyWorlds(accounts.camille)).toEqual([
-			{ id: 'id' in result ? result.id : undefined, name: 'Les Terres Brisées', isGameMaster: true }
+			{ id: 'id' in result ? result.id : undefined, name: 'Les Terres Brisées', isGameMaster: true, color: 'violet' }
 		]);
 	});
 
@@ -51,7 +51,7 @@ describe('ouvrir un Monde', () => {
 
 		const opened = gateway.openWorld(accounts.camille, id);
 
-		expect(opened).toMatchObject({ id, name: 'Les Terres Brisées', isGameMaster: true });
+		expect(opened).toMatchObject({ id, name: 'Les Terres Brisées', isGameMaster: true, color: 'violet' });
 		expect(opened?.kinds.map((k) => k.name)).toEqual([
 			'Personnage',
 			'Lieu',
@@ -177,7 +177,7 @@ describe("rejoindre par l'Invitation", () => {
 			worldId: id
 		});
 		expect(gateway.listMyWorlds(accounts.tom)).toEqual([
-			{ id, name: 'Les Terres Brisées', isGameMaster: false }
+			{ id, name: 'Les Terres Brisées', isGameMaster: false, color: 'violet' }
 		]);
 		expect(gateway.openInvite(accounts.tom, invite)).toMatchObject({ alreadyMember: true });
 	});

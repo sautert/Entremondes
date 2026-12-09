@@ -134,7 +134,7 @@
 		gap: 0.25rem;
 	}
 	fieldset {
-		border: 1px solid #ddd;
+		border: 1px solid var(--border);
 		border-radius: 4px;
 	}
 	ul {
@@ -152,7 +152,7 @@
 		flex: 1;
 	}
 	.problem {
-		color: #b00020;
+		color: var(--danger);
 	}
 	.visually-hidden {
 		position: absolute;

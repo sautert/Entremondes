@@ -25,6 +25,6 @@
 		display: inline;
 	}
 	button {
-		color: #a11;
+		color: var(--danger);
 	}
 </style>

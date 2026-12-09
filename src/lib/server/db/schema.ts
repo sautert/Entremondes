@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { TextDocument } from '../../text/document.ts';
 import type { VisibilityLevel } from '../../visibility.ts';
+import type { WorldColor } from '../../world-colors.ts';
 import { user } from './auth.schema.ts';
 
 const createdAt = () =>
@@ -34,6 +35,8 @@ export const member = sqliteTable(
 		/** Le Nom de Membre sans majuscules : unique dans le Monde, Membres retirés compris. */
 		nameKey: text('name_key').notNull(),
 		isGameMaster: integer('is_game_master', { mode: 'boolean' }).notNull().default(false),
+		/** La Couleur que ce Membre a choisie pour le Monde, pour lui seul ; `null` : celle par défaut. */
+		color: text('color').$type<WorldColor>(),
 		removedAt: integer('removed_at', { mode: 'timestamp_ms' }),
 		createdAt: createdAt()
 	},

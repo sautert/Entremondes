@@ -40,6 +40,6 @@
 		font-size: 0.8em;
 		padding: 0 0.3rem;
 		border-radius: 3px;
-		background: #eef2ff;
+		background: var(--world-soft);
 	}
 </style>

@@ -24,6 +24,10 @@ _À éviter_ : membre supprimé, banni, exclu
 Le nom, propre à un **Monde** et unique dans ce **Monde**, qu'un **Membre** choisit en le rejoignant et peut changer à tout moment ; ce n'est pas une **Fiche**.
 _À éviter_ : pseudo, nom de personnage
 
+**Couleur du Monde** (_World color_) :
+La teinte qu'un **Membre** choisit, pour lui seul, parmi une palette fixe, afin de reconnaître un **Monde** d'un coup d'œil ; les autres **Membres** ne la voient pas et choisissent la leur.
+_À éviter_ : thème, couleur du groupe
+
 **Invitation** (_Invite_) :
 Le lien qu'un **MJ** partage pour qu'une personne devienne **Membre** de son **Monde** ; le **MJ** peut le remplacer par un nouveau, et l'ancien cesse alors de fonctionner.
 _À éviter_ : code, accès

@@ -100,7 +100,7 @@
 	td {
 		text-align: left;
 		padding: 0.4rem 0.5rem;
-		border-bottom: 1px solid #eee;
+		border-bottom: 1px solid var(--border);
 		vertical-align: top;
 	}
 	.details {
@@ -111,6 +111,6 @@
 	.waiting {
 		margin: 0.25rem 0 0;
 		font-size: 0.85em;
-		color: #a15c00;
+		color: var(--warning);
 	}
 </style>

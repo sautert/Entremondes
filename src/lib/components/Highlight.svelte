@@ -13,7 +13,7 @@
 
 <style>
 	mark {
-		background: #fde68a;
+		background: var(--highlight);
 		color: inherit;
 		border-radius: 2px;
 	}

@@ -83,6 +83,6 @@
 		opacity: 0.7;
 	}
 	.problem {
-		color: #b00020;
+		color: var(--danger);
 	}
 </style>

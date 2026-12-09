@@ -37,6 +37,6 @@
 		gap: 0.25rem;
 	}
 	.problem {
-		color: #b00020;
+		color: var(--danger);
 	}
 </style>

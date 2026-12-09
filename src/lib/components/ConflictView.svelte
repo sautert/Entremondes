@@ -86,10 +86,10 @@
 
 <style>
 	.conflict {
-		border: 2px solid #c77700;
+		border: 2px solid var(--warning-line);
 		border-radius: 6px;
 		padding: 0 1rem 1rem;
-		background: #fffaf0;
+		background: var(--warning-soft);
 	}
 	dl {
 		display: grid;
@@ -108,7 +108,7 @@
 		border-radius: 3px;
 		padding: 0 0.3rem;
 		margin-right: 0.3rem;
-		background: #c77700;
+		background: var(--warning);
 		color: white;
 	}
 	.text {
@@ -123,23 +123,23 @@
 		white-space: pre-wrap;
 	}
 	.added {
-		border-left-color: #2e7d32;
-		background: #edf7ed;
+		border-left-color: var(--success);
+		background: var(--success-soft);
 	}
 	.added .mark {
-		background: #2e7d32;
+		background: var(--success);
 	}
 	.removed {
-		border-left-color: #b00020;
-		background: #fdecee;
+		border-left-color: var(--danger);
+		background: var(--danger-soft);
 		text-decoration: line-through;
 	}
 	.removed .mark {
-		background: #b00020;
+		background: var(--danger);
 		text-decoration: none;
 		display: inline-block;
 	}
 	.changed {
-		border-left-color: #c77700;
+		border-left-color: var(--warning-line);
 	}
 </style>

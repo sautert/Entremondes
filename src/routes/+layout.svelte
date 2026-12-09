@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -12,10 +13,6 @@
 {@render children()}
 
 <style>
-	:global(body) {
-		margin: 0;
-		font-family: system-ui, sans-serif;
-	}
 	/*
 	 * Sur téléphone (`phoneMedia`), l'écriture se limite à la correction : ce qui est réservé
 	 * à l'ordinateur (`desktop-only`) y disparaît, et ce qui est propre au téléphone

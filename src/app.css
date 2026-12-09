@@ -1,0 +1,140 @@
+/*
+ * Le style par défaut d'Entremondes : d'abord lisible. Texte presque noir sur fond clair,
+ * corps généreux, contrastes vérifiés (au moins 7:1 pour le texte, 3:1 pour les bordures
+ * des champs). Les composants se servent de ces variables plutôt que de couleurs écrites
+ * en dur ; `--world` et `--world-soft` sont la Couleur du Monde ouvert (`world-colors.ts`).
+ */
+:root {
+	--world: #5b3a85;
+	--world-soft: #f3eef9;
+
+	--bg: #fbfaf8;
+	--surface: #ffffff;
+	--surface-sunken: #f3f2ef;
+	--text: #1c1a1f;
+	--text-muted: #4f4a55;
+	--border: #dcd8d2;
+	--border-strong: #858089;
+
+	--danger: #a3001b;
+	--danger-soft: #fdecee;
+	--warning: #7a4600;
+	--warning-line: #c77700;
+	--warning-soft: #fff6e8;
+	--success: #23652a;
+	--success-soft: #ebf6ec;
+
+	/* Les Passages restreints et les mentions gardent leur sens quelle que soit la Couleur du Monde. */
+	--restricted: #5b3a85;
+	--restricted-line: #8a5cc2;
+	--restricted-soft: #f6f1fb;
+	--mention-soft: #e8eeff;
+	--highlight: #fde68a;
+
+	--radius: 6px;
+	--shadow-pop: 0 4px 14px rgb(0 0 0 / 0.14);
+
+	color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	font-size: 1.0625rem;
+	line-height: 1.6;
+	-webkit-text-size-adjust: 100%;
+	text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+	line-height: 1.25;
+	text-wrap: balance;
+}
+h1 {
+	font-size: 1.85rem;
+}
+h2 {
+	font-size: 1.35rem;
+}
+h3 {
+	font-size: 1.1rem;
+}
+
+p,
+li {
+	text-wrap: pretty;
+}
+
+small {
+	font-size: 0.875em;
+}
+
+a {
+	color: var(--world);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+a:hover {
+	text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+	outline: 3px solid var(--world);
+	outline-offset: 2px;
+}
+
+/* Champs et boutons : `:where` pour ne rien imposer aux composants qui les stylent eux-mêmes. */
+:where(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+	font: inherit;
+	color: inherit;
+	padding: 0.4em 0.6em;
+	background: var(--surface);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius);
+}
+
+:where(button) {
+	font: inherit;
+	color: inherit;
+	padding: 0.35em 0.9em;
+	background: var(--surface);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius);
+	cursor: pointer;
+}
+:where(button:hover) {
+	background: var(--world-soft);
+}
+:where(button:disabled) {
+	cursor: not-allowed;
+	opacity: 0.6;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+	accent-color: var(--world);
+	width: 1.05em;
+	height: 1.05em;
+}
+
+::selection {
+	background: var(--world-soft);
+	color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		transition: none !important;
+		animation: none !important;
+	}
+}
