@@ -33,17 +33,21 @@ test('relier deux Fiches, lire la Relation dans les deux sens, la restreindre, l
 	const brenUrl = await createEntry(page, worldUrl, 'Bren');
 	const aliaUrl = await createEntry(page, worldUrl, 'Alia');
 
+	await page.getByRole('tab', { name: 'Relations (0)' }).click();
 	await page.getByRole('link', { name: 'Relier à une autre Fiche' }).click();
 	await page.getByLabel('Autre Fiche').selectOption({ label: 'Bren' });
 	await page.getByLabel('Libellé', { exact: true }).fill('sœur de');
 	await page.getByLabel('Libellé inverse (facultatif)').fill('frère de');
 	await page.getByRole('button', { name: 'Créer la Relation' }).click();
-	await expect(page).toHaveURL(aliaUrl);
+	// De retour sur la Fiche, sur l'onglet des Relations.
+	await expect(page).toHaveURL(`${aliaUrl}?onglet=relations`);
+	await expect(page.getByRole('tab', { name: 'Relations (1)' })).toHaveAttribute('aria-selected', 'true');
 	const relations = page.getByRole('list', { name: 'Relations' });
 	await expect(relations.getByRole('listitem')).toContainText(['sœur de Bren']);
 
 	await relations.getByRole('link', { name: 'Bren', exact: true }).click();
 	await expect(page).toHaveURL(brenUrl);
+	await page.getByRole('tab', { name: 'Relations (1)' }).click();
 	await expect(relations.getByRole('listitem')).toContainText(['frère de Alia']);
 
 	// Modifiée depuis la page de Bren : on y revient ; restreinte à Léa et le MJ.
@@ -52,16 +56,18 @@ test('relier deux Fiches, lire la Relation dans les deux sens, la restreindre, l
 	await page.getByLabel('Libellé', { exact: true }).fill('jumelle-K4P1 de');
 	await page.getByRole('radio', { name: 'moi et le MJ', exact: true }).check();
 	await page.getByRole('button', { name: 'Enregistrer' }).click();
-	await expect(page).toHaveURL(brenUrl);
+	await expect(page).toHaveURL(`${brenUrl}?onglet=relations`);
 	await expect(relations.getByRole('listitem')).toContainText(['Alia jumelle-K4P1 de Bren 🔒 moi et le MJ']);
 
 	await signInAs(page, 'Tom');
 	await page.goto(brenUrl);
+	await page.getByRole('tab', { name: 'Relations (0)' }).click();
 	await expect(page.getByText('Aucune Relation.')).toBeVisible();
 	expect(await page.content()).not.toContain('K4P1');
 
 	await signInAs(page, 'Camille');
 	await page.goto(aliaUrl);
+	await page.getByRole('tab', { name: 'Relations (1)' }).click();
 	await expect(relations.getByRole('listitem')).toContainText(['jumelle-K4P1 de Bren 🔒 Léa et le MJ']);
 	await page.getByRole('link', { name: 'Modifier la Relation avec Bren' }).click();
 	page.once('dialog', (dialog) => dialog.accept());

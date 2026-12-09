@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWorldColor, worldColors } from './world-colors.ts';
+import { darkText, isWorldColor, worldColors } from './world-colors.ts';
 
 /** Luminance relative WCAG d'une couleur `#rrggbb`. */
 function luminance(hex: string) {
@@ -16,6 +16,8 @@ function contrast(a: string, b: string) {
 }
 
 const text = '#1c1a1f';
+/** Le thème sombre (`app.css`) : texte, fond et surface. */
+const dark = { text: '#ece8f0', bg: darkText, surface: '#1b181e' };
 
 describe('les Couleurs de Monde', () => {
 	for (const [name, { strong, soft }] of Object.entries(worldColors)) {
@@ -23,6 +25,14 @@ describe('les Couleurs de Monde', () => {
 			expect(contrast(strong, '#ffffff')).toBeGreaterThanOrEqual(7);
 			expect(contrast(strong, soft)).toBeGreaterThanOrEqual(6);
 			expect(contrast(text, soft)).toBeGreaterThanOrEqual(12);
+		});
+
+		it(`${name} reste très lisible en thème sombre`, () => {
+			const { darkStrong, darkSoft } = worldColors[name as keyof typeof worldColors];
+			expect(contrast(darkStrong, dark.bg)).toBeGreaterThanOrEqual(7);
+			expect(contrast(darkStrong, dark.surface)).toBeGreaterThanOrEqual(7);
+			expect(contrast(darkStrong, darkSoft)).toBeGreaterThanOrEqual(6);
+			expect(contrast(dark.text, darkSoft)).toBeGreaterThanOrEqual(9);
 		});
 	}
 

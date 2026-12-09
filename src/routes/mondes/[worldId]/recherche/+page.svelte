@@ -47,16 +47,25 @@
 		margin: 2rem auto;
 		padding: 0 1rem;
 	}
+	/* Chaque résultat en carte, comme les Fiches de la liste. */
 	ul {
+		display: grid;
+		gap: 0.6rem;
 		list-style: none;
 		padding: 0;
 	}
-	li {
-		margin-bottom: 0.75rem;
-	}
 	li a {
+		display: block;
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--surface);
 		color: inherit;
 		text-decoration: none;
+		transition: border-color 0.12s;
+	}
+	li a:hover {
+		border-color: var(--world);
 	}
 	li a:hover :global(.title) {
 		text-decoration: underline;

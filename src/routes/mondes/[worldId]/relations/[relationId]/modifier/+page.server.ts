@@ -10,13 +10,13 @@ import type { Actions, PageServerLoad } from './$types';
  * La Relation, et la page de Fiche où revenir : celle d'où l'on vient (`?fiche=`) si
  * c'est une extrémité de la Relation, sinon sa Fiche de départ. Ouverte d'abord, pour
  * revenir à une Fiche visible même si l'enregistrement en exclut le Membre ; `null` si
- * le Membre ne la voit pas (plus).
+ * le Membre ne la voit pas (plus). On y revient sur l'onglet des Relations.
  */
 function withReturn(account: Account, worldId: string, relationId: string, url: URL) {
 	const relation = gateway.openRelation(account, worldId, relationId);
 	if (!relation) return null;
 	const returnEntryId = url.searchParams.get('fiche') === relation.to.id ? relation.to.id : relation.from.id;
-	return { relation, returnEntryId, backHref: `/mondes/${worldId}/fiches/${returnEntryId}` };
+	return { relation, returnEntryId, backHref: `/mondes/${worldId}/fiches/${returnEntryId}?onglet=relations` };
 }
 
 /** Comme `withReturn`, une Relation introuvable devenant une 404. */

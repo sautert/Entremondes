@@ -1,40 +1,57 @@
 /*
- * Le style par défaut d'Entremondes : d'abord lisible. Texte presque noir sur fond clair,
- * corps généreux, contrastes vérifiés (au moins 7:1 pour le texte, 3:1 pour les bordures
- * des champs). Les composants se servent de ces variables plutôt que de couleurs écrites
- * en dur ; `--world` et `--world-soft` sont la Couleur du Monde ouvert (`world-colors.ts`).
+ * Le style d'Entremondes (direction « Carnet », `.scratch/design/spec.md`) : d'abord lisible.
+ * Titres serif, corps sans serif, coins arrondis ; contrastes vérifiés (au moins 7:1 pour le
+ * texte, 3:1 pour les bordures des champs), en clair comme en sombre.
+ *
+ * Chaque jeton donne ses deux teintes par `light-dark()` : le thème suit l'appareil
+ * (`color-scheme: light dark`), ou le choix gardé dans ce navigateur (`<html data-theme>`,
+ * `theme.ts`). Les composants se servent de ces variables plutôt que de couleurs écrites en dur ;
+ * `--world`, `--world-soft` et `--on-world` sont la Couleur du Monde ouvert (`world-colors.ts`).
  */
 :root {
-	--world: #5b3a85;
-	--world-soft: #f3eef9;
+	color-scheme: light dark;
 
-	--bg: #fbfaf8;
-	--surface: #ffffff;
-	--surface-sunken: #f3f2ef;
-	--text: #1c1a1f;
-	--text-muted: #4f4a55;
-	--border: #dcd8d2;
-	--border-strong: #858089;
+	--world: light-dark(#5b3a85, #b49cd4);
+	--world-soft: light-dark(#f3eef9, #2a1c3b);
+	--on-world: light-dark(#ffffff, #121014);
 
-	--danger: #a3001b;
-	--danger-soft: #fdecee;
-	--warning: #7a4600;
+	--bg: light-dark(#fbfaf8, #121014);
+	--surface: light-dark(#ffffff, #1b181e);
+	--surface-sunken: light-dark(#f1efeb, #0d0b0f);
+	--text: light-dark(#1c1a1f, #ece8f0);
+	--text-muted: light-dark(#4f4a55, #b9b2c1);
+	--border: light-dark(#e3dfd8, #2e2a33);
+	--border-strong: light-dark(#858089, #807a88);
+
+	--danger: light-dark(#a3001b, #ff9aa6);
+	--danger-soft: light-dark(#fdecee, #3a1419);
+	--warning: light-dark(#7a4600, #f2c27a);
 	--warning-line: #c77700;
-	--warning-soft: #fff6e8;
-	--success: #23652a;
-	--success-soft: #ebf6ec;
+	--warning-soft: light-dark(#fff6e8, #33240c);
+	--success: light-dark(#23652a, #9bd9a1);
+	--success-soft: light-dark(#ebf6ec, #15301a);
 
 	/* Les Passages restreints et les mentions gardent leur sens quelle que soit la Couleur du Monde. */
-	--restricted: #5b3a85;
-	--restricted-line: #8a5cc2;
-	--restricted-soft: #f6f1fb;
-	--mention-soft: #e8eeff;
-	--highlight: #fde68a;
+	--restricted: light-dark(#5b3a85, #c9b0ec);
+	--restricted-line: light-dark(#8a5cc2, #9a72d0);
+	--restricted-soft: light-dark(#f6f1fb, #241a30);
+	--mention-soft: light-dark(#e8eeff, #232a45);
+	--highlight: light-dark(#fde68a, #4d3b0c);
 
-	--radius: 6px;
-	--shadow-pop: 0 4px 14px rgb(0 0 0 / 0.14);
+	--font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
 
+	/* Champs et petites surfaces ; cartes et bannières ; boutons et pastilles. */
+	--radius: 8px;
+	--radius-lg: 14px;
+	--radius-pill: 999px;
+	--shadow-pop: 0 6px 20px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
+}
+:root[data-theme='clair'] {
 	color-scheme: light;
+}
+:root[data-theme='sombre'] {
+	color-scheme: dark;
 }
 
 *,
@@ -47,7 +64,7 @@ body {
 	margin: 0;
 	background: var(--bg);
 	color: var(--text);
-	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	font-family: var(--font-body);
 	font-size: 1.0625rem;
 	line-height: 1.6;
 	-webkit-text-size-adjust: 100%;
@@ -61,8 +78,13 @@ h4 {
 	line-height: 1.25;
 	text-wrap: balance;
 }
+h1,
+h2 {
+	font-family: var(--font-display);
+	font-weight: 600;
+}
 h1 {
-	font-size: 1.85rem;
+	font-size: 2.1rem;
 }
 h2 {
 	font-size: 1.35rem;
@@ -107,18 +129,24 @@ a:hover {
 :where(button) {
 	font: inherit;
 	color: inherit;
-	padding: 0.35em 0.9em;
+	padding: 0.35em 1em;
 	background: var(--surface);
 	border: 1px solid var(--border-strong);
-	border-radius: var(--radius);
+	border-radius: var(--radius-pill);
 	cursor: pointer;
 }
 :where(button:hover) {
 	background: var(--world-soft);
+	border-color: var(--world);
 }
 :where(button:disabled) {
 	cursor: not-allowed;
 	opacity: 0.6;
+}
+
+:where(fieldset) {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
 }
 
 :where(input[type='checkbox'], input[type='radio']) {

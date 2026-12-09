@@ -55,7 +55,8 @@ test('mentionner une Fiche par son Alias : `@forg` insère « Bren », un lien, 
 	await page.getByRole('article').getByRole('link', { name: 'Bren' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Bren' })).toBeVisible();
 
-	// La page de la Fiche liste la Note qui la mentionne.
+	// La page de la Fiche liste la Note qui la mentionne, dans son onglet.
+	await page.getByRole('tab', { name: 'Notes qui la mentionnent (1)' }).click();
 	const mentionedIn = page.getByRole('list', { name: 'Notes qui la mentionnent' });
 	await expect(mentionedIn.getByRole('link')).toHaveText(['Séance 3']);
 	await mentionedIn.getByRole('link', { name: 'Séance 3' }).click();

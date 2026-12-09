@@ -28,16 +28,18 @@
 {/if}
 
 <style>
+	/* Le titre est le lien : de la Couleur du Monde, comme les autres liens. */
 	.title {
+		color: var(--world);
 		font-weight: 600;
 	}
 	small {
 		margin-left: 0.5em;
-		opacity: 0.7;
+		color: var(--text-muted);
 	}
 	.found {
 		display: block;
 		font-size: 0.9em;
-		opacity: 0.85;
+		color: var(--text-muted);
 	}
 </style>

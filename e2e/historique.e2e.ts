@@ -104,15 +104,17 @@ test("l'historique d'une Relation se lit et se restaure sur la page de la Fiche"
 	await lea.getByLabel('Nom', { exact: true }).fill('Alia');
 	await lea.getByLabel('Type', { exact: true }).selectOption('Personnage');
 	await lea.getByRole('button', { name: 'Créer la Fiche' }).click();
+	await lea.getByRole('tab', { name: 'Relations (0)' }).click();
 	await lea.getByRole('link', { name: 'Relier à une autre Fiche' }).click();
 	await lea.getByLabel('Autre Fiche').selectOption({ label: 'Bren' });
 	await lea.getByLabel('Libellé', { exact: true }).fill('sœur de');
 	await lea.getByRole('button', { name: 'Créer la Relation' }).click();
 	await lea.goto(entryUrl);
+	await lea.getByRole('tab', { name: 'Relations (1)' }).click();
 	await lea.getByRole('link', { name: 'Modifier la Relation avec Alia' }).click();
 	await lea.getByLabel('Libellé inverse (facultatif)').fill('frère de');
 	await lea.getByRole('button', { name: 'Enregistrer' }).click();
-	await expect(lea).toHaveURL(entryUrl);
+	await expect(lea).toHaveURL(`${entryUrl}?onglet=relations`);
 
 	await lea.getByRole('link', { name: 'Historique de la Relation avec Alia' }).click();
 	const history = lea.getByRole('region', { name: 'Historique de la Relation avec Alia' });

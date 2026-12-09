@@ -93,8 +93,8 @@
 			<form class="colors" method="post" action="?/color" use:enhance={() => async ({ update }) => update({ reset: false })}>
 				<fieldset>
 					<legend class="visually-hidden">Couleur du Monde</legend>
-					{#each colorChoices as [value, { label, strong }] (value)}
-						<label class="swatch" style="--swatch: {strong}">
+					{#each colorChoices as [value, { label, strong, darkStrong }] (value)}
+						<label class="swatch" style="--swatch: light-dark({strong}, {darkStrong})">
 							<input
 								type="radio"
 								name="color"

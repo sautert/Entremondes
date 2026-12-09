@@ -21,7 +21,7 @@ test('se connecter en test, créer un Monde et passer de l\'un à l\'autre', asy
 	await page.getByRole('button', { name: 'Créer le Monde' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Brume' })).toBeVisible();
 
-	await page.getByText('Brume', { exact: true }).first().click();
+	await page.getByLabel('Changer de Monde').click();
 	await page.getByRole('navigation', { name: 'Mes Mondes' }).getByRole('link', { name: 'Les Terres Brisées' }).click();
 	await expect(page).toHaveURL(firstWorld);
 	await expect(page.getByRole('heading', { level: 1, name: 'Les Terres Brisées' })).toBeVisible();

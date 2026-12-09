@@ -36,7 +36,7 @@ async function relate(page: Page, entryUrl: string, other: string, label: string
 	await page.getByLabel('Libellé', { exact: true }).fill(label);
 	await page.getByRole('radio', { name: visibility, exact: true }).check();
 	await page.getByRole('button', { name: 'Créer la Relation' }).click();
-	await expect(page).toHaveURL(entryUrl);
+	await expect(page).toHaveURL(`${entryUrl}?onglet=relations`);
 }
 
 /** Camille (MJ) prépare un Monde où Léa est entrée : Bren, illustré, relié à Alia pour tous et au Port pour le MJ seul, et mentionné par une Note. */
@@ -76,7 +76,7 @@ async function givenWorldForTheSession(page: Page) {
 	return { worldUrl, brenUrl };
 }
 
-test('consulter sur téléphone : accueil de recherche, page de Fiche à blocs, bouton rond, retour et changement de Monde', async ({
+test('consulter sur téléphone : accueil de recherche, page de Fiche à onglets, bouton rond, retour et changement de Monde', async ({
 	page
 }) => {
 	const { worldUrl, brenUrl } = await givenWorldForTheSession(page);
@@ -102,14 +102,16 @@ test('consulter sur téléphone : accueil de recherche, page de Fiche à blocs, 
 	expect((await illustration.boundingBox())!.y).toBeLessThan((await name.boundingBox())!.y);
 	await expect(page.getByRole('list', { name: 'Alias' })).toHaveText('le Forgeron');
 
-	// Texte et Relations ouverts ; Notes repliées. Les nombres ne comptent que ce que Léa voit.
-	await expect(page.getByRole('heading', { name: 'Texte' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Relations (1)' })).toBeVisible();
-	await expect(page.getByRole('list', { name: 'Relations' }).getByRole('listitem')).toHaveCount(1);
-	await expect(page.getByRole('list', { name: 'Relations' })).toContainText('frère de Alia');
+	// Le Texte d'abord, Relations et Notes dans leurs onglets. Les nombres ne comptent que ce que Léa voit.
+	await expect(page.getByRole('tab', { name: 'Texte' })).toHaveAttribute('aria-selected', 'true');
+	const relations = page.getByRole('list', { name: 'Relations' });
+	await expect(relations).toBeHidden();
+	await page.getByRole('tab', { name: 'Relations (1)' }).click();
+	await expect(relations.getByRole('listitem')).toHaveCount(1);
+	await expect(relations).toContainText('frère de Alia');
 	const mentionedIn = page.getByRole('list', { name: 'Notes qui la mentionnent' });
 	await expect(mentionedIn).toBeHidden();
-	await page.getByRole('heading', { name: 'Notes qui la mentionnent (1)' }).click();
+	await page.getByRole('tab', { name: 'Notes qui la mentionnent (1)' }).click();
 	await expect(mentionedIn.getByRole('link')).toHaveText(['Séance 3']);
 	expect(await page.content()).not.toContain('Port-Secret-9Z');
 
@@ -140,8 +142,8 @@ test('consulter sur téléphone : accueil de recherche, page de Fiche à blocs, 
 	await options.first().click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Alia' })).toBeVisible();
 	await expect(search).toBeHidden();
-	await expect(page.getByRole('heading', { name: 'Relations (1)' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Notes qui la mentionnent (0)' })).toBeVisible();
+	await expect(page.getByRole('tab', { name: 'Relations (1)' })).toBeVisible();
+	await expect(page.getByRole('tab', { name: 'Notes qui la mentionnent (0)' })).toBeVisible();
 
 	// Fermer la recherche par sa croix.
 	await page.getByRole('link', { name: 'Rechercher' }).click();
@@ -162,12 +164,13 @@ test('consulter sur téléphone : accueil de recherche, page de Fiche à blocs, 
 	// Le MJ voit aussi la Relation réservée au MJ, et la compte.
 	await signInAs(page, 'Camille');
 	await page.goto(brenUrl);
-	await expect(page.getByRole('heading', { name: 'Relations (2)' })).toBeVisible();
+	await expect(page.getByRole('tab', { name: 'Relations (2)' })).toBeVisible();
 });
 
-test('sur ordinateur, la page de Fiche garde ses Notes ouvertes et le bouton rond reste caché', async ({ page }) => {
+test('sur ordinateur, la page de Fiche a ses Notes dans un onglet et le bouton rond reste caché', async ({ page }) => {
 	const { brenUrl } = await givenWorldForTheSession(page);
 	await page.goto(brenUrl);
+	await page.getByRole('tab', { name: 'Notes qui la mentionnent (1)' }).click();
 	await expect(page.getByRole('list', { name: 'Notes qui la mentionnent' }).getByRole('link')).toHaveText(['Séance 3']);
 	await expect(page.getByRole('link', { name: 'Rechercher' })).toBeHidden();
 	await expect(page.getByRole('combobox', { name: 'Rechercher' })).toBeVisible();

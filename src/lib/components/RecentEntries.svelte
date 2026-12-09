@@ -61,6 +61,7 @@
 		text-decoration: none;
 	}
 	.name {
+		color: var(--world);
 		font-weight: bold;
 	}
 	small,

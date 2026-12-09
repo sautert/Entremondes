@@ -109,7 +109,7 @@
 		padding: 0 0.3rem;
 		margin-right: 0.3rem;
 		background: var(--warning);
-		color: white;
+		color: var(--bg);
 	}
 	.text {
 		list-style: none;

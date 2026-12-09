@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AccountBar from '#lib/components/AccountBar.svelte';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { memberNameProblems } from '#lib/member-name-problems.ts';
 	import { worldColorStyle } from '#lib/world-colors.ts';
 	import type { PageProps } from './$types';
@@ -15,7 +16,10 @@
 <svelte:head><title>Mes Mondes · Entremondes</title></svelte:head>
 
 <main>
-	{#if data.account}<AccountBar account={data.account} />{/if}
+	<div class="bar">
+		<ThemeToggle />
+		{#if data.account}<AccountBar account={data.account} />{/if}
+	</div>
 	<h1>Mes Mondes</h1>
 
 	{#if data.worlds.length > 0}
@@ -66,26 +70,45 @@
 		display: grid;
 		gap: 0.25rem;
 	}
+	.bar {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.75rem;
+		font-size: 0.9rem;
+	}
+	h1 {
+		font-size: 2.6rem;
+	}
+	/* Chaque Monde en bannière de sa Couleur, comme l'en-tête d'une Fiche sans Illustration. */
 	.worlds {
 		list-style: none;
 		padding: 0;
 		display: grid;
-		gap: 0.6rem;
+		gap: 0.75rem;
 	}
 	.worlds li {
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		padding: 0.8rem 1rem;
-		background: var(--world-soft);
-		border-left: 6px solid var(--world);
-		border-radius: var(--radius);
+		min-height: 5rem;
+		padding: 1rem 1.25rem;
+		border-radius: var(--radius-lg);
+		background:
+			radial-gradient(circle at 90% 10%, color-mix(in srgb, var(--world) 40%, transparent), transparent 65%),
+			linear-gradient(135deg, var(--world-soft), var(--surface-sunken));
+		transition: transform 0.12s;
+	}
+	.worlds li:hover {
+		transform: translateY(-2px);
 	}
 	.worlds a {
-		color: var(--world);
-		font-size: 1.15rem;
-		font-weight: 600;
+		color: var(--text);
+		font-family: var(--font-display);
+		font-size: 1.5rem;
+		font-variant: small-caps;
+		letter-spacing: 0.04em;
 		text-decoration: none;
 	}
 	/* Toute la carte mène au Monde. */
@@ -99,12 +122,12 @@
 	}
 	.role {
 		margin-left: auto;
-		padding: 0 0.5em;
+		padding: 0.05rem 0.6rem;
 		font-size: 0.8rem;
-		font-weight: 600;
-		color: var(--world);
-		border: 1px solid var(--world);
-		border-radius: 99px;
+		font-weight: 650;
+		color: var(--on-world);
+		background: var(--world);
+		border-radius: var(--radius-pill);
 	}
 	section {
 		margin-top: 2.5rem;
