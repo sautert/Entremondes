@@ -99,7 +99,8 @@ export interface OpenedWorld extends WorldSummary {
 /** Les réglages de la Frise, que le MJ seul fait : les libellés d'ère (tels que tapés) et la Date en cours. */
 export interface TimelineSettingsInput {
 	eraLabels: { positive: string; negative: string };
-	currentDate: { year: number; month: number | null; day: number | null } | null;
+	/** Son « vers » est ignoré : la Date en cours n'est jamais approximative. */
+	currentDate: Omit<DatingBound, 'approximate'> | null;
 }
 
 export type SetTimelineSettingsResult = { ok: true } | { problem: 'not-found' | DatingProblem };
@@ -668,7 +669,6 @@ function cleanAliases(aliases: string[]) {
 /** L'ordre des noms : alphabétique en français, sans tenir compte de la casse ni des accents. */
 const byName = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
-/** Une Fiche telle qu'une liste la montre : sans rien de plus que son nom et son Type. */
 /** Une borne telle qu'on la garde : ses quatre parties, rien d'autre. */
 function keptBound({ year, month, day, approximate }: DatingBound): DatingBound {
 	return { year, month, day, approximate: approximate === true };
@@ -681,6 +681,7 @@ function keptDating(dating: Dating): Dating {
 		: { form: dating.form, start: keptBound(dating.start) };
 }
 
+/** Une Fiche telle qu'une liste la montre : sans rien de plus que son nom et son Type. */
 function listedEntry({ id, name, kind }: ListedEntry): ListedEntry {
 	return { id, name, kind };
 }
@@ -3107,6 +3108,16 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 					currentMonth: date?.month ?? null,
 					currentDay: date?.day ?? null
 				})
+				.where(eq(world.id, worldId))
+				.run();
+			return { ok: true };
+		},
+
+		/** Le MJ efface la Date en cours du Monde, sans toucher aux libellés d'ère. */
+		clearCurrentDate(account: Account, worldId: string): { ok: true } | { problem: 'not-found' } {
+			if (!isGameMasterOf(account, worldId)) return { problem: 'not-found' };
+			db.update(world)
+				.set({ currentYear: null, currentMonth: null, currentDay: null })
 				.where(eq(world.id, worldId))
 				.run();
 			return { ok: true };

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { compareBounds, formatBound, formatDating, monthNames } from '#lib/dating.ts';
-	import { datingProblems } from '#lib/entry-problems.ts';
+	import { boundFields, compareBounds, formatBound, formatDating, monthNames, noBoundFields } from '#lib/dating.ts';
+	import { datingProblems } from '#lib/dating-problems.ts';
 	import { byCentury, centuryLabel, currentDateWithin, factAnchor, withCurrentDate } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
 
@@ -23,11 +23,7 @@
 	const shown = $derived(
 		form?.typed ?? {
 			eraLabels: { positive: eras.positive ?? '', negative: eras.negative ?? '' },
-			currentDate: {
-				year: data.world.currentDate ? String(data.world.currentDate.year) : '',
-				month: data.world.currentDate?.month ? String(data.world.currentDate.month) : '',
-				day: data.world.currentDate?.day ? String(data.world.currentDate.day) : ''
-			}
+			currentDate: data.world.currentDate ? boundFields(data.world.currentDate) : noBoundFields
 		}
 	);
 

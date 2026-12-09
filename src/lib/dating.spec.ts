@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	boundFields,
+	boundFromFields,
 	compareBounds,
 	datingFields,
 	datingFromFields,
@@ -167,5 +169,12 @@ describe('les champs de la Datation dans le formulaire', () => {
 		});
 		expect(datingFromFields(datingFields(guerre))).toEqual(guerre);
 		expect(datingFields(null)).toEqual({ form: '', start: noBound, end: noBound });
+	});
+
+	it('une borne seule (la Date en cours) se lit de ses champs, et s’y remet', () => {
+		const typed = { year: ' 612 ', month: '5', day: '', approximate: false };
+		expect(boundFromFields(typed)).toEqual(bound(612, 5));
+		expect(boundFields(bound(612, 5))).toEqual({ ...typed, year: '612' });
+		expect(boundFromFields({ ...typed, year: 'douze' }).year).toBeNaN();
 	});
 });

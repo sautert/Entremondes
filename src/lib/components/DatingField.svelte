@@ -8,7 +8,7 @@
 		type DatingFields,
 		type EraLabels
 	} from '#lib/dating.ts';
-	import { datingProblems } from '#lib/entry-problems.ts';
+	import { datingProblems } from '#lib/dating-problems.ts';
 	import { untrack } from 'svelte';
 
 	interface Props {

@@ -126,9 +126,18 @@ export function readCorrectionForm(form: FormData) {
 }
 
 /** Ce qu'envoie le panneau des réglages de la Frise (MJ) : les libellés d'ère et la Date en cours, tels que tapés. */
-export function readTimelineSettingsForm(form: FormData) {
+export function readTimelineSettingsForm(form: FormData): {
+	eraLabels: { positive: string; negative: string };
+	currentDate: BoundFields;
+} {
 	return {
 		eraLabels: { positive: field(form, 'ereApres'), negative: field(form, 'ereAvant') },
-		currentDate: { year: field(form, 'dateAnnee'), month: field(form, 'dateMois'), day: field(form, 'dateJour') }
+		// La Date en cours n'est jamais « vers ».
+		currentDate: {
+			year: field(form, 'dateAnnee'),
+			month: field(form, 'dateMois'),
+			day: field(form, 'dateJour'),
+			approximate: false
+		}
 	};
 }

@@ -1,6 +1,10 @@
 // La page Frise (spec Frise) : ses repères de siècle, ses ancres, la ligne de la Date en cours
 // et le filtre de période. Pur.
-import { compareBounds, formatBound, noEraLabels, type Dating, type DatingBound, type EraLabels } from './dating.ts';
+import {
+	compareBounds,
+	formatBound,
+	noEraLabels,
+	typedInteger, type Dating, type DatingBound, type EraLabels } from './dating.ts';
 
 /** Un siècle de la Frise : les années de `start` à `end`, et l'ancre de son repère. */
 export interface Century {
@@ -58,10 +62,7 @@ export function overlaps(dating: Dating, { from, to }: PeriodFilter): boolean {
 
 /** Le filtre de période lu dans l'adresse (`?de=<année>&a=<année>`) ; une valeur non entière est ignorée. */
 export function periodFilter(params: URLSearchParams): PeriodFilter {
-	const year = (name: string) => {
-		const value = params.get(name)?.trim() ?? '';
-		return /^-?\d+$/.test(value) ? Number(value) : null;
-	};
+	const year = (name: string) => typedInteger(params.get(name) ?? '');
 	return { from: year('de'), to: year('a') };
 }
 

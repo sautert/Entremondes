@@ -66,6 +66,21 @@ describe('les réglages de la Frise', () => {
 		expect(gateway.openWorld(accounts.lea, worldId)?.currentDate).toBeNull();
 	});
 
+	it('le MJ efface la Date en cours seule, sans toucher aux libellés d’ère ; nul autre ne le peut', () => {
+		const { gateway, accounts, worldId } = givenWorld();
+		gateway.setTimelineSettings(accounts.camille, worldId, settings);
+
+		expect(gateway.clearCurrentDate(accounts.lea, worldId)).toEqual({ problem: 'not-found' });
+		expect(gateway.clearCurrentDate(accounts.tom, worldId)).toEqual({ problem: 'not-found' });
+		expect(gateway.openWorld(accounts.lea, worldId)?.currentDate).not.toBeNull();
+
+		expect(gateway.clearCurrentDate(accounts.camille, worldId)).toEqual({ ok: true });
+		expect(gateway.openWorld(accounts.lea, worldId)).toMatchObject({
+			eraLabels: { positive: 'ap. C.', negative: 'av. C.' },
+			currentDate: null
+		});
+	});
+
 	it('refuse une Date en cours mal formée, comme une Datation, sans rien changer', () => {
 		const { gateway, accounts, worldId } = givenWorld();
 		gateway.setTimelineSettings(accounts.camille, worldId, settings);

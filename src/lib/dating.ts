@@ -131,9 +131,11 @@ export interface DatingFields {
 	end: BoundFields;
 }
 
-const noBoundFields: BoundFields = { year: '', month: '', day: '', approximate: false };
+/** Les champs vides d'une borne. */
+export const noBoundFields: BoundFields = { year: '', month: '', day: '', approximate: false };
 
-function boundFields({ year, month, day, approximate }: DatingBound): BoundFields {
+/** Les champs du formulaire pour une borne. */
+export function boundFields({ year, month, day, approximate }: DatingBound): BoundFields {
 	return {
 		year: String(year),
 		month: month === null ? '' : String(month),
@@ -152,20 +154,27 @@ export function datingFields(dating: Dating | null): DatingFields {
 	};
 }
 
-/** Un nombre entier tel que tapé (signe moins permis) ; `NaN` sinon, que `datingProblem` refuse. */
-function typedInteger(typed: string): number {
+/**
+ * Un nombre entier tel que tapé (dans un formulaire ou une adresse) : chiffres, signe moins
+ * permis, espaces autour ignorés ; `null` pour tout le reste (vide, « 3.5 », « 1e3 »).
+ */
+export function typedInteger(typed: string): number | null {
 	const trimmed = typed.trim();
-	return /^-?\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+	return /^-?\d+$/.test(trimmed) ? Number(trimmed) : null;
 }
 
-/** Un mois ou un jour facultatif : `null` s'il est vide. */
+/** Un mois ou un jour facultatif : `null` s'il est vide, `NaN` s'il n'est pas un entier. */
 function typedOptional(typed: string): number | null {
-	return typed.trim() === '' ? null : typedInteger(typed);
+	return typed.trim() === '' ? null : (typedInteger(typed) ?? NaN);
 }
 
-function boundFromFields(fields: BoundFields): DatingBound {
+/**
+ * La borne que disent ses champs, sans la vérifier : une année absente ou non entière y
+ * devient `NaN`, que `datingProblem` refuse.
+ */
+export function boundFromFields(fields: BoundFields): DatingBound {
 	return {
-		year: typedInteger(fields.year),
+		year: typedInteger(fields.year) ?? NaN,
 		month: typedOptional(fields.month),
 		day: typedOptional(fields.day),
 		approximate: fields.approximate
