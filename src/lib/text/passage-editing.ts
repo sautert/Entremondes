@@ -78,40 +78,48 @@ export function restrictableRange(state: EditorState): { from: number; to: numbe
 }
 
 /**
- * Ce que fait le bouton « 🔒 Passage restreint » : restreindre les blocs sélectionnés, comme la
- * bulle, ou ouvrir un passage nouveau sous le curseur.
+ * Où va un passage nouveau : autour des blocs de `from` à `to` (la bulle, le raccourci), ou
+ * vide au paragraphe `pos` (`/`), sur une ligne vide insérée là avec `insertLine`.
  */
-export type PassageButtonAction =
+export type PassageTarget =
 	{ kind: 'restrict'; from: number; to: number } | { kind: 'open'; pos: number; insertLine: boolean };
 
-export function passageButtonAction(state: EditorState): PassageButtonAction | null {
-	const { $from, empty } = state.selection;
-	if (!empty) {
+/** Le bloc du curseur au premier niveau du texte (un passage entier s'il y est), et sa position. */
+function cursorBlock(state: EditorState) {
+	const { $from } = state.selection;
+	return $from.depth < 1 ? null : { node: $from.node(1), from: $from.before(1), to: $from.after(1) };
+}
+
+/**
+ * Ce que fait le bouton « 🔒 Passage restreint » : restreindre les blocs sélectionnés, comme la
+ * bulle, ou ouvrir un passage nouveau sous le curseur ; rien dans un passage.
+ */
+export function passageButtonAction(state: EditorState): PassageTarget | null {
+	if (!state.selection.empty) {
 		const range = restrictableRange(state);
 		return range && { kind: 'restrict', ...range };
 	}
-	if ($from.depth < 1) return null;
-	const line = $from.node(1);
-	if (line.type.name === restrictedPassageType) return null;
-	if (line.type.name === 'paragraph' && line.content.size === 0)
-		return { kind: 'open', pos: $from.before(1), insertLine: false };
-	return { kind: 'open', pos: $from.after(1), insertLine: true };
+	const block = cursorBlock(state);
+	if (!block || block.node.type.name === restrictedPassageType) return null;
+	if (block.node.type.name === 'paragraph' && block.node.content.size === 0)
+		return { kind: 'open', pos: block.from, insertLine: false };
+	return { kind: 'open', pos: block.to, insertLine: true };
 }
 
 /** La fin du contenu du passage où est le curseur (là où s'affiche comment en sortir), s'il y en a un. */
 export function cursorPassageEnd(state: EditorState): number | null {
-	const { $from } = state.selection;
-	if ($from.depth < 1 || $from.node(1).type.name !== restrictedPassageType) return null;
-	return $from.after(1) - 1;
+	const block = cursorBlock(state);
+	return block?.node.type.name === restrictedPassageType ? block.to - 1 : null;
 }
 
 /**
  * Ce que tape le bouton « @ Mentionner » au curseur : `@`, précédé d'une espace si le curseur
- * est collé à un mot, sans quoi les suggestions de Fiches ne s'ouvriraient pas.
+ * suit autre chose qu'un blanc (un mot, une Mention, un saut de ligne), sans quoi les
+ * suggestions de Fiches ne s'ouvriraient pas.
  */
 export function mentionTrigger(state: EditorState): string {
 	const { $from } = state.selection;
-	const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼').slice(-1);
+	const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '@').slice(-1);
 	return before && !/\s/.test(before) ? ' @' : '@';
 }
 

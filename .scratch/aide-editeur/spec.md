@@ -1,6 +1,6 @@
 # Spec : aide de l'éditeur
 
-Status: ready-for-agent
+Status: resolved
 
 Source : les décisions du 2026-12-09 et le [glossaire](../../GLOSSARY.md) (**Mention**, **Passage restreint**, **Visibilité**).
 
@@ -15,11 +15,11 @@ La barre d'outils de l'éditeur gagne deux boutons, « @ Mentionner » et « �
 ## User Stories
 
 1. En tant que Membre qui découvre l'éditeur, je veux voir un bouton « @ Mentionner » dans la barre d'outils, pour savoir qu'on peut mentionner une Fiche.
-2. En tant que Membre, je veux que « @ Mentionner » insère `@` au curseur, pour voir s'ouvrir les suggestions de Fiches habituelles sans rien taper.
+2. En tant que Membre, je veux que « @ Mentionner » insère `@` au curseur, pour que les suggestions de Fiches habituelles s'ouvrent dès que je tape quelques lettres, comme après un `@` tapé au clavier.
 3. En tant que Membre, je veux qu'après le `@` inséré par le bouton, quelques lettres filtrent les Fiches comme au clavier, pour n'avoir qu'une seule façon de choisir.
 4. En tant que Membre dont le curseur est collé à un mot, je veux qu'une espace soit ajoutée avant le `@`, pour que la Mention ne se colle pas au mot.
 5. En tant que Membre qui clique sur « @ Mentionner » alors que l'éditeur n'a pas le focus, je veux que le `@` s'insère à la fin du texte, pour que le bouton fasse toujours quelque chose de prévisible.
-6. En tant que Membre qui a utilisé le bouton, je veux voir que c'est le caractère `@` qui a ouvert les suggestions, pour pouvoir ensuite le taper moi-même.
+6. En tant que Membre qui a utilisé le bouton, je veux voir le `@` qu'il a tapé dans mon texte, pour pouvoir ensuite le taper moi-même.
 7. En tant que Membre, je veux voir un bouton « 🔒 Passage restreint » avec `/` affiché dessus, pour savoir qu'un passage s'ouvre aussi en tapant `/`.
 8. En tant que Membre qui a sélectionné des paragraphes, je veux que « 🔒 Passage restreint » ouvre le choix « Qui peut voir ce passage ? » pour ces paragraphes, comme la bulle « Restreindre », pour les restreindre sans connaître le raccourci.
 9. En tant que Membre sans sélection, sur une ligne vide, je veux que le bouton ouvre le choix de Visibilité pour un passage nouveau sur cette ligne, pour commencer à y écrire.
@@ -28,7 +28,7 @@ La barre d'outils de l'éditeur gagne deux boutons, « @ Mentionner » et « �
 12. En tant que Membre dont le curseur est dans un Passage restreint, je veux que le bouton soit désactivé, puisque les passages ne s'imbriquent pas.
 13. En tant que Membre, je veux trouver Ctrl+Maj+H (⌘⇧H sur Mac) dans l'infobulle du bouton, pour apprendre le raccourci de restriction d'une sélection sans que le bouton soit surchargé.
 14. En tant que Membre utilisant une technologie d'assistance, je veux que le bouton annonce son raccourci (`aria-keyshortcuts`), pour le connaître aussi.
-15. En tant que Membre dont le curseur est dans un Passage restreint, je veux voir en bas de ce passage « Entrée sur une ligne vide pour sortir du passage », pour savoir comment en sortir.
+15. En tant que Membre qui écrit, le curseur dans un Passage restreint, je veux voir en bas de ce passage « Entrée sur une ligne vide pour sortir du passage », pour savoir comment en sortir.
 16. En tant que Membre, je veux que cette mention n'apparaisse que dans le passage où est le curseur, pour ne pas encombrer les autres.
 17. En tant que Membre, je veux que la mention disparaisse quand je sors du passage, pour qu'elle ne reste pas à l'écran sans raison.
 18. En tant que lecteur d'une Fiche ou d'une Note, je ne veux jamais voir cette mention, puisqu'elle ne concerne que l'écriture.

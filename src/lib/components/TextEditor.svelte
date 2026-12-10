@@ -24,6 +24,7 @@
 		openPassageAt,
 		passageAuthor,
 		passageButtonAction,
+		type PassageTarget,
 		passageLabel,
 		type PassageAttrs,
 		wrapInPassage,
@@ -73,16 +74,7 @@
 
 	/** Le choix de Visibilité ouvert : pour restreindre la sélection, ou pour un passage. */
 	type Chooser =
-		| {
-				mode: 'new';
-				from: number;
-				to: number;
-				/** Un passage vide s'ouvre au paragraphe `from` (par `/` ou par le bouton), sur une ligne insérée avec `insertLine`. */
-				opens: boolean;
-				insertLine?: boolean;
-				top: number;
-				left: number;
-		  }
+		| { mode: 'new'; target: PassageTarget; top: number; left: number }
 		| { mode: 'edit'; pos: number; authorId: string; removedChosen: string[]; top: number; left: number };
 	let chooser = $state<Chooser | null>(null);
 	let chosenIds = $state<string[]>([]);
@@ -112,7 +104,7 @@
 	async function openNew() {
 		if (!editor) return;
 		const range = restrictableRange(editor.state);
-		if (range) await openChooser(range, editor.state.selection.from, false);
+		if (range) await openChooser({ kind: 'restrict', ...range }, editor.state.selection.from);
 	}
 
 	/** Ce que ferait le bouton « 🔒 Passage restreint » ; rien quand le curseur est dans un passage. */
@@ -122,19 +114,13 @@
 	});
 
 	async function onPassageButton() {
-		if (!editor || !passageButton) return;
-		const at = editor.state.selection.from;
-		if (passageButton.kind === 'restrict') await openChooser(passageButton, at, false);
-		else {
-			const { pos, insertLine } = passageButton;
-			await openChooser({ from: pos, to: pos }, at, true, insertLine);
-		}
+		if (editor && passageButton) await openChooser(passageButton, editor.state.selection.from);
 	}
 
-	/** Ouvre le choix pour un passage nouveau ; venu de `/`, la commande s'efface au choix. */
-	async function openChooser(range: { from: number; to: number }, at: number, opens: boolean, insertLine = false) {
+	/** Ouvre le choix pour un passage nouveau ; venu de `/`, la commande s'efface au choix, et le passage s'ouvre là. */
+	async function openChooser(target: PassageTarget, at: number) {
 		chosenIds = [];
-		chooser = { mode: 'new', ...range, opens, insertLine, ...placeAt(at) };
+		chooser = { mode: 'new', target, ...placeAt(at) };
 		await tick();
 		chooserElement?.querySelector<HTMLElement>('button')?.focus();
 	}
@@ -184,7 +170,7 @@
 			openPassageAt(editor, pos, { authorId: me.id, visibility: item.visibility });
 			return;
 		}
-		openChooser({ from: pos, to: pos + editor.state.doc.nodeAt(pos)!.nodeSize }, pos + 1, true);
+		openChooser({ kind: 'open', pos, insertLine: false }, pos + 1);
 	}
 
 	/** Les suggestions `@` ouvertes : les Fiches proposées, et de quoi insérer la Mention choisie. */
@@ -347,8 +333,9 @@
 	function restrict(visibility: Visibility) {
 		if (!editor || chooser?.mode !== 'new') return;
 		const passage = { authorId: me.id, visibility };
-		if (chooser.opens) openPassageAt(editor, chooser.from, passage, chooser.insertLine);
-		else wrapInPassage(editor, chooser, passage);
+		const { target } = chooser;
+		if (target.kind === 'open') openPassageAt(editor, target.pos, passage, target.insertLine);
+		else wrapInPassage(editor, target, passage);
 		close();
 	}
 
@@ -710,10 +697,15 @@
 		background: var(--restricted-soft);
 	}
 	.content :global(.passage-exit-hint) {
+		/* Seulement pendant l'écriture ; masquée, elle garde sa place, pour que rien ne bouge sous un clic. */
+		visibility: hidden;
 		margin: 0.25rem 0 0;
 		font-size: 0.85em;
 		color: var(--text-muted);
 		user-select: none;
+	}
+	.content :global(.ProseMirror-focused .passage-exit-hint) {
+		visibility: visible;
 	}
 	.content :global(.mention) {
 		padding: 0 0.15em;

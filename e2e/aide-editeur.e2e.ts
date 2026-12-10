@@ -125,12 +125,15 @@ test('dans un passage, le bouton est désactivé et une mention dit comment en s
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('La neige tombe.');
 	await expect(passage).not.toContainText('La neige');
-	await expect(page.getByText(hint)).toHaveCount(0);
+	await expect(page.getByText(hint)).toBeHidden();
 	await expect(button).toBeEnabled();
 
 	// De retour dans le passage, la mention revient ; elle ne part pas avec le texte.
 	await editor.getByText('Secret-8W6T').click();
 	await expect(passage.getByText(hint)).toBeVisible();
+	// Hors de l'éditeur, elle s'efface.
+	await page.getByLabel('Titre').click();
+	await expect(passage.getByText(hint)).toBeHidden();
 	await page.getByRole('button', { name: 'Créer la Note' }).click();
 	await expect(page.getByRole('article')).toContainText('Secret-8W6T');
 	await expect(page.getByText(hint)).toHaveCount(0);
