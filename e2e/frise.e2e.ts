@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// La page Frise (spec Frise) : les Fiches datées, de la plus ancienne en haut, par siècle.
+// La page Frise (spec Frise) : les Fiches datées, de la plus ancienne en haut.
 
 const phone = { width: 390, height: 800 };
 
@@ -26,9 +26,7 @@ async function createDatedEntry(page: Page, worldUrl: string, name: string, year
 	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
-test('la Frise : vide, puis les faits dans l’ordre, par siècle, avec un aller-retour vers la Fiche', async ({
-	page
-}) => {
+test('la Frise : vide, puis les faits dans l’ordre, avec un aller-retour vers la Fiche', async ({ page }) => {
 	const worldUrl = await signInAndCreateWorld(page, 'Camille', 'Les Chroniques de Valmor');
 
 	// Une Frise vide explique comment dater une Fiche.
@@ -36,6 +34,12 @@ test('la Frise : vide, puis les faits dans l’ordre, par siècle, avec un aller
 	await expect(page).toHaveURL(`${worldUrl}/frise`);
 	await expect(page.getByRole('heading', { level: 1, name: 'Frise' })).toBeVisible();
 	await expect(page.getByText('Aucun fait sur la Frise pour l’instant.')).toBeVisible();
+
+	// Ajouter un Événement depuis la Frise : le formulaire a déjà le bon Type, et la Datation.
+	await page.getByRole('link', { name: 'Nouvel Événement' }).click();
+	await expect(page).toHaveURL(new RegExp(`^${worldUrl}/fiches/nouvelle\\?type=`));
+	await expect(page.getByLabel('Type', { exact: true }).locator('option:checked')).toHaveText('Événement');
+	await expect(page.getByLabel('Place sur la Frise')).toBeVisible();
 
 	await createDatedEntry(page, worldUrl, 'Le siège de Valmor', 312, 'mai');
 	await createDatedEntry(page, worldUrl, 'La Chute de Valmor', 250);
@@ -67,6 +71,7 @@ test('la Frise : vide, puis les faits dans l’ordre, par siècle, avec un aller
 	await page.getByRole('navigation', { name: 'Parcourir' }).getByRole('link', { name: 'Frise' }).click();
 	await expect(page).toHaveURL(`${worldUrl}/frise`);
 	await expect(facts).toHaveCount(3);
+	await expect(page.getByRole('link', { name: 'Nouvel Événement' })).toBeHidden();
 });
 
 test('la Frise filtrée par période, à sa propre adresse, aussi sur téléphone', async ({ page }) => {

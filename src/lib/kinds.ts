@@ -19,6 +19,11 @@ export function datableKind(kindName: string): boolean {
 	return datableKinds.has(caseFreeKey(kindName));
 }
 
+/** Le Type « Événement » d'un Monde (casse ignorée), pour ajouter un fait depuis la Frise. */
+export function eventKindId(kinds: Pick<Kind, 'id' | 'name'>[]): string | undefined {
+	return kinds.find((k) => caseFreeKey(k.name) === caseFreeKey('Événement'))?.id;
+}
+
 /** Les messages des refus d'un nouveau Type, de Fiche ou de Note. */
 export const kindProblems = {
 	'kind-name-required': 'Donne un nom au nouveau Type.',

@@ -4,6 +4,7 @@
 	import { boundFields, compareBounds, formatBound, formatDating, noBoundFields } from '#lib/dating.ts';
 	import MonthSelect from '#lib/components/MonthSelect.svelte';
 	import { datingProblems } from '#lib/dating-problems.ts';
+	import { eventKindId } from '#lib/kinds.ts';
 	import { currentDateWithin, factAnchor, withCurrentDate } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
 
@@ -11,6 +12,11 @@
 
 	const base = $derived(`/mondes/${data.world.id}`);
 	const eras = $derived(data.world.eraLabels);
+	/** Le formulaire d'une nouvelle Fiche, avec le Type « Événement » déjà choisi s'il existe. */
+	const newEvent = $derived.by(() => {
+		const kindId = eventKindId(data.world.kinds);
+		return `${base}/fiches/nouvelle${kindId ? `?type=${encodeURIComponent(kindId)}` : ''}`;
+	});
 	/** Les faits, et la Date en cours à son rang si elle est dans la période filtrée. */
 	const rows = $derived(
 		withCurrentDate(data.facts, (fact) => fact.dating.start, currentDateWithin(data.world.currentDate, data.period))
@@ -68,7 +74,10 @@
 {/snippet}
 
 <main>
-	<h1>Frise</h1>
+	<div class="head">
+		<h1>Frise</h1>
+		<a class="new desktop-only" href={newEvent}>Nouvel Événement</a>
+	</div>
 
 	{#if data.world.isGameMaster}
 		<details class="settings desktop-only" open={!!form?.problem}>
@@ -153,6 +162,21 @@
 		max-width: 40rem;
 		margin: 2rem auto;
 		padding: 0 1rem;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+	}
+	.new {
+		padding: 0.4rem 1.1rem;
+		border-radius: var(--radius-pill);
+		background: var(--world);
+		color: var(--on-world);
+		font-weight: 600;
+		text-decoration: none;
 	}
 	.period {
 		display: flex;
