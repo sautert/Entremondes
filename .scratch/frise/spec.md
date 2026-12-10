@@ -12,7 +12,9 @@ L'histoire du Monde s'étend sur plusieurs siècles, et le groupe la découvre p
 
 ### Modèle
 
-- La Frise n'a pas d'objet à elle (ADR 0006). Un fait de la Frise est une **Fiche** qui a une **Datation**. Tout Type de Fiche peut en avoir une, et une Fiche sans Datation n'est pas sur la Frise.
+- La Frise n'a pas d'objet à elle (ADR 0006). Un fait de la Frise est une **Fiche** qui a une **Datation**. Seules les Fiches de Type « Personnage » ou « Événement » peuvent en avoir une (casse ignorée, comme pour les noms de Type) ; les autres Types de départ et ceux qu'un Monde ajoute, non. Une Fiche sans Datation n'est pas sur la Frise.
+  - Le formulaire (création et modification, sur ordinateur) ne montre le champ Datation que tant que le Type choisi est datable ; avec « Nouveau Type… », il ne le montre pas.
+  - La porte l'applique : une Fiche enregistrée avec un Type non datable n'a pas de Datation. Si elle en avait une (son Type passe de Personnage à Lieu), la nouvelle Version n'en a plus ; l'historique garde l'ancienne, comme tout changement. « Corriger » sur téléphone suit la même règle.
 - Il y a une seule Frise par Monde.
 - La Datation fait partie de la **Version** de la Fiche :
   - elle se règle dans le formulaire de la Fiche ;

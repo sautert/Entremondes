@@ -51,6 +51,7 @@ import {
 	type ShownVisibility,
 	type Visibility
 } from '../visibility.ts';
+import { caseFreeKey, datableKind } from '../kinds.ts';
 import { canSee, type Reader, type Visible } from '../visibility-rule.ts';
 import { undoDelay, type TrashRef, type TrashSort } from '../trash.ts';
 import { defaultWorldColor, isWorldColor, type WorldColor } from '../world-colors.ts';
@@ -648,11 +649,6 @@ function openingExcerpt(found: { text: TextDocument; authorId: string; visibilit
 	return plain(words.length > openingWords ? `${words.slice(0, openingWords).join(' ')}…` : words.join(' '));
 }
 
-/** La clé d'unicité d'un nom (Nom de Membre, Alias, Type) : la casse n'y compte pas. */
-function caseFreeKey(name: string) {
-	return name.normalize('NFC').toLocaleLowerCase('fr');
-}
-
 /** Les Alias tels qu'on les garde : sans espaces autour, sans vides ni doublons (casse ignorée). */
 function cleanAliases(aliases: string[]) {
 	const seen = new Set<string>();
@@ -1189,6 +1185,7 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 	/**
 	 * Vérifie ce qu'un Membre envoie pour une Fiche d'Auteur `authorId`, et le rend prêt à
 	 * enregistrer ; sans Visibilité ni Datation envoyées, la Fiche garde `visibility` et `dating`.
+	 * Une Fiche d'un Type qui n'est pas datable (`datableKind`) n'a jamais de Datation.
 	 */
 	function checkEntryInput(
 		worldId: string,
@@ -1205,12 +1202,13 @@ export function createWorldGateway(db: Db, illustrations: IllustrationFiles) {
 		const name = input.name.trim();
 		if (!name) return { problem: 'entry-name-required' };
 		const kindFound = db
-			.select({ id: kind.id })
+			.select({ id: kind.id, name: kind.name })
 			.from(kind)
 			.where(and(eq(kind.worldId, worldId), eq(kind.id, input.kindId)))
 			.get();
 		if (!kindFound) return { problem: 'kind-required' };
-		const submittedDating = input.dating === undefined ? dating : input.dating;
+		// Hors des Types datables, rien de la Datation n'est gardé, ni même vérifié.
+		const submittedDating = !datableKind(kindFound.name) ? null : input.dating === undefined ? dating : input.dating;
 		const datingRefused = submittedDating && datingProblem(submittedDating);
 		if (datingRefused) return { problem: datingRefused };
 		const checked = checkTextAndVisibility(worldId, authorId, visibility, input, saver, stored, restoring);

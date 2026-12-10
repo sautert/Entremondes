@@ -71,7 +71,7 @@ La chronologie d'un **Monde**, unique pour ce **Monde**, où figurent dans l'ord
 _À éviter_ : chronologie, ligne du temps, calendrier
 
 **Datation** (_Dating_) :
-La place d'une **Fiche** sur la **Frise** : une date du **Monde** ou une période entre deux dates, chacune avec une année, un mois et un jour facultatifs, et éventuellement approximative (« vers 250 ») ; elle fait partie de la **Fiche** et en partage la **Visibilité**. Une **Fiche** sans **Datation** n'est pas sur la **Frise**. À ne pas confondre avec la date réelle d'une séance ou d'une **Version**.
+La place d'une **Fiche** sur la **Frise** : une date du **Monde** ou une période entre deux dates, chacune avec une année, un mois et un jour facultatifs, et éventuellement approximative (« vers 250 ») ; elle fait partie de la **Fiche** et en partage la **Visibilité**. Seule une **Fiche** de Type « Personnage » ou « Événement » peut en avoir une. Une **Fiche** sans **Datation** n'est pas sur la **Frise**. À ne pas confondre avec la date réelle d'une séance ou d'une **Version**.
 _À éviter_ : date, époque, moment
 
 **Date en cours** (_Current date_) :

@@ -12,12 +12,17 @@
 		initial: string;
 		/** Le nom du nouveau Type au départ, si « Nouveau Type… » est choisi. */
 		initialNewKind?: string;
+		/** Le Type choisi en ce moment (son identifiant, ou `newKindChoice`), à lier. */
+		current?: string;
 	}
 
-	let { id, kinds, initial, initialNewKind = '' }: Props = $props();
+	let { id, kinds, initial, initialNewKind = '', current = $bindable() }: Props = $props();
 
 	// Le formulaire est remonté à chaque chargement : le choix de départ ne change pas.
 	let kindId = $state(untrack(() => initial));
+	$effect.pre(() => {
+		current = kindId;
+	});
 </script>
 
 <div class="field">

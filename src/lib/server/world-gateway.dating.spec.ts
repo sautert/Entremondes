@@ -68,6 +68,56 @@ describe("la Datation d'une Fiche", () => {
 	});
 });
 
+describe('seules les Fiches « Personnage » et « Événement » ont une Datation', () => {
+	it('une Fiche d’un autre Type, créée avec une Datation, n’en garde aucune', () => {
+		const { gateway, accounts, worldId, givenEntry } = givenWorldWithEntries();
+		const kinds = gateway.openWorld(accounts.camille, worldId)!.kinds;
+		const lieu = kinds.find((k) => k.name === 'Lieu')!;
+		const personnage = kinds.find((k) => k.name === 'Personnage')!;
+
+		const valmor = givenEntry(accounts.camille, { name: 'Valmor', kindId: lieu.id, dating: chute });
+		const bren = givenEntry(accounts.camille, { name: 'Bren', kindId: personnage.id, dating: chute });
+
+		expect(gateway.openEntry(accounts.lea, worldId, valmor.entryId)?.dating).toBeNull();
+		expect(gateway.openEntry(accounts.lea, worldId, bren.entryId)?.dating).toEqual(chute);
+	});
+
+	it('une Fiche datée qui passe à un autre Type perd sa Datation, que son historique garde', () => {
+		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithEntries();
+		const lieu = gateway.openWorld(accounts.camille, worldId)!.kinds.find((k) => k.name === 'Lieu')!;
+		const first = givenEntry(accounts.camille, { dating: chute });
+
+		gateway.saveEntry(
+			accounts.lea,
+			worldId,
+			first.entryId,
+			editedFrom(accounts.lea, first.entryId, { kindId: lieu.id })
+		);
+
+		expect(gateway.openEntry(accounts.lea, worldId, first.entryId)?.dating).toBeNull();
+		expect(gateway.listEntryHistory(accounts.lea, worldId, first.entryId)?.map((v) => v.changed)).toEqual([
+			['kind', 'dating'],
+			null
+		]);
+		expect(gateway.openEntryRevision(accounts.lea, worldId, first.entryId, first.revisionId)?.dating).toEqual(chute);
+	});
+
+	it('un Type qu’un Monde ajoute n’a pas de Datation, même sans Datation envoyée (« Corriger »)', () => {
+		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithEntries();
+		const added = gateway.addKind(accounts.camille, worldId, { name: 'Bataille' });
+		if (!('kindId' in added)) throw new Error('Type attendu');
+		const { entryId } = givenEntry(accounts.camille, { dating: chute });
+		const { dating: _, ...withoutDating } = editedFrom(accounts.lea, entryId, { kindId: added.kindId });
+
+		gateway.saveEntry(accounts.lea, worldId, entryId, withoutDating);
+
+		expect(gateway.openEntry(accounts.lea, worldId, entryId)).toMatchObject({
+			kind: { name: 'Bataille' },
+			dating: null
+		});
+	});
+});
+
 describe('ce que la porte refuse dans une Datation', () => {
 	it('à la création comme à l’enregistrement, et rien ne change', () => {
 		const { gateway, accounts, worldId, givenEntry, editedFrom } = givenWorldWithEntries();

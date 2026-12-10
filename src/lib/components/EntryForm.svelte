@@ -9,6 +9,7 @@
 	import type { KnownMember } from '#lib/members.ts';
 	import type { Author, Visibility } from '#lib/visibility.ts';
 	import { entryProblems } from '#lib/entry-problems.ts';
+	import { datableKind } from '#lib/kinds.ts';
 	import { tick, untrack } from 'svelte';
 	import type { DatingFields, EraLabels } from '#lib/dating.ts';
 	import DatingField from './DatingField.svelte';
@@ -65,6 +66,9 @@
 	let nextKey = 0;
 	let aliases = $state(start.aliases.map((value) => ({ key: nextKey++, value })));
 	let aliasInputs: Record<number, HTMLInputElement> = $state({});
+	let kindId = $state(start.kindId);
+	/** Seules les Fiches de certains Types ont une Datation (« Nouveau Type… » n'en est pas un). */
+	const datable = $derived(datableKind(kinds.find((k) => k.id === kindId)?.name ?? ''));
 
 	async function addAlias() {
 		const key = nextKey++;
@@ -84,9 +88,11 @@
 		<input name="name" required value={start.name} />
 	</label>
 
-	<KindField id="entry-kind" {kinds} initial={start.kindId} initialNewKind={start.newKind} />
+	<KindField id="entry-kind" {kinds} initial={start.kindId} initialNewKind={start.newKind} bind:current={kindId} />
 
-	<DatingField initial={start.dating} {eraLabels} />
+	{#if datable}
+		<DatingField initial={start.dating} {eraLabels} />
+	{/if}
 
 	<fieldset>
 		<legend>Alias</legend>

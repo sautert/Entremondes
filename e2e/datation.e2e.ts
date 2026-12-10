@@ -70,3 +70,37 @@ test('dater une Fiche : aperçu, refus, affichage sous le nom, historique, et «
 	await expect(page.getByRole('article')).toContainText('Elle dure encore.');
 	await expect(page.getByText('depuis 312')).toBeVisible();
 });
+
+test('seules les Fiches « Personnage » et « Événement » ont une Datation', async ({ page }) => {
+	await signInAndCreateWorld(page, 'Camille', 'Les Plaines de Sel');
+	await page.goto(`${page.url()}/fiches/nouvelle`);
+	const type = page.getByLabel('Type', { exact: true });
+	const place = page.getByLabel('Place sur la Frise');
+
+	// Le champ suit le Type choisi.
+	await expect(place).toHaveCount(0);
+	await type.selectOption('Lieu');
+	await expect(place).toHaveCount(0);
+	await type.selectOption('Personnage');
+	await expect(place).toBeVisible();
+	await type.selectOption('Nouveau Type…');
+	await expect(place).toHaveCount(0);
+	await type.selectOption('Événement');
+	await page.getByLabel('Nom', { exact: true }).fill('La crue');
+	await place.selectOption('Un instant');
+	await page.getByRole('group', { name: 'Date' }).getByLabel('Année').fill('480');
+	await page.getByRole('button', { name: 'Créer la Fiche' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'La crue' })).toBeVisible();
+	await expect(page.getByText('480', { exact: true })).toBeVisible();
+	const entryUrl = page.url();
+
+	// Passée à un autre Type, la Fiche perd sa Datation.
+	await page.goto(`${entryUrl}/modifier`);
+	await expect(place).toHaveValue('instant');
+	await type.selectOption('Lieu');
+	await expect(place).toHaveCount(0);
+	await page.getByRole('button', { name: 'Enregistrer' }).click();
+	await expect(page).toHaveURL(entryUrl);
+	await expect(page.getByRole('link', { name: 'Lieu', exact: true })).toBeVisible();
+	await expect(page.getByText('480', { exact: true })).toHaveCount(0);
+});
