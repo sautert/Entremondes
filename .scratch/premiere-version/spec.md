@@ -1,6 +1,6 @@
 # Spec : Entremondes, première version
 
-Status: ready-for-agent
+Status: resolved
 
 Source : la carte [map.md](map.md) et ses tickets résolus 01 à 16, le [glossaire](../../GLOSSARY.md) et les ADR 0001 à 0005. Le vocabulaire est celui du glossaire. Dans le code, on emploie l'équivalent anglais que donne le glossaire.
 
