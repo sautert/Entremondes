@@ -84,7 +84,7 @@ L'histoire du Monde s'étend sur plusieurs siècles, et le groupe la découvre p
 - Adresse : `/mondes/<worldId>/frise`.
 - C'est une liste verticale, de la plus ancienne date en haut à la plus récente.
 - Chaque ligne porte la date ou la période, le nom de la Fiche (un lien vers elle) et son Type. Pas d'Illustration ni d'extrait.
-- Des **repères de siècle** séparent les lignes. Une liste des siècles présents permet d'y sauter (ancre dans la page).
+- Pas de repères de siècle ni de liste des siècles : une seule liste continue (décidé le 2026-12-10, après essai). Le filtre de période sert à regarder une époque de près.
 - Le **filtre de période**, en années seulement, a sa propre adresse : `?de=<année>&a=<année>`, chaque borne facultative.
   - Un fait y figure si sa Datation recoupe l'intervalle.
   - Une période en cours recoupe tout ce qui commence après son début.

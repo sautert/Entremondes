@@ -4,7 +4,7 @@
 	import { boundFields, compareBounds, formatBound, formatDating, noBoundFields } from '#lib/dating.ts';
 	import MonthSelect from '#lib/components/MonthSelect.svelte';
 	import { datingProblems } from '#lib/dating-problems.ts';
-	import { byCentury, centuryLabel, currentDateWithin, factAnchor, withCurrentDate } from '#lib/timeline.ts';
+	import { currentDateWithin, factAnchor, withCurrentDate } from '#lib/timeline.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -14,10 +14,6 @@
 	/** Les faits, et la Date en cours à son rang si elle est dans la période filtrée. */
 	const rows = $derived(
 		withCurrentDate(data.facts, (fact) => fact.dating.start, currentDateWithin(data.world.currentDate, data.period))
-	);
-	/** Les lignes sous leurs repères de siècle ; seuls les siècles qui en ont un figurent. */
-	const sections = $derived(
-		byCentury(rows, (row) => (row.kind === 'today' ? row.bound.year : row.fact.dating.start.year))
 	);
 
 	/** Les réglages tels qu'affichés : ce qui vient d'être refusé, sinon ceux du Monde. */
@@ -123,37 +119,26 @@
 		<button type="submit">Filtrer</button>
 		{#if filtered}<a href="{base}/frise">Toute la Frise</a>{/if}
 	</form>
-	{#if filtered && sections.length}
+	{#if filtered && rows.length}
 		<p class="hint desktop-only">Pour changer l’ordre des faits, affiche toute la Frise.</p>
 	{/if}
 
-	{#if sections.length}
-		<nav class="centuries" aria-label="Siècles">
-			{#each sections as { century } (century.anchor)}
-				<a href="#{century.anchor}">{centuryLabel(century, eras)}</a>
+	{#if rows.length}
+		<ol class="thread">
+			{#each rows as row, i (row.kind === 'today' ? 'aujourd-hui' : row.fact.id)}
+				{#if row.kind === 'today'}
+					<li class="today">Aujourd’hui · {formatBound(row.bound, eras)}</li>
+				{:else}
+					{@const fact = row.fact}
+					<li id={factAnchor(fact.id)}>
+						<span class="date">{formatDating(fact.dating, eras)}</span>
+						<a href="{base}/fiches/{fact.id}">{fact.name}</a>
+						<span class="kind">{fact.kind.name}</span>
+						{@render reorder(fact, sameRank(rows[i - 1], row), sameRank(row, rows[i + 1]))}
+					</li>
+				{/if}
 			{/each}
-		</nav>
-
-		{#each sections as { century, rows } (century.anchor)}
-			<section aria-labelledby={century.anchor}>
-				<h2 id={century.anchor}>{centuryLabel(century, eras)}</h2>
-				<ol class="thread">
-					{#each rows as row, i (row.kind === 'today' ? 'aujourd-hui' : row.fact.id)}
-						{#if row.kind === 'today'}
-							<li class="today">Aujourd’hui · {formatBound(row.bound, eras)}</li>
-						{:else}
-							{@const fact = row.fact}
-							<li id={factAnchor(fact.id)}>
-								<span class="date">{formatDating(fact.dating, eras)}</span>
-								<a href="{base}/fiches/{fact.id}">{fact.name}</a>
-								<span class="kind">{fact.kind.name}</span>
-								{@render reorder(fact, sameRank(rows[i - 1], row), sameRank(row, rows[i + 1]))}
-							</li>
-						{/if}
-					{/each}
-				</ol>
-			</section>
-		{/each}
+		</ol>
 	{:else}
 		<p>{filtered ? 'Aucun fait sur la Frise dans cette période.' : 'Aucun fait sur la Frise pour l’instant.'}</p>
 		<p class="hint">
@@ -225,35 +210,6 @@
 	li.today::before {
 		border-radius: 2px;
 		transform: rotate(45deg);
-	}
-	.centuries {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		margin-bottom: 1.5rem;
-	}
-	.centuries a {
-		padding: 0.15rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-pill);
-		color: inherit;
-		font-size: 0.9rem;
-		text-decoration: none;
-		white-space: nowrap;
-	}
-	.centuries a:hover {
-		border-color: var(--world);
-		color: var(--world);
-	}
-	/* Un repère de siècle coupe le fil de la Frise. */
-	h2 {
-		margin: 1.5rem 0 0.25rem;
-		font-family: var(--font-display);
-		font-size: 1.1rem;
-		font-variant: small-caps;
-		letter-spacing: 0.06em;
-		color: var(--text-muted);
-		scroll-margin-top: 1rem;
 	}
 	/* Le fil des faits : app.css (`.thread`). */
 	li {

@@ -42,20 +42,16 @@ test('la Frise : vide, puis les faits dans l’ordre, par siècle, avec un aller
 	await createDatedEntry(page, worldUrl, 'La guerre des Cendres', 312);
 
 	await page.goto(`${worldUrl}/frise`);
-	// Chaque siècle est une région, titrée par son repère, avec la liste de ses faits.
-	const facts = page.getByRole('main').getByRole('region').getByRole('listitem');
+	// Une seule liste, sans repères de siècle.
+	const facts = page.getByRole('main').getByRole('listitem');
 	await expect(facts).toHaveText([
 		/250\s*La Chute de Valmor\s*Événement/,
 		/312\s*La guerre des Cendres\s*Événement/,
 		/mai 312\s*Le siège de Valmor\s*Événement/
 	]);
 
-	// Les repères de siècle, et la liste des siècles présents qui y saute.
-	const centuries = page.getByRole('navigation', { name: 'Siècles' }).getByRole('link');
-	await expect(centuries).toHaveText(['200 – 299', '300 – 399']);
-	await centuries.last().click();
-	await expect(page).toHaveURL(`${worldUrl}/frise#siecle-300`);
-	await expect(page.getByRole('heading', { level: 2, name: '300 – 399' })).toBeInViewport();
+	await expect(page.getByRole('navigation', { name: 'Siècles' })).toHaveCount(0);
+	await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
 
 	// De la Frise à la Fiche, et de la Fiche à son fait sur la Frise.
 	await page.getByRole('link', { name: 'Le siège de Valmor' }).click();
@@ -81,8 +77,7 @@ test('la Frise filtrée par période, à sa propre adresse, aussi sur téléphon
 	await createDatedEntry(page, worldUrl, 'Le couronnement', 612);
 
 	await page.goto(`${worldUrl}/frise`);
-	const facts = page.getByRole('main').getByRole('region').getByRole('listitem');
-	const centuries = page.getByRole('navigation', { name: 'Siècles' }).getByRole('link');
+	const facts = page.getByRole('main').getByRole('listitem');
 	await expect(facts).toHaveCount(4);
 
 	// « De l'an X à l'an Y » : le filtre a sa propre adresse.
@@ -92,7 +87,6 @@ test('la Frise filtrée par période, à sa propre adresse, aussi sur téléphon
 	await filter.getByRole('button', { name: 'Filtrer' }).click();
 	await expect(page).toHaveURL(`${worldUrl}/frise?de=200&a=399`);
 	await expect(facts).toHaveText([/La Chute de Valmor/, /Le siège de Valmor/]);
-	await expect(centuries).toHaveText(['200 – 299', '300 – 399']);
 
 	// Une seule borne suffit ; une valeur non entière est ignorée.
 	await page.goto(`${worldUrl}/frise?de=300&a=abc`);
@@ -102,7 +96,6 @@ test('la Frise filtrée par période, à sa propre adresse, aussi sur téléphon
 	// Un filtre sans résultat a son message.
 	await page.goto(`${worldUrl}/frise?de=1000`);
 	await expect(page.getByText('Aucun fait sur la Frise dans cette période.')).toBeVisible();
-	await expect(centuries).toHaveCount(0);
 
 	// Tout voir de nouveau.
 	await page.getByRole('link', { name: 'Toute la Frise' }).click();
@@ -126,7 +119,7 @@ test('l’ordre manuel : monter et descendre un fait parmi ceux de son rang, sur
 	await createDatedEntry(page, worldUrl, 'La révolte', 312);
 
 	await page.goto(`${worldUrl}/frise`);
-	const facts = page.getByRole('main').getByRole('region').getByRole('listitem');
+	const facts = page.getByRole('main').getByRole('listitem');
 	// Seulement là où un voisin de même rang le permet.
 	await expect(facts.getByRole('button')).toHaveCount(2);
 	await expect(page.getByRole('button', { name: 'Descendre « Le traité »' })).toBeVisible();

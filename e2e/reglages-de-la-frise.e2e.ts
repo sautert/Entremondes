@@ -38,7 +38,7 @@ test('le MJ règle les libellés d’ère et la Date en cours ; tous les Membres
 	await createDatedEntry(page, worldUrl, 'La comète', 700);
 
 	await page.goto(`${worldUrl}/frise`);
-	const rows = page.getByRole('main').getByRole('region').getByRole('listitem');
+	const rows = page.getByRole('main').getByRole('listitem');
 	await expect(rows).toHaveText([/^-120\s*La fondation/, /mai 612\s*Le couronnement/, /700\s*La comète/]);
 
 	// Une Date en cours mal formée est refusée, avec ce qui a été tapé.
@@ -65,11 +65,6 @@ test('le MJ règle les libellés d’ère et la Date en cours ; tous les Membres
 		/mai 612 ap\. C\.\s*Le couronnement/,
 		'Aujourd’hui · 12 mai 612 ap. C.',
 		/700 ap\. C\.\s*La comète/
-	]);
-	await expect(page.getByRole('navigation', { name: 'Siècles' }).getByRole('link')).toHaveText([
-		'200 av. C. – 101 av. C.',
-		'600 ap. C. – 699 ap. C.',
-		'700 ap. C. – 799 ap. C.'
 	]);
 
 	// Les libellés d'ère valent sur la page de la Fiche et dans l'aperçu du formulaire.
