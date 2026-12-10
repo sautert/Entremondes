@@ -77,7 +77,7 @@ test("restreindre un paragraphe par la bulle : un autre Membre n'en voit rien, m
 	await page.getByRole('link', { name: 'Modifier' }).click();
 	await page.getByRole('button', { name: /Passage restreint : moi, Tom et le MJ/ }).click();
 	await page.getByRole('button', { name: 'Lever la restriction' }).click();
-	await expect(page.getByRole('button', { name: /Passage restreint/ })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /Passage restreint :/ })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Enregistrer' }).click();
 	await expect(page.getByRole('article')).not.toContainText('🔒');
 

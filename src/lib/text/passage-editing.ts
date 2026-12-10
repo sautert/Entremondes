@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { NodeRange } from '@tiptap/pm/model';
-import type { EditorState, Transaction } from '@tiptap/pm/state';
+import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { liftTarget } from '@tiptap/pm/transform';
 import { restrictedPassageType } from './extensions.ts';
 import { canSee } from '../visibility-rule.ts';
@@ -77,6 +77,44 @@ export function restrictableRange(state: EditorState): { from: number; to: numbe
 	return touchesPassage ? null : { from, to };
 }
 
+/**
+ * Ce que fait le bouton « 🔒 Passage restreint » : restreindre les blocs sélectionnés, comme la
+ * bulle, ou ouvrir un passage nouveau sous le curseur.
+ */
+export type PassageButtonAction =
+	{ kind: 'restrict'; from: number; to: number } | { kind: 'open'; pos: number; insertLine: boolean };
+
+export function passageButtonAction(state: EditorState): PassageButtonAction | null {
+	const { $from, empty } = state.selection;
+	if (!empty) {
+		const range = restrictableRange(state);
+		return range && { kind: 'restrict', ...range };
+	}
+	if ($from.depth < 1) return null;
+	const line = $from.node(1);
+	if (line.type.name === restrictedPassageType) return null;
+	if (line.type.name === 'paragraph' && line.content.size === 0)
+		return { kind: 'open', pos: $from.before(1), insertLine: false };
+	return { kind: 'open', pos: $from.after(1), insertLine: true };
+}
+
+/** La fin du contenu du passage où est le curseur (là où s'affiche comment en sortir), s'il y en a un. */
+export function cursorPassageEnd(state: EditorState): number | null {
+	const { $from } = state.selection;
+	if ($from.depth < 1 || $from.node(1).type.name !== restrictedPassageType) return null;
+	return $from.after(1) - 1;
+}
+
+/**
+ * Ce que tape le bouton « @ Mentionner » au curseur : `@`, précédé d'une espace si le curseur
+ * est collé à un mot, sans quoi les suggestions de Fiches ne s'ouvriraient pas.
+ */
+export function mentionTrigger(state: EditorState): string {
+	const { $from } = state.selection;
+	const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼').slice(-1);
+	return before && !/\s/.test(before) ? ' @' : '@';
+}
+
 /** L'Auteur et la Visibilité d'un passage nouveau. */
 interface NewPassage {
 	authorId: string;
@@ -151,16 +189,21 @@ export function matchesQuery(searchWords: string, query: string) {
 	return words.startsWith(q) || words.split(/\s+/).some((w) => w.startsWith(q));
 }
 
-/** Remplace la commande `/` du paragraphe à `pos` par un Passage restreint vide, curseur dedans. */
-export function openPassageAt(editor: Editor, pos: number, passage: NewPassage) {
+/**
+ * Remplace la commande `/` du paragraphe à `pos` par un Passage restreint vide, curseur dedans ;
+ * avec `insertLine`, le passage s'ouvre sur une ligne vide insérée à `pos`.
+ */
+export function openPassageAt(editor: Editor, pos: number, passage: NewPassage, insertLine = false) {
 	editor
 		.chain()
 		.focus()
 		.command(({ tr }) => {
+			if (insertLine) tr.insert(pos, editor.schema.nodes.paragraph.create());
 			const block = tr.doc.nodeAt(pos);
 			if (!block) return false;
 			tr.delete(pos + 1, pos + 1 + block.content.size);
 			wrap(editor, tr, pos, pos + 2, passage);
+			tr.setSelection(TextSelection.create(tr.doc, pos + 2));
 			return true;
 		})
 		.run();

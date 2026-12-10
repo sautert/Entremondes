@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Editor, Extension, type JSONContent } from '@tiptap/core';
 	import type { Node as PmNode } from '@tiptap/pm/model';
+	import { Plugin } from '@tiptap/pm/state';
+	import { Decoration, DecorationSet } from '@tiptap/pm/view';
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import type { MentionSuggestion } from '#lib/server/world-gateway.ts';
@@ -16,14 +18,17 @@
 	} from '#lib/text/extensions.ts';
 	import {
 		allowedPassageMembers,
+		cursorPassageEnd,
 		exitPassageOnEmptyLine,
 		matchesQuery,
 		openPassageAt,
 		passageAuthor,
+		passageButtonAction,
 		passageLabel,
 		type PassageAttrs,
 		wrapInPassage,
 		liftPassage,
+		mentionTrigger,
 		restrictableRange,
 		slashCommand
 	} from '#lib/text/passage-editing.ts';
@@ -68,7 +73,16 @@
 
 	/** Le choix de Visibilité ouvert : pour restreindre la sélection, ou pour un passage. */
 	type Chooser =
-		| { mode: 'new'; from: number; to: number; fromSlash: boolean; top: number; left: number }
+		| {
+				mode: 'new';
+				from: number;
+				to: number;
+				/** Un passage vide s'ouvre au paragraphe `from` (par `/` ou par le bouton), sur une ligne insérée avec `insertLine`. */
+				opens: boolean;
+				insertLine?: boolean;
+				top: number;
+				left: number;
+		  }
 		| { mode: 'edit'; pos: number; authorId: string; removedChosen: string[]; top: number; left: number };
 	let chooser = $state<Chooser | null>(null);
 	let chosenIds = $state<string[]>([]);
@@ -101,10 +115,26 @@
 		if (range) await openChooser(range, editor.state.selection.from, false);
 	}
 
+	/** Ce que ferait le bouton « 🔒 Passage restreint » ; rien quand le curseur est dans un passage. */
+	const passageButton = $derived.by(() => {
+		void transactionCount;
+		return editor ? passageButtonAction(editor.state) : null;
+	});
+
+	async function onPassageButton() {
+		if (!editor || !passageButton) return;
+		const at = editor.state.selection.from;
+		if (passageButton.kind === 'restrict') await openChooser(passageButton, at, false);
+		else {
+			const { pos, insertLine } = passageButton;
+			await openChooser({ from: pos, to: pos }, at, true, insertLine);
+		}
+	}
+
 	/** Ouvre le choix pour un passage nouveau ; venu de `/`, la commande s'efface au choix. */
-	async function openChooser(range: { from: number; to: number }, at: number, fromSlash: boolean) {
+	async function openChooser(range: { from: number; to: number }, at: number, opens: boolean, insertLine = false) {
 		chosenIds = [];
-		chooser = { mode: 'new', ...range, fromSlash, ...placeAt(at) };
+		chooser = { mode: 'new', ...range, opens, insertLine, ...placeAt(at) };
 		await tick();
 		chooserElement?.querySelector<HTMLElement>('button')?.focus();
 	}
@@ -267,6 +297,38 @@
 		}
 	});
 
+	/**
+	 * Au bas du passage où est le curseur, comment en sortir. Une décoration : rien n'en part
+	 * avec le texte, et la lecture ne la montre jamais.
+	 */
+	const PassageExitHint = Extension.create({
+		name: 'passageExitHint',
+		addProseMirrorPlugins() {
+			return [
+				new Plugin({
+					props: {
+						decorations(state) {
+							const end = cursorPassageEnd(state);
+							if (end === null) return null;
+							const hint = Decoration.widget(
+								end,
+								() => {
+									const p = document.createElement('p');
+									p.className = 'passage-exit-hint';
+									p.contentEditable = 'false';
+									p.textContent = 'Entrée sur une ligne vide pour sortir du passage';
+									return p;
+								},
+								{ side: 1, key: 'passage-exit-hint', ignoreSelection: true }
+							);
+							return DecorationSet.create(state.doc, [hint]);
+						}
+					}
+				})
+			];
+		}
+	});
+
 	async function openEdit(pos: number, node: PmNode) {
 		chosenIds = node.attrs.visibility === 'chosen_members' ? [...node.attrs.memberIds] : [];
 		confirmSelfExclusion = false;
@@ -285,7 +347,7 @@
 	function restrict(visibility: Visibility) {
 		if (!editor || chooser?.mode !== 'new') return;
 		const passage = { authorId: me.id, visibility };
-		if (chooser.fromSlash) openPassageAt(editor, chooser.from, passage);
+		if (chooser.opens) openPassageAt(editor, chooser.from, passage, chooser.insertLine);
 		else wrapInPassage(editor, chooser, passage);
 		close();
 	}
@@ -390,7 +452,8 @@
 				...textExtensions.map((e) =>
 					e === RestrictedPassage ? EditablePassage : e === EntryMention ? SuggestedMention : e
 				),
-				RestrictByKeyboard
+				RestrictByKeyboard,
+				PassageExitHint
 			],
 			content,
 			editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
@@ -421,6 +484,21 @@
 		{ label: 'Liste', mark: 'bulletList', run: (e: Editor) => e.chain().focus().toggleBulletList().run() }
 	];
 
+	/**
+	 * « @ Mentionner » : tape `@` comme au clavier, ce qui ouvre les suggestions de Fiches ;
+	 * l'éditeur sans le focus, à la fin du texte.
+	 */
+	function insertMentionTrigger() {
+		if (!editor) return;
+		const chain = editor.isFocused ? editor.chain().focus() : editor.chain().focus('end');
+		chain
+			.command(({ tr, state }) => {
+				tr.insertText(mentionTrigger(state));
+				return true;
+			})
+			.run();
+	}
+
 	function isActive(mark: string) {
 		void transactionCount;
 		return editor?.isActive(mark) ?? false;
@@ -441,6 +519,24 @@
 				{tool.label}
 			</button>
 		{/each}
+		<button
+			type="button"
+			disabled={!editor}
+			onmousedown={(event) => event.preventDefault()}
+			onclick={insertMentionTrigger}
+		>
+			@ Mentionner
+		</button>
+		<button
+			type="button"
+			disabled={!passageButton}
+			title="Ouvrir un passage restreint (/ en début de ligne), ou restreindre les paragraphes sélectionnés ({shortcut.label})"
+			aria-keyshortcuts={shortcut.aria}
+			onmousedown={(event) => event.preventDefault()}
+			onclick={onPassageButton}
+		>
+			🔒 Passage restreint <kbd aria-hidden="true">/</kbd>
+		</button>
 	</div>
 	<div class="content" bind:this={element}></div>
 	<input type="hidden" {name} {value} />
@@ -612,6 +708,12 @@
 		padding: 0.25rem 0.5rem;
 		border-left: 3px solid var(--restricted-line);
 		background: var(--restricted-soft);
+	}
+	.content :global(.passage-exit-hint) {
+		margin: 0.25rem 0 0;
+		font-size: 0.85em;
+		color: var(--text-muted);
+		user-select: none;
 	}
 	.content :global(.mention) {
 		padding: 0 0.15em;
